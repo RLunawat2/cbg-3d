@@ -4,7 +4,8 @@ import { defineConfig } from '@playwright/test';
 export default defineConfig({
   testDir: 'e2e',
   timeout: 120_000,
-  workers: 1,
+  fullyParallel: true,
+  workers: 3, // several 3D pages at once is fine; more would crowd the graphics card
   use: {
     baseURL: 'http://localhost:5180',
     channel: 'msedge',

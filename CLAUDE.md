@@ -24,4 +24,5 @@ Read `docs/PROGRESS.md` first (current state, next step), then `docs/SPEC.md` (a
 - Plain English for a beginner; spell out a term the first time.
 - Pause-motion must stop all motion. Low-quality mode must stay usable.
 - Look at your own screenshots before calling visual work done.
+- Keep commands quick: run typecheck, unit and e2e as parallel calls in one message; split e2e into independent spec files; aim for check scripts under a minute. Never skip or thin out checks to save time.
 - Something fails three times: use the simplest working alternative and log it in decisions.md.
