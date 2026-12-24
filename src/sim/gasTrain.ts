@@ -110,7 +110,9 @@ export function stepGas(st: SimState, h: number, simSeconds: number): void {
   const holder = st.holder;
   st.holderLevel = dryNm3(holder) / P.holderNm3;
   const surplus = clamp((st.holderLevel - V.flareStartLevel) / 0.05, 0, 1) * V.flareCapacity;
-  const flare = Math.min(V.flareCapacity, V.flarePilot + surplus) * h;
+  // An empty holder must not feed the pilot, or the relief valves would suck in air
+  const pilot = st.holderLevel > V.blowerStopLevel ? V.flarePilot : 0;
+  const flare = Math.min(V.flareCapacity, pilot + surplus) * h;
   moveDry(holder, side, flare);
   r.flareGas = dryNm3(side) / h;
   release(st, side, 'flare');

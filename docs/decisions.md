@@ -31,3 +31,4 @@
 | 28 | 2 | Cooler duty (C-22) now counts only the water left after the trap: 2.8 instead of 3.5 m³/h | The trap already removes part of it; diagram, balance and engine agree |
 | 29 | 2 | From stage 2 on, subagents run in parallel where their files do not overlap | The user asked for ultracode (many agents at once); each agent owns named folders and only the coordinator commits |
 | 30 | 2 | Explanation part keys (`parts[].key`) are the contract between text and 3D pieces | Lets a panel highlight the piece it describes without mixing text and 3D code |
+| 31 | 2 | Row 29 ended on 24 Dec 2026: back to one subagent at a time | The user turned ultracode off. The app shell agent was paused partway; resume it after the 3D plant is finished |

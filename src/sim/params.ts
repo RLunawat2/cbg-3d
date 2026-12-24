@@ -32,7 +32,6 @@ const buffer = getItem('buffer-tank').size;
 
 export const P = {
   rhoS,
-  areaMix: area(d('mixingTankDiameter')),
   mixSet: area(d('mixingTankDiameter')) * d('mixingTankLiquidDepth') * rhoS,
   area1: area(d('primaryDiameter')),
   area2: area(d('secondaryDiameter')),
@@ -66,13 +65,11 @@ export const P = {
   holderNm3: BALANCE.holderVolume * (273.15 / 308.15) * ((1013.25 + d('gasHolderPressure')) / 1013.25),
   upgrading: perHour(BALANCE.rawToUpgrading),
   product: perHour(BALANCE.productNm3),
-  productKg: d('cbgOutput') / 24,
   /** Cooling duty on a normal day, kW */
   cooling: (DESIGN_FLOWS.chilledWater.value * d('waterHeatCapacity') * (d('chilledWaterReturn') - d('chilledWaterSupply'))) / 3.6,
 
   /** Share of each gas that ends in the product on a normal day */
   toProduct: {
-    CO2: BALANCE.productGas.CO2 / BALANCE.cleanGas.CO2,
     N2: BALANCE.productGas.N2 / BALANCE.cleanGas.N2,
     O2: BALANCE.productGas.O2 / BALANCE.cleanGas.O2,
   },

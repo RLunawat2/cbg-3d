@@ -138,7 +138,6 @@ export interface SimState {
   productO2: number;
   /** mg/Nm3 */
   productH2S: number;
-  moisture: number;
   hpOn: boolean;
   hpTripped: boolean;
   hpUnloaded: boolean;
@@ -208,7 +207,7 @@ export function emptyState(): SimState {
     carbonLoad: d('carbonStartLoad') * d('carbonCapacity'), carbonChange: 0, h2sRaw: 1000, h2sScrubbed: 50, h2sCarbon: 4, gasTemp: d('chilledGasTemp'),
     bedResidual: new Float64Array(4), vpsaLoad: d('vpsaSpareCapacity'), recovery: d('methaneRecovery'),
     buffer: newGas(), bufferPressure: 0.8 * d('vpsaPressure'), offSpec: false, offSpecTimer: 0,
-    productCH4: d('cbgCH4'), productCO2: d('cbgCO2'), productO2: d('cbgO2'), productH2S: 0, moisture: d('cbgMoisture'),
+    productCH4: d('cbgCH4'), productCO2: d('cbgCO2'), productO2: d('cbgO2'), productH2S: 0,
     hpOn: true, hpTripped: false, hpUnloaded: false, hpTemp: 130, stagePressure: new Float64Array(4), stageTemp: new Float64Array(4), coolerHealth: 1,
     cascade: newGas(), cascadeLevel: 0.6, truck: newGas(), truckKg: 0, truckHere: true, truckTimer: 0, filling: false, trucksSent: 0,
     leakSize: 0, lel: { 'gd-boiler': 0, 'gd-holder': 0, 'gd-cleaning': 0, 'gd-vpsa': 0, 'gd-dispatch': 0, 'gd-filling': 0 },

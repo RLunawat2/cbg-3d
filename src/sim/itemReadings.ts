@@ -135,7 +135,7 @@ const ITEMS: Readonly<Record<string, Maker>> = {
   'at-offgas': (w) => [v('Methane', w.readings.offGasCH4, '%', hi(w.readings.offGasCH4, 7))],
   'buffer-tank': (w) => [v('Pressure', w.readings.bufferPressure, 'bar(g)'), v('Methane', w.readings.productCH4, '%', lo(w.readings.productCH4, 92, 90))],
   'instrument-air-compressor': (w, id) => [run(w, id), flow(w, 'instrumentAir', 'Air')],
-  'gas-dryer': (w) => [v('Gas', w.flows.compressedGas.value + w.flows.offSpecGas.value, 'Nm³/h'), v('Moisture left', w.state.moisture, 'mg/m³')],
+  'gas-dryer': (w) => [v('Gas', w.flows.compressedGas.value + w.flows.offSpecGas.value, 'Nm³/h'), w.machines['gas-dryer']?.running ? v('Moisture left', d('cbgMoisture'), 'mg/m³') : v('Moisture left', 'No gas flowing')],
   'gas-analyser': (w) => [
     v('Result', w.state.offSpec ? 'Not good enough to sell' : 'Good to sell', '', w.state.offSpec ? 'alarm' : 'ok'),
     v('Methane', w.readings.productCH4, '%', lo(w.readings.productCH4, 92, 90)),
@@ -155,14 +155,14 @@ const ITEMS: Readonly<Record<string, Maker>> = {
   'cbg-cascade': (w) => [v('Pressure', w.readings.cascadePressure, 'bar(g)'), v('Fill', w.readings.cascadeLevel, '%')],
   'pt-cascade': (w) => [v('Pressure', w.readings.cascadePressure, 'bar(g)')],
   'filling-point': (w) => [v('State', w.state.filling ? 'Filling' : 'Waiting'), flow(w, 'fillGas', 'Gas')],
-  'cascade-truck': (w) => [v('State', w.state.truckHere ? (w.state.filling ? 'Filling' : 'Waiting for gas') : 'On the road'), v('Loaded', w.readings.truckFill, '%'), v('Trucks sent', w.state.trucksSent)],
+  'cascade-truck': (w) => [v('State', !w.state.controls.truckAvailable ? 'Not collecting today' : !w.state.truckHere ? 'On the road' : w.state.filling ? 'Filling' : 'Waiting for gas'), v('Loaded', w.readings.truckFill, '%'), v('Trucks sent', w.state.trucksSent)],
   'digestate-pump': (w, id) => [run(w, id), flow(w, 'digestate')],
   separator: (w, id) => [run(w, id), flow(w, 'separatedSolids', 'Damp solids'), flow(w, 'separatedLiquid', 'Liquid'), v('Dry matter in', w.readings.digestateTS, '%')],
   'solids-store': (w) => [v('Fill', w.readings.solidsStoreLevel, '%', hi(w.readings.solidsStoreLevel, 85)), v('Loading', w.state.solidsLoading ? 'Lorry loading' : 'None now')],
   'liquid-tank': (w) => [v('Level', w.readings.liquidTankLevel, '%', w.readings.liquidTankLevel > 90 || w.readings.liquidTankLevel < 15 ? 'warn' : 'ok'), v('Temperature', w.state.liquid.t, '°C')],
   'recycle-pump': (w, id) => [run(w, id), flow(w, 'recycle')],
   'digestate-loading': (w) => [v('State', w.state.liquidLoading ? 'Tanker loading' : 'Waiting'), flow(w, 'surplusLiquid', 'Liquid manure')],
-  flare: (w) => [v('Flame', w.readings.flareFlow > 5 ? 'Burning surplus gas' : w.readings.flareFlow > 0 ? 'Pilot only' : 'Out', '', w.readings.flareFlow > 5 ? 'warn' : 'ok'), flow(w, 'flareGas', 'Gas burned')],
+  flare: (w) => [v('Flame', w.readings.flareFlow > 5 ? 'Burning surplus gas' : w.readings.flareFlow > 0.1 ? 'Pilot only' : 'Out', '', w.readings.flareFlow > 5 || w.readings.flareFlow <= 0.1 ? 'warn' : 'ok'), flow(w, 'flareGas', 'Gas burned')],
   'control-room': (w) => {
     const n = Object.keys(w.state.activeAlarms).length;
     return [v('Active alarms', n, '', n ? 'warn' : 'ok'), v('CBG output', w.readings.cbgRate, 'kg/day'), v('Electricity', w.readings.power, 'kW')];

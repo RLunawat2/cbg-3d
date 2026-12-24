@@ -219,7 +219,7 @@ export function stepSlurry(st: SimState, h: number, settling = false): void {
   carry(solids, solidsOut, null, cSol);
 
   // --- Buffer chemical (sodium bicarbonate, 84 kg per kmol) goes into the primary digester day by day until the pH is back
-  if (d1.ph > 7.15) st.bufferToAdd = 0;
+  if (d1.ph > 7.15 && d1.ratio < V.vfaAlkAlarm) st.bufferToAdd = 0;
   const dose = Math.min(st.bufferToAdd, (V.bufferDose * h) / 24);
   if (dose > 0) {
     st.bufferToAdd -= dose;
@@ -246,7 +246,7 @@ export function stepSlurry(st: SimState, h: number, settling = false): void {
 
   // --- Biology. Dosing air lets other bacteria turn part of the H2S into solid sulphur
   // The air blower follows the gas flow, so the share of air stays the same.
-  const air = st.esd ? 0 : (q.airDosing / 100) * P.dosingAir * clamp(r.gas1 / (0.752 * P.rawGas) || 1, 0.1, 1.6);
+  const air = st.esd ? 0 : (q.airDosing / 100) * P.dosingAir * clamp(r.gas1 / (0.752 * P.rawGas), 0, 1.6);
   const removal = st.esd ? 0 : 0.6 * (1 - Math.exp(-q.airDosing / 100));
   const removalNormal = 0.6 * (1 - Math.exp(-1));
   const h2sShare = clamp((q.h2sLevel / 1e6) * ((1 - removal) / (1 - removalNormal)), 0, 0.02);

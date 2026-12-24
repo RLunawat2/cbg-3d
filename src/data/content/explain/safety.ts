@@ -503,7 +503,7 @@ export const safety: ExplanationSet = {
     steps: [
       'The sensor checks the air that has just blown past the holder, all the time.',
       `Its reading goes to the control room in percent of the ${LEL}.`,
-      'If a relief valve blows gas out, this reading rises too. The wind has thinned the gas out by the time it gets here.',
+      'If the relief valve of the holder blows gas out, this reading rises too. The wind has thinned the gas out by the time it gets here.',
     ],
     parts: [
       { key: 'sensor-head', name: 'Sensor head', does: 'Measures methane in the air.' },

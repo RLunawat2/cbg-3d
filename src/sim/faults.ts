@@ -50,7 +50,8 @@ export const FAULTS: Readonly<Record<FaultId, FaultSpec>> = {
     id: 'digester-cooling', itemId: 'hot-water-pump', items: ['boiler', 'primary-heating-coils', 'tt-primary'], connectionId: 'hot-supply-primary', speed: 86_400,
     start: (st) => { st.causes.hotWaterPumpFailed = true; },
     causeGone: (st) => !st.causes.hotWaterPumpFailed,
-    recovered: (st) => Math.abs(st.d1.t - st.controls.digesterTemp) < 0.5 && biologyFine(st),
+    // The boiler tops out near 41 °C, so a higher setting must not keep the fault open
+    recovered: (st) => st.d1.t > Math.min(st.controls.digesterTemp, 40) - 0.5 && biologyFine(st),
     actions: [
       fix('start-standby-pump', (st) => { st.causes.hotWaterPumpFailed = false; }),
       cutFeed,

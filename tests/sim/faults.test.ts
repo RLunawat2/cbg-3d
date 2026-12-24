@@ -73,6 +73,32 @@ describe.each(FAULT_IDS)('%s', (id) => {
 });
 
 describe('details that matter', () => {
+  it('a wrong answer first does not keep a repaired fault open', () => {
+    const sim = makeSim();
+    sim.injectFault('digester-cooling');
+    sim.step(5 * DAY);
+    sim.respond('digester-cooling', 'raise-setpoint');
+    sim.respond('digester-cooling', 'start-standby-pump');
+    expect(recovers(sim, 'digester-cooling', 40)).toBe(true);
+  });
+  it('buffer works when added early, before the pH falls', () => {
+    const ratio = (buffer: boolean) => {
+      const sim = makeSim();
+      sim.injectFault('acidification');
+      sim.step(5 * DAY);
+      expect(sim.readings.primaryPH).toBeGreaterThan(7.15);
+      if (buffer) sim.respond('acidification', 'add-buffer');
+      sim.step(DAY);
+      return sim.readings.vfaRatio;
+    };
+    expect(ratio(true)).toBeLessThan(ratio(false) - 0.03);
+  });
+  it('a plant without feed does not fill its gas holder with air', () => {
+    const sim = makeSim({ feedRate: 0 });
+    sim.step(240 * DAY);
+    const g = sim.state.holder;
+    expect(g[3]! / (g[0]! + g[1]! + g[2]! + g[3]! + g[4]!)).toBeLessThan(0.05);
+  });
   it('a leak cannot be repaired before the gas is cut off', () => {
     const sim = makeSim();
     sim.injectFault('gas-leak');
