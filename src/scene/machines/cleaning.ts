@@ -3,19 +3,16 @@ import * as THREE from 'three';
 import { d } from '../../data/design';
 import type { Vec3 } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
-import type { MediumId } from '../../data/media';
 import { roundCorners } from '../core/route';
 import { MAT, axialFan, ball, bar, boltCircle, box, casing, chance, colourOf, cyl, disc, dishedPiece, drop, follower, gauge, girth, isHigh, join, ladder, lyingVessel, manhole, mix, motor, place, plinth, polar, prism, put, revolve, rod, saddle, shade, sheet, sign, skid, skirt, tube, vesselFill, vesselWall, wallRing, wrap } from '../parts';
 import type { Geo, Paint } from '../parts';
 import { markerStep } from '../flow';
 import { Kit, SPIN } from './kit';
-import { puffs, stream } from './stream';
+import { puffs, stream, tone } from './stream';
 import type { MachineBuilder } from './types';
 
 const CLEAN = MEDIA['clean-biogas'].colour as Paint;
 
-/** Pale tints of what passes through, for drops inside machines. */
-const tone = (m: MediumId, pale = 0.35): Paint => mix(MEDIA[m].colour as Paint, 'white', pale);
 /** Pad of fine wire inside a round vessel, with its weave on the cut faces. */
 function meshPad(k: Kit, r: number, y: number, h: number, up: Vec3): void {
   const wire = Array.from({ length: Math.round(r / 0.055) }, (_, i) => 0.03 + i * 0.055).flatMap((x) => [-1, 1].map((s) => bar([x - (s * h) / 2.4, y + 0.01, 0], [x + (s * h) / 2.4, y + h - 0.01, 0], 0.016, 0.007, 'steelDark')));
@@ -124,7 +121,8 @@ export const biogasBlower: MachineBuilder = (ctx) => {
   k.label('timing-gears', [0, 0, 0.05], turning[0]!.wheel);
   k.label('shaft-seals', [0.04, y0 - a, depth + 0.066]); k.label('shaft-seals', [-0.04, y0 + a, depth + 0.066]);
   k.explode('shaft-seals', [0, 0, 0.66]);
-  k.add('motor', put(motor(0.2, 0.42, y0 - a - 0.26).body, 0, y0 - a, -0.42, 0, -Math.PI / 2, 0), { explode: [0, 0, -0.9] });
+  k.add('motor', put(motor(0.2, 0.42, y0 - a - 0.26).body, 0, y0 - a, -0.42, 0, -Math.PI / 2, 0));
+  k.explode('motor', [0, 0, -0.9]);
   k.label('motor', [0.15, y0 - a + 0.14, -0.5]); k.label('motor', [0.08, y0 - a + 0.28, -0.6]);
   const joint = k.add('coupling', join(put(cyl(0.085, 0.06, 'steelDark'), 0, 0, 0.005, Math.PI / 2), put(cyl(0.085, 0.06, 'steelDark'), 0, 0, -0.075, Math.PI / 2), put(cyl(0.07, 0.03, 'safety'), 0, 0, -0.02, Math.PI / 2), ...[0, 1, 2, 3].map((i) => put(box(0.03, 0.02, 0.13, 'safety'), 0, 0.08, 0).rotateZ(i * 1.571))), { role: 'moving', at: [0, y0 - a, -0.32] });
   k.explode('coupling', [0, 0, -0.4]);
@@ -414,8 +412,8 @@ export const condensatePit: MachineBuilder = (ctx) => {
   k.add('cover', put(box(0.8, 0.02, 1.32, 'white'), 0.29, 0.515), { material: MAT.glass });
   k.lead('inlet-pipes', 'in1', [[-0.52, 0.25, 0]]);
   k.lead('inlet-pipes', 'in2', [[0.52, 0.25, 0]]);
-  k.lead('sump-pump', 'out', [[0, 0.4, -0.25], [0.1, 0.4, -0.25], [0.1, 0.3, -0.25]]);
-  k.add('sump-pump', join(put(cyl(0.12, 0.03, 'steelDark'), 0.1, 0.06, -0.25), put(cyl(0.1, 0.2, 'machine'), 0.1, 0.09, -0.25), put(cyl(0.07, 0.04, 'machineDark'), 0.1, 0.29, -0.25), tube([[0.06, 0.32, -0.25], [0, 0.42, -0.3], [-0.2, 0.46, -0.4]], 0.012, 'rubber', { seg: 5 })));
+  k.lead('sump-pump', 'out', [[0, 0.4, -0.25], [0, 0.28, -0.25]]);
+  k.add('sump-pump', join(put(cyl(0.12, 0.03, 'steelDark'), 0, 0.06, -0.25), put(cyl(0.1, 0.2, 'machine'), 0, 0.09, -0.25), put(cyl(0.07, 0.04, 'machineDark'), 0, 0.29, -0.25), tube([[0.05, 0.32, -0.25], [0.12, 0.42, -0.3], [0.3, 0.46, -0.45]], 0.012, 'rubber', { seg: 5 })));
   const pool = k.add('water', put(box(1.28, 0.02, 1.28, water), 0, -0.02), { role: 'moving', at: [0, 0.2, 0] });
   // Float on a short arm from a post: it lifts with the water
   k.add('float-switch', rod([0.42, 0.06, -0.35], [0.42, 0.47, -0.35], 0.014, 'steel', 6));

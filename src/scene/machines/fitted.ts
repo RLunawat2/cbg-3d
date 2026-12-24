@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { getItem } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
-import { MAT, ball, boltCircle, box, casing, cyl, follower, gauge, hoop, join, mix, put, revolve, rod, sheet, transmitter, tube } from '../parts';
+import { MAT, ball, boltCircle, box, casing, cyl, follower, gauge, hoop, join, lay, mix, polar, put, revolve, rod, sheet, transmitter, tube } from '../parts';
 import type { Geo, Paint } from '../parts';
+import { bagHeight } from './digestion';
 import { Kit } from './kit';
 import { puffs } from './stream';
 import type { MachineBuilder } from './types';
@@ -136,7 +137,23 @@ const roofSensor: MachineBuilder = (ctx) => {
     k.alias('sensor-head', 'meter-body', 'display');
     k.label('antenna', [0, -0.68, 0]); k.label('roof-nozzle', [-r, 0.08, 0]);
   }
-  return k.finish({ through: tank.type === 'digester', labelAnchor: [0, h + 0.3, 0] });
+  if (item.id !== 'lt-holder') return k.finish({ through: tank.type === 'digester', labelAnchor: [0, h + 0.3, 0] });
+  // Cable down the outside of the dome, and sound pulses that run to the inner sheet and back
+  const R = tank.size[0] / 2 + 0.03;
+  k.add('cable', tube(Array.from({ length: 15 }, (_, i) => { const a = 0.03 + i * 0.129; return polar(-0.9, R * Math.sin(a), R * Math.cos(a) - R); }), 0.035, 'rubber', { seg: 6 }));
+  k.label('cable', polar(-0.9, R * Math.sin(0.4), R * Math.cos(0.4) - R));
+  const pulse = k.add('antenna', hoop(1, 0.12, mix('brass', 'white', 0.4), { seg: 20 }), { role: 'inside', count: 4 }) as THREE.InstancedMesh;
+  let gone = 0;
+  return k.finish({
+    labelAnchor: [0, h + 0.3, 0],
+    update: (f) => {
+      if (!f.inside) return;
+      const deep = Math.max(0.1, item.position[1] - 0.98 - bagHeight(f.sim.readings.holderLevel / 100) - 0.95);
+      gone = (gone + (f.dt * 1.6) / (2 * deep)) % 1;
+      for (let i = 0; i < 4; i++) { const u = (i / 4 + gone) % 1; const way = 1 - Math.abs(2 * u - 1); const w = (0.1 + 0.16 * way) * Math.min(1, deep); lay(pulse, i, 0, -0.85 - deep * way, 0, w, w, 0); }
+      pulse.instanceMatrix.needsUpdate = true;
+    },
+  });
 };
 
 export const tankSensor: MachineBuilder = (ctx) => (/^(tt|ph)-/.test(ctx.item.id) ? wallSensor : roofSensor)(ctx);

@@ -1,12 +1,17 @@
 /** Small drops that travel along a path inside an open machine: gas, falling water, smoke. Pace and direction are those of the pipe markers. */
 import * as THREE from 'three';
 import type { Vec3 } from '../../data/equipment';
+import { MEDIA } from '../../data/media';
+import type { MediumId } from '../../data/media';
 import { RoutePath, newSample, roundCorners } from '../core/route';
 import { markerStep } from '../flow';
-import { MAT, ball, chance, colourOf, drop, follower, isHigh, place } from '../parts';
+import { MAT, ball, chance, colourOf, drop, follower, isHigh, mix, place } from '../parts';
 import type { Paint } from '../parts';
 import type { Kit } from './kit';
 import type { FrameContext } from './types';
+
+/** Pale tint of a medium, for what is seen passing through a machine. */
+export const tone = (m: MediumId, pale = 0.35): Paint => mix(MEDIA[m].colour as Paint, 'white', pale);
 
 export interface StreamOptions {
   count: number;
