@@ -150,7 +150,7 @@ export function itemPanel(app: App): Panel {
     updaters.push(() => {
       const f = app.sim.flows[q.flowKey];
       setText(flow, flowText(f));
-      setText(share, f.unit === 'on' || f.unit === 'kW' ? '' : f.value < 0.0005 ? 'This line is there for when it is needed.' : q.flowKey.startsWith('vpsa') ? 'The four vessels take turns, so this is the average.' : `About ${formatNumber(f.fraction * 100, 'kg/day')}% of its usual full flow.`);
+      setText(share, f.unit === 'on' || f.unit === 'kW' ? '' : f.value < 0.0005 ? 'This line is there for when it is needed.' : q.flowKey.startsWith('vpsa') || q.flowKey === 'letDownGas' || q.flowKey === 'vacuumGas' ? 'The four vessels take turns, so this is the average.' : `About ${formatNumber(f.fraction * 100, 'kg/day')}% of its usual full flow.`);
     });
     const ends = h('ol', { class: 'route', style: `--c:${m.colour}` },
       h('li', { class: 'route-end' }, h('span', { text: 'From ' }), link(app, q.from.item)),

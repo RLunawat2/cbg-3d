@@ -5,6 +5,7 @@ import type { FlowKey } from '../data/equipment';
 import type { SimState } from './state';
 import type { ItemReading, MachineReading, Status, Flows, VesselReading } from './types';
 import type { Readings } from './readings';
+import { ATM } from './vpsaCycle';
 
 export interface View {
   readonly state: SimState;
@@ -30,6 +31,10 @@ const run = (w: View, id: string, bad: Status = 'ok'): ItemReading => {
   const on = m?.running ?? false;
   return v('State', on ? 'Running' : 'Stopped', '', on ? 'ok' : bad);
 };
+/** No gas is going through the VPSA unit */
+const stopped = (w: View): boolean => w.vessels.some((b) => b.stopped);
+/** A measurement of moving gas means nothing while none moves */
+const ifGas = (now: number, reading: ItemReading): ItemReading => (now > 0 ? reading : v(reading.label, 'No gas flowing'));
 const speed = (w: View, id: string): ItemReading => v('Speed', (w.machines[id]?.speed ?? 0) * 100, '% of normal');
 const pos = (w: View, id: string, bad = false): ItemReading => {
   const x = w.valves[id] ?? 1;
@@ -40,10 +45,11 @@ const agitator = (w: View, id: string): ItemReading[] => [run(w, id, 'alarm'), {
 const vessel = (i: number) => (w: View): ItemReading[] => {
   const b = w.vessels[i]!;
   const stuck = w.state.causes.stuckVessel === i;
+  const noVacuum = stuck && !b.isolated && !b.stopped && b.step === 'vacuum';
   return [
-    v('Step', b.isolated ? 'Shut off for repair' : STEP_NAMES[b.step], '', stuck ? 'alarm' : b.isolated ? 'warn' : 'ok'),
-    v('Pressure', b.pressure, 'bar(a)'),
-    v('Carbon dioxide held', b.loading * 100, '% of what the beads can hold', stuck ? 'alarm' : 'ok'),
+    v('Step', b.isolated ? 'Shut off for repair' : b.stopped ? 'Stopped, all valves shut' : noVacuum ? 'No vacuum: the valve does not open' : STEP_NAMES[b.step], '', stuck ? 'alarm' : b.isolated || b.stopped ? 'warn' : 'ok'),
+    v('Pressure', b.pressure - ATM, 'bar(g)', noVacuum ? 'alarm' : 'ok'),
+    v('Carbon dioxide held', b.loading * 100, '% of a full bed', stuck ? 'alarm' : 'ok'),
     v('Vacuum valve', stuck ? 'Stuck shut' : b.valves.vacuum ? 'Open' : 'Closed', '', stuck ? 'alarm' : 'ok'),
   ];
 };
@@ -97,8 +103,8 @@ const ITEMS: Readonly<Record<string, Maker>> = {
   'pt-primary': (w) => [v('Pressure', w.readings.primaryPressure, 'mbar(g)', hi(w.readings.primaryPressure, 22, 25))],
   'lt-secondary': (w) => [v('Level', w.readings.secondaryLevel, 'm')],
   'air-dosing-blower': (w, id) => [run(w, id), flow(w, 'dosingAir', 'Air')],
-  boiler: (w) => {
-    const on = w.flows.boilerGas.value > 0 && !w.state.causes.hotWaterPumpFailed;
+  boiler: (w, id) => {
+    const on = w.machines[id]?.running ?? false;
     return [v('State', on ? 'Burning' : 'No heat', '', on ? 'ok' : 'alarm'), v('Heat to digesters', w.readings.boilerHeat, 'kW'), flow(w, 'boilerGas', 'Biogas burned'), v('Water out', on ? d('hotWaterSupply') : 'Cooling down', on ? '°C' : '')];
   },
   'hot-water-pump': (w, id) => [w.state.causes.hotWaterPumpFailed ? v('State', 'Failed', '', 'alarm') : run(w, id), v('Hot water', w.flows.hotWaterPrimary.value + w.flows.hotWaterSecondary.value, 'm³/h')],
@@ -109,35 +115,35 @@ const ITEMS: Readonly<Record<string, Maker>> = {
   'condensate-pit': (w) => [flow(w, 'condensate', 'Water collected')],
   'biogas-blower': (w, id) => [run(w, id, 'warn'), flow(w, 'rawGas', 'Gas'), v('Outlet pressure', w.machines[id]?.running ? d('blowerPressure') : 0, 'mbar(g)'), ...(w.state.causes.leaking ? [v('Leak after the blower', w.readings.leakFlow, 'Nm³/h', 'alarm')] : [])],
   'pt-blower': (w) => [v('Pressure', w.machines['biogas-blower']?.running ? d('blowerPressure') : 0, 'mbar(g)')],
-  'h2s-scrubber': (w) => [v('H2S in', w.readings.h2sRaw, 'ppm', hi(w.readings.h2sRaw, 2500)), v('H2S out', w.readings.h2sScrubbed, 'ppm', hi(w.readings.h2sScrubbed, 200))],
+  'h2s-scrubber': (w) => [v('H2S in', w.readings.h2sRaw, 'ppm', hi(w.readings.h2sRaw, 2500)), ifGas(w.state.rates.rawGas, v('H2S out', w.readings.h2sScrubbed, 'ppm', hi(w.readings.h2sScrubbed, 200)))],
   'scrubber-pump': (w, id) => [run(w, id)],
-  'gas-cooler': (w) => [v('Gas leaving at', w.readings.cooledGasTemp, '°C', hi(w.readings.cooledGasTemp, 12)), flow(w, 'chilledWater', 'Chilled water')],
-  chiller: (w, id) => [run(w, id), v('Cooling', w.state.rates.cooling, 'kW'), v('Water out', d('chilledWaterSupply'), '°C')],
+  'gas-cooler': (w) => [ifGas(w.state.rates.upgradingGas, v('Gas leaving at', w.readings.cooledGasTemp, '°C', hi(w.readings.cooledGasTemp, 12))), flow(w, 'chilledWater', 'Chilled water')],
+  chiller: (w, id) => [run(w, id), v('Cooling', w.state.rates.cooling, 'kW'), w.machines[id]?.running ? v('Water out', d('chilledWaterSupply'), '°C') : v('Water out', 'Not being cooled')],
   'carbon-filter': (w) => {
     const r = w.readings;
     return [
       v('Carbon used up', Math.min(100, r.carbonUsed), '%', hi(r.carbonUsed, 85, 95)),
-      v('H2S in', r.h2sScrubbed, 'ppm'), v('H2S out', r.h2sCarbon, 'ppm', hi(r.h2sCarbon, 6, d('carbonH2SAlarm'))),
+      ifGas(w.state.rates.upgradingGas, v('H2S in', r.h2sScrubbed, 'ppm')), ifGas(w.state.rates.upgradingGas, v('H2S out', r.h2sCarbon, 'ppm', hi(r.h2sCarbon, 6, d('carbonH2SAlarm')))),
       ...(w.state.carbonChange > 0 ? [v('Carbon change', w.state.carbonChange, 'hours left', 'warn')] : []),
     ];
   },
-  'at-h2s': (w) => [v('H2S after carbon', w.readings.h2sCarbon, 'ppm', hi(w.readings.h2sCarbon, 6, d('carbonH2SAlarm')))],
+  'at-h2s': (w) => [ifGas(w.state.rates.upgradingGas, v('H2S after carbon', w.readings.h2sCarbon, 'ppm', hi(w.readings.h2sCarbon, 6, d('carbonH2SAlarm'))))],
   'feed-compressor': (w, id) => [run(w, id, 'warn'), flow(w, 'upgradingGas', 'Gas'), v('Outlet pressure', w.machines[id]?.running ? w.state.controls.vpsaPressure : 0, 'bar(g)')],
   'vpsa-vessel-a': vessel(0), 'vpsa-vessel-b': vessel(1), 'vpsa-vessel-c': vessel(2), 'vpsa-vessel-d': vessel(3),
   'vpsa-valve-skid': (w) => [
-    v('Valves', w.state.causes.stuckVessel >= 0 ? 'One valve is stuck' : 'All moving', '', w.state.causes.stuckVessel >= 0 ? 'alarm' : 'ok'),
+    v('Valves', w.state.causes.stuckVessel >= 0 ? 'One valve is stuck' : stopped(w) ? 'All shut, unit stopped' : 'All moving', '', w.state.causes.stuckVessel >= 0 ? 'alarm' : stopped(w) ? 'warn' : 'ok'),
     v('Vessel cleaning gas now', w.vessels.find((b) => b.valves.feed)?.id.slice(-1).toUpperCase() ?? 'None'),
-    v('Capacity in use', w.readings.vpsaLoad, '%', hi(w.readings.vpsaLoad, 95, 105)), v('Methane kept', w.readings.recovery, '%'),
+    ifGas(w.state.rates.upgradingGas, v('Capacity in use', w.readings.vpsaLoad, '%', hi(w.readings.vpsaLoad, 95, 105))), ifGas(w.state.rates.upgradingGas, v('Methane kept', w.readings.recovery, '%')),
   ],
-  'pt-vpsa': (w) => [v('Pressure of the vessel cleaning gas', w.flows.upgradingGas.value > 1 ? w.state.controls.vpsaPressure : 0, 'bar(g)')],
-  'vacuum-pump': (w, id) => [run(w, id), v('Vacuum reached', d('vpsaVacuum'), 'bar(a)'), flow(w, 'offGas', 'Off-gas')],
-  'offgas-stack': (w) => [flow(w, 'offGas', 'Off-gas released'), v('Methane lost in it', w.readings.offGasCH4, '%', hi(w.readings.offGasCH4, 7))],
-  'at-offgas': (w) => [v('Methane', w.readings.offGasCH4, '%', hi(w.readings.offGasCH4, 7))],
+  'pt-vpsa': (w) => [v(stopped(w) ? 'Pressure held by the shut valves' : 'Pressure of the vessel cleaning gas', w.state.controls.vpsaPressure, 'bar(g)')],
+  'vacuum-pump': (w, id) => [run(w, id), v('Vacuum reached', w.machines[id]?.running ? d('vpsaVacuum') - ATM : 0, 'bar(g)'), flow(w, 'vacuumGas', 'Off-gas pumped')],
+  'offgas-stack': (w) => [flow(w, 'offGas', 'Off-gas released'), ifGas(w.state.rates.offGas, v('Methane lost in it', w.readings.offGasCH4, '%', hi(w.readings.offGasCH4, 7)))],
+  'at-offgas': (w) => [ifGas(w.state.rates.offGas, v('Methane', w.readings.offGasCH4, '%', hi(w.readings.offGasCH4, 7)))],
   'buffer-tank': (w) => [v('Pressure', w.readings.bufferPressure, 'bar(g)'), v('Methane', w.readings.productCH4, '%', lo(w.readings.productCH4, 92, 90))],
   'instrument-air-compressor': (w, id) => [run(w, id), flow(w, 'instrumentAir', 'Air')],
   'gas-dryer': (w) => [v('Gas', w.flows.compressedGas.value + w.flows.offSpecGas.value, 'Nm³/h'), w.machines['gas-dryer']?.running ? v('Moisture left', d('cbgMoisture'), 'mg/m³') : v('Moisture left', 'No gas flowing')],
   'gas-analyser': (w) => [
-    v('Result', w.state.offSpec ? 'Not good enough to sell' : 'Good to sell', '', w.state.offSpec ? 'alarm' : 'ok'),
+    v('Result', w.machines['gas-dryer']?.running ? (w.state.offSpec ? 'Not good enough to sell' : 'Good to sell') : `No gas flowing, the last was ${w.state.offSpec ? 'not good enough' : 'good'}`, '', w.state.offSpec ? 'alarm' : 'ok'),
     v('Methane', w.readings.productCH4, '%', lo(w.readings.productCH4, 92, 90)),
     v('Carbon dioxide', w.readings.productCO2, '%', hi(w.readings.productCO2, 3.9, 4)),
     v('H2S', w.readings.productH2S, 'mg/m³', hi(w.readings.productH2S, 12, d('h2sProductLimit'))),
@@ -151,11 +157,11 @@ const ITEMS: Readonly<Record<string, Maker>> = {
       ...[0, 1, 2, 3].map((i) => v(`Stage ${i + 1} outlet`, st.stagePressure[i]!, 'bar(g)')),
     ];
   },
-  'hp-intercoolers': (w) => [v('State', w.state.causes.coolerFailed ? 'Fan failed' : 'Working', '', w.state.causes.coolerFailed ? 'alarm' : 'ok'), ...[0, 1, 2, 3].map((i) => v(`Stage ${i + 1} gas`, w.state.stageTemp[i]!, '°C', hi(w.state.stageTemp[i]!, d('hpTempAlarm'), d('hpTempTrip'))))],
+  'hp-intercoolers': (w, id) => [w.state.causes.coolerFailed ? v('State', 'Fan failed', '', 'alarm') : run(w, id), ...[0, 1, 2, 3].map((i) => v(`Stage ${i + 1} gas`, w.state.stageTemp[i]!, '°C', hi(w.state.stageTemp[i]!, d('hpTempAlarm'), d('hpTempTrip'))))],
   'cbg-cascade': (w) => [v('Pressure', w.readings.cascadePressure, 'bar(g)'), v('Fill', w.readings.cascadeLevel, '%')],
   'pt-cascade': (w) => [v('Pressure', w.readings.cascadePressure, 'bar(g)')],
-  'filling-point': (w) => [v('State', w.state.filling ? 'Filling' : 'Waiting'), flow(w, 'fillGas', 'Gas')],
-  'cascade-truck': (w) => [v('State', !w.state.controls.truckAvailable ? 'Not collecting today' : !w.state.truckHere ? 'On the road' : w.state.filling ? 'Filling' : 'Waiting for gas'), v('Loaded', w.readings.truckFill, '%'), v('Trucks sent', w.state.trucksSent)],
+  'filling-point': (w) => [v('State', w.state.filling ? 'Filling' : w.state.esd ? 'Stopped by the emergency shutdown' : 'Waiting', '', w.state.esd ? 'warn' : 'ok'), flow(w, 'fillGas', 'Gas')],
+  'cascade-truck': (w) => [v('State', !w.state.controls.truckAvailable ? (w.state.truckHere ? 'Parked here, no collection today' : 'Away, no collection today') : !w.state.truckHere ? 'On the road' : w.state.filling ? 'Filling' : 'Waiting for gas'), v('Loaded', w.readings.truckFill, '%'), v('Trucks sent', w.state.trucksSent)],
   'digestate-pump': (w, id) => [run(w, id), flow(w, 'digestate')],
   separator: (w, id) => [run(w, id), flow(w, 'separatedSolids', 'Damp solids'), flow(w, 'separatedLiquid', 'Liquid'), v('Dry matter in', w.readings.digestateTS, '%')],
   'solids-store': (w) => [v('Fill', w.readings.solidsStoreLevel, '%', hi(w.readings.solidsStoreLevel, 85)), v('Loading', w.state.solidsLoading ? 'Lorry loading' : 'None now')],
@@ -192,7 +198,7 @@ export function itemReadings(w: View, id: string): ItemReading[] {
   if (it.type === 'estop') return [v('State', w.state.esd ? 'Shutdown active' : 'Ready to press', '', w.state.esd ? 'alarm' : 'ok')];
   if (it.type === 'hydrant') return [v('State', 'Ready')];
   if (it.type === 'valve-relief') {
-    const p = id === 'psv-feed-compressor' ? w.state.controls.vpsaPressure : id === 'psv-buffer' ? w.readings.bufferPressure : w.readings.cascadePressure;
+    const p = id === 'psv-feed-compressor' ? (w.machines['feed-compressor']?.running ? w.state.controls.vpsaPressure : 0) : id === 'psv-buffer' ? w.readings.bufferPressure : w.readings.cascadePressure;
     return [v('Position', 'Closed'), v('Pressure', p, 'bar(g)')];
   }
   const line = it.inline ? getConnection(it.inline.connectionId) : connectionsOf(id)[0];

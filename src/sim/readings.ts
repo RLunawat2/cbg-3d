@@ -101,7 +101,7 @@ export function fillMachines(st: SimState, out: Record<string, MachineReading>):
   put('air-dosing-blower', r.dosingAir / P.dosingAir);
   put('biogas-blower', gasOn); put('scrubber-pump', gasOn > 0 ? 1 : 0); put('h2s-scrubber', gasOn);
   put('chiller', r.cooling / P.cooling);
-  put('feed-compressor', up); put('vacuum-pump', r.offGas / DESIGN_FLOWS.offGas.value);
+  put('feed-compressor', up); put('vacuum-pump', r.vacuumGas / DESIGN_FLOWS.vacuumGas.value);
   put('instrument-air-compressor', r.instrumentAir / d('instrumentAir'));
   put('gas-dryer', (r.compressedGas + r.offSpecGas) / P.product);
   put('hp-compressor', r.compressedGas / P.product); put('hp-intercoolers', st.causes.coolerFailed ? 0 : r.compressedGas / P.product);
@@ -146,7 +146,7 @@ export const VALVE_IDS = EQUIPMENT.filter((i) => i.type.startsWith('valve-') || 
 
 export function newVessels(): VesselReading[] {
   return VESSELS.map((v) => ({
-    id: `vpsa-vessel-${v}`, step: 'adsorption', stepProgress: 0, pressure: 1, loading: 0, isolated: false,
+    id: `vpsa-vessel-${v}`, step: 'adsorption', stepProgress: 0, pressure: 1, loading: 0, isolated: false, stopped: false,
     valves: { feed: false, product: false, blowdown: false, vacuum: false, repressurise: false },
   }));
 }
@@ -154,24 +154,26 @@ export function newVessels(): VesselReading[] {
 export function fillVessels(st: SimState, out: VesselReading[]): void {
   out.forEach((v, i) => vesselAt(st.displayPhase, i, {
     pressure: st.controls.vpsaPressure,
-    co2: share(st.holder, CO2),
     load: st.vpsaLoad,
     residual: st.bedResidual[i]!,
     stuck: st.causes.stuckVessel === i,
-    isolated: st.causes.isolatedVessel === i,
+    out: st.causes.isolatedVessel,
+    running: st.rates.upgradingGas > 0,
   }, v));
 }
 
 export function newFlows(): Flows {
   return Object.fromEntries(FLOW_KEYS.map((k) => [k, { value: 0, unit: DESIGN_FLOWS[k].unit, fraction: 0 }])) as Flows;
 }
-/** Animation speed of each line. The vessel pipes follow the displayed cycle, so valves, vessels and flows always agree. */
+/** Animation speed of each line. The pipes of the VPSA vessels and the let-down and vacuum lines follow the displayed cycle, so valves, vessels and flows always agree. */
 export function fillFractions(st: SimState, flows: Flows, vessels: readonly VesselReading[]): void {
   for (const k of FLOW_KEYS) flows[k].fraction = clamp(flows[k].value / FLOW_SCALE[k], 0, 1.5);
   VPSA_KEYS.forEach((k, i) => {
     const v = vessels[i]!;
     flows[k].fraction = v.valves.feed ? clamp(st.rates.upgradingGas / P.upgrading, 0, 1.5) : 0;
   });
+  if (!vessels.some((v) => v.valves.blowdown)) flows.letDownGas.fraction = 0;
+  if (!vessels.some((v) => v.valves.vacuum)) flows.vacuumGas.fraction = 0;
 }
 
 export function fillReadings(st: SimState, flows: Flows, out: Readings): void {
@@ -225,8 +227,10 @@ export function fillReadings(st: SimState, flows: Flows, out: Readings): void {
   const kgPerNm3 = dryNm3(st.cascade) > 0 ? gasKg(st.cascade) / dryNm3(st.cascade) : BALANCE.productDensity;
   out.cbgRate = flows.compressedGas.value * 24 * kgPerNm3;
   out.hpTemp = st.hpTemp;
-  out.cascadePressure = st.cascadeLevel * d('fillPressure');
-  out.cascadeLevel = st.cascadeLevel * 100;
+  // The compressor stops within a minute of full, so the store can be a hair above it
+  const cascade = Math.min(1, st.cascadeLevel);
+  out.cascadePressure = cascade * d('fillPressure');
+  out.cascadeLevel = cascade * 100;
   out.truckFill = (st.truckKg / d('truckCapacity')) * 100;
   out.trucksSent = st.trucksSent;
   out.digestateTS = ts(d2.x) * 100;

@@ -247,6 +247,8 @@ export const DESIGN_FLOWS: Readonly<Record<FlowKey, DesignFlow>> = (() => {
     vpsaD: bed,
     productGas: f(perHour(b.productNm3), 'Nm3/h'),
     offGas: f(perHour(b.offGas.nm3), 'Nm3/h'),
+    letDownGas: f(perHour(b.offGas.nm3) * d('letDownShare'), 'Nm3/h'),
+    vacuumGas: f(perHour(b.offGas.nm3) * (1 - d('letDownShare')), 'Nm3/h'),
     offSpecGas: f(0, 'Nm3/h'),
     compressedGas: f(perHour(b.productNm3), 'Nm3/h'),
     fillGas: f(perHour(b.productNm3), 'Nm3/h'),

@@ -88,9 +88,12 @@ export interface VesselReading {
   stepProgress: number;
   /** bar(a) */
   pressure: number;
-  /** Carbon dioxide held by the beads, 0 to 1 of what they could hold */
+  /** Carbon dioxide held by the beads: 0 = refreshed by a good vacuum, 1 = full bed */
   loading: number;
+  /** Shut off for repair */
   isolated: boolean;
+  /** The whole unit stands still: all valves shut, pressure and beads stay as they were */
+  stopped: boolean;
   /** Valve positions on the skid, open = true */
   valves: Record<'feed' | 'product' | 'blowdown' | 'vacuum' | 'repressurise', boolean>;
 }

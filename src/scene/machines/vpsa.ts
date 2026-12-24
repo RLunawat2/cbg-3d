@@ -2,8 +2,7 @@
 import * as THREE from 'three';
 import { d } from '../../data/design';
 import type { Vec3 } from '../../data/equipment';
-import { held } from '../../sim/vpsaCycle';
-import type { Sim, VesselReading } from '../../sim';
+import type { VesselReading } from '../../sim';
 import { roundCorners } from '../core/route';
 import {
   MAT, box, chance, colourOf, cyl, disc, dishedCut, dishedVessel, drop, flangeRadius, follower, gauge, isHigh, join, manhole, mix, pipeRadius, pipeRun, place, plinth, polar, put, repeat, revolve, rod, sheet, sign, transmitter, valveHalf, wrap,
@@ -14,15 +13,6 @@ import type { Stream } from './gas';
 import { Kit } from './kit';
 import type { MachineBuilder } from './types';
 
-
-/** How high the beads are full, 0 to 1 of the bed. The engine gives how much they hold; seen from outside that is a border that climbs and sinks. */
-export function frontOf(sim: Sim, i: number): number {
-  const v = sim.vessels[i]!;
-  const empty = held(d('vpsaVacuum') * 0.9);
-  const most = held((sim.controls.vpsaPressure + ATM) * (sim.readings.rawCO2 / 100));
-  // Beads that are never emptied fill up to the top
-  return clamp(Math.max((v.loading - empty) / Math.max(0.01, most - empty), sim.state.bedResidual[i]!));
-}
 
 export const vpsaVessel: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
@@ -46,15 +36,16 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
   const fills = k.add('shell', join(...sides.map((a) => put(box(0.17, y1 - y0, 0.02, CARBON_DIOXIDE), (r + 0.045) * Math.cos(a), 0, (r + 0.045) * Math.sin(a), 0, Math.PI / 2 - a))), { role: 'always', shell: true, at: [0, y0, 0] });
   k.label('shell', [r - 0.02, 3.2, 0], k.edges('shell')[1]);
   k.label('shell', [0, 2.2, r]); k.label('shell', [0, 2.2, -r]);
-  k.explode('shell', [0, 3.6, 0]);
+  // Beside the bed, half way to the next vessel: lifted off it would hang in front of the compressor behind
+  k.explode('shell', [-1.25, 0, 0]);
 
   // ---- grid, beads, screen
   k.add('support-grid', join(put(revolve([[r - wall, 0], [r - wall, 0.05], [0, 0.05]], 'steel'), 0, y0 - 0.06), ...[-0.24, 0, 0.24].map((z) => put(box(1.72 * Math.sqrt(0.18 - z * z), 0.05, 0.03, 'steelDark'), 0, y0 - 0.11, z))), { role: 'inside' });
   k.add('top-screen', join(put(revolve([[r - wall, 0], [r - wall, 0.04], [0, 0.04]], 'stainless'), 0, y1), ...[-0.2, 0, 0.2].map((x) => put(box(0.02, 0.05, 1.7 * Math.sqrt(0.18 - x * x), 'steelDark'), x, y1 + 0.04))), { role: 'inside' });
   k.label('support-grid', [r - 0.1, y0 - 0.03, 0], k.edges('support-grid')[0]);
   k.label('top-screen', [r - 0.1, y1 + 0.03, 0], k.edges('top-screen')[1]);
-  k.explode('top-screen', [0, 0.45, 0], 0.4);
-  k.explode('support-grid', [0, -0.25, 0], 0.4);
+  k.explode('top-screen', [0, 0.16, 0], 0.4);
+  k.explode('support-grid', [0, -0.12, 0], 0.4);
   const full = mix('beads', medium('off-gas'), 0.72);
   k.add('bed', put(cyl(r - wall - 0.004, y1 - y0, mix('beads', 'steelDark', 0.12)), 0, y0), { role: 'inside', shell: true });
   const loaded = k.add('bed', cyl(r - wall - 0.001, 1, mix(full, 'steelDark', 0.12)), { role: 'inside', shell: true, at: [0, y0, 0] });
@@ -78,13 +69,14 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
   k.add('pressure-gauge', join(rod([0, foot + tall - 0.02, 0], [0, gy - gr, 0], 0.02, 'steel'), put(cyl(0.05, 0.03, 'steelDark'), 0, foot + tall - 0.01), put(pressureDial(gr), 0, gy, 0.03), put(pressureDial(gr), 0, gy, -0.03, 0, Math.PI)));
   const needles = [0, Math.PI].map((ry) => { const n = k.add('pressure-gauge', gauge(gr).needle, { role: 'moving', at: [0, gy, ry ? -0.03 : 0.03] }); n.rotation.order = 'YXZ'; n.rotation.y = ry; return n; });
   k.label('pressure-gauge', [0, gy + gr, 0]);
-  k.explode('pressure-gauge', [0, 3.9, 0]);
+  k.explode('pressure-gauge', [-1.25, 0, 0]);
 
   // ---- gas in the two free spaces: deeper colour = higher pressure
   const haze = [0, 1].map(() => { const m = MAT.glass.clone(); m.vertexColors = false; return m; });
   const space = (h: number, up: boolean): Geo => sheet(up ? [[0, y1 + 0.05], [r - wall, y1 + 0.05], [r - wall, 3.35], [r * 0.7, 3.5], [0, 3.56]] : [[0, 0.41], [r * 0.7, 0.47], [r - wall, 0.62], [r - wall, y0 - 0.06], [0, y0 - 0.06]], 'white').scale(1, h, 1);
   haze.forEach((material, i) => k.section('gas', space(1, i === 1), { material }));
-  const [CH4, CO2, colour] = [colourOf(METHANE), colourOf(CARBON_DIOXIDE), new THREE.Color()];
+  // On the purple of full beads carbon dioxide needs a paler shade of its own colour to be seen
+  const [CH4, CO2, PALE, colour] = [colourOf(METHANE), colourOf(CARBON_DIOXIDE), colourOf(mix(CARBON_DIOXIDE, 'white', 0.72)), new THREE.Color()];
 
   // ---- gas on the move: up between the beads, then out at the bottom, then slowly back in from the top
   const [UP, OUT, BACK] = high ? [70, 44, 22] : [34, 22, 10];
@@ -101,13 +93,13 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
     update: (f) => {
       const { sim, dt } = f;
       const v = sim.vessels[index]!;
-      const front = toFront(frontOf(sim, index), dt);
+      const front = toFront(v.loading, dt);
       const y = y0 + front * (y1 - y0);
       fills.scale.y = Math.max(0.001, front);
       for (const n of needles) n.rotation.z = dialAngle(v.pressure);
       if (!f.inside) return;
       loaded.scale.y = Math.max(0.001, y - y0);
-      const [up, out, back] = [toUp(v.valves.feed ? sim.flows.upgradingGas.fraction : 0, dt), toOut(v.valves.blowdown ? 1 : v.valves.vacuum ? 1 - 0.75 * v.stepProgress : 0, dt) * Math.min(1, sim.flows.offGas.fraction), toBack(v.valves.repressurise ? sim.flows.productGas.fraction : 0, dt)];
+      const [up, out, back] = [toUp(v.valves.feed ? sim.flows.upgradingGas.fraction : 0, dt), toOut(v.valves.blowdown ? 1 : v.valves.vacuum ? 1 - 0.75 * v.stepProgress : 0, dt), toBack(v.valves.repressurise ? sim.flows.productGas.fraction : 0, dt)];
       gone += dt * SPEED;
       const slips = clamp((front - 0.96) * 25);
       const share = sim.readings.rawCO2 / 100;
@@ -137,7 +129,8 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
           let w = (rising ? clamp(up * 1.2) : leaving ? out : back) * Math.min(1, u * 12, (1 - u) * 12);
           // Carbon dioxide goes no further than the border: there it sticks
           if (rising && isCO2) w *= Math.max(slips, clamp((y - at) / 0.12));
-          m.setColorAt(i, isCO2 ? CO2 : CH4);
+          m.setColorAt(i, !isCO2 ? CH4 : at > y0 && at < y1 ? PALE : CO2);
+          if (leaving) w *= 1.35;
           place(m, i, 0.03 + (lane - 0.03) * Math.sqrt(clamp(mouth)), at, z, 0.027 * w, 0.042 * w);
         }
         m.instanceMatrix.needsUpdate = true;
@@ -153,14 +146,16 @@ type Which = keyof VesselReading['valves'];
 const VALVES: ReadonlyArray<{ which: Which; key: string; dn: number; dx: number; y: number }> = [
   { which: 'feed', key: 'feed-valves', dn: 80, dx: 0, y: 1.65 },
   { which: 'vacuum', key: 'vacuum-valves', dn: 100, dx: 0.42, y: 1.08 },
-  { which: 'blowdown', key: 'let-down-valves', dn: 50, dx: -0.42, y: 1.08 },
+  { which: 'blowdown', key: 'let-down-valves', dn: 50, dx: -0.42, y: 1.56 },
   { which: 'product', key: 'product-valves', dn: 50, dx: -0.25, y: 3.05 },
   { which: 'repressurise', key: 'build-up-valves', dn: 25, dx: 0.32, y: 2.5 },
 ];
-/** Heights: off-gas pipe, bottom branch, feed pipe, build-up pipe, top branch, product pipe */
-const Y = { gas: 0.8, low: 1.35, feed: 1.95, build: 2.25, high: 2.75, product: 3.35 } as const;
+/** Heights: vacuum pipe, bottom branch, let-down pipe, feed pipe, build-up pipe, top branch, product pipe */
+const Y = { gas: 0.8, low: 1.35, down: 1.78, feed: 1.95, build: 2.25, high: 2.75, product: 3.35 } as const;
 
 /** Body with its two flanges and the neck for the drive, in few faces, because there are twenty of them. Pipe along x, neck along y. */
+/** The let-down pipe runs behind the others, because it crosses above the bottom branches */
+const BACK = -0.36;
 const valveBody = (dn: number): Geo => {
   const [r, h, f] = [pipeRadius(dn), valveHalf(dn), flangeRadius(dn)];
   return join(put(revolve([[r, -h], [f, -h], [f, -h + 0.03], [r * 1.05, -h + 0.03], [r * 1.5, -h * 0.3], [r * 1.5, h * 0.3], [r * 1.05, h - 0.03], [f, h - 0.03], [f, h], [r, h]], 'machine', { seg: isHigh() ? 14 : 7 }), 0, 0, 0, 0, 0, -Math.PI / 2), cyl(r * 0.8 + 0.01, r * 1.5 + 0.05, 'machine'));
@@ -187,6 +182,8 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
   run('feed-header', [[4.45, Y.feed - 0.32, 0], [4.45, Y.feed, 0], [xs[3]! - 0.12, Y.feed, 0]], 80, clean);
   k.lead('vacuum-header', 'vacuum', [[-4.6, Y.gas, 0]], off);
   run('vacuum-header', [[-4.6, Y.gas, 0], [xs[0]! + 0.6, Y.gas, 0]], 200, off);
+  k.lead('let-down-header', 'letDown', [[-4.6, Y.down, BACK]], off);
+  run('let-down-header', [[-4.6, Y.down, BACK], [xs[0]! - 0.42, Y.down, BACK]], 80, off);
   k.lead('product-header', 'product', [[-4.45, 3.2, 0], [-4.45, 3.24, 0]], good);
   run('product-header', [[-4.45, 3.23, 0], [-4.45, Y.product, 0], [xs[0]! + 0.1, Y.product, 0]], 50, good);
   // Product gas for the build-up comes back through a thin pipe
@@ -208,7 +205,7 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
     run('vessel-pipes', [[x - 0.32, Y.high, 0], [x + 0.38, Y.high, 0]], 80, 'steel');
     for (const v of VALVES) {
       const [bottom, top] = v.which === 'feed' ? [Y.low, Y.feed] : v.which === 'product' ? [Y.high, Y.product] : v.which === 'repressurise' ? [Y.build, Y.high] : [Y.gas, Y.low];
-      run(v.key, [[x + v.dx, bottom, 0], [x + v.dx, top, 0]], v.dn, v.which === 'feed' ? clean : v.which === 'product' || v.which === 'repressurise' ? good : off);
+      run(v.key, v.which === 'blowdown' ? [[x + v.dx, Y.low, 0], [x + v.dx, Y.down, 0], [x + v.dx, Y.down, BACK]] : [[x + v.dx, bottom, 0], [x + v.dx, top, 0]], v.dn, v.which === 'feed' ? clean : v.which === 'product' || v.which === 'repressurise' ? good : off);
       piece(v.key, upright(valveBody(v.dn), x + v.dx, v.y));
       // Air cylinder across the front, and the dark plate of the position mark
       const neck = pipeRadius(v.dn) * 1.5 + 0.05;
@@ -216,20 +213,26 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
         rod([x + v.dx + 0.09, v.y, neck + 0.04], [x + v.dx + 0.09, v.y, -0.26], 0.009, medium('air'), 5)));
       piece('position-switches', put(cyl(0.085, 0.03, 'steelDark'), x + v.dx, v.y, 0.3, Math.PI / 2));
       which.push([bed, v.which]);
-      const [vx, header] = [x + v.dx, { feed: Y.feed, product: Y.product, vacuum: Y.gas, blowdown: Y.gas, repressurise: Y.build }[v.which]];
-      const mid: Vec3[] = [[vx, v.which === 'product' || v.which === 'repressurise' ? Y.high : Y.low, 0], [vx, header, 0]];
-      const points: Record<Which, Vec3[]> = {
-        feed: [[4.75, 1.2, 0], [4.45, 1.2, 0], [4.45, Y.feed, 0], [vx, Y.feed, 0], ...low(x).reverse()],
-        product: [...high(x), ...mid, [-4.45, Y.product, 0], [-4.45, 3.2, 0], [-4.75, 3.2, 0]],
-        vacuum: [...low(x), ...mid, [-4.75, Y.gas, 0]], blowdown: [...low(x), ...mid, [-4.75, Y.gas, 0]],
-        repressurise: [[-4.2, Y.product, 0], [-4.2, Y.build, 0], ...[...mid].reverse(), ...high(x).reverse()],
+      // Three stretches, so that the collars fit the width of each: branch of the vessel, pipe with the valve, shared pipe
+      const vx = x + v.dx;
+      const atTop = v.which === 'product' || v.which === 'repressurise';
+      const [branch, branchDn] = atTop ? [[...high(x), [vx, Y.high, 0] as Vec3], 80] : [[...low(x), [vx, Y.low, 0] as Vec3], 100];
+      const shared: Record<Which, readonly [Vec3[], number]> = {
+        feed: [[[vx, Y.feed, 0], [4.45, Y.feed, 0], [4.45, 1.2, 0], [4.75, 1.2, 0]], 80],
+        product: [[[vx, Y.product, 0], [-4.45, Y.product, 0], [-4.45, 3.2, 0], [-4.75, 3.2, 0]], 50],
+        vacuum: [[[vx, Y.gas, 0], [-4.75, Y.gas, 0]], 200], blowdown: [[[vx, Y.down, BACK], [-4.75, Y.down, BACK]], 80],
+        repressurise: [[[vx, Y.build, 0], [-4.2, Y.build, 0], [-4.2, Y.product, 0]], 25],
       };
-      pipes.push({ points: points[v.which], dn: v.dn, paint: v.which === 'feed' ? clean : v.which === 'product' || v.which === 'repressurise' ? good : off });
+      const [header, headerDn] = shared[v.which];
+      const middle: Vec3[] = [branch[branch.length - 1]!, ...(v.which === 'blowdown' ? [[vx, Y.down, 0] as Vec3] : []), header[0]!];
+      const inward = v.which === 'feed' || v.which === 'repressurise';
+      const paint = v.which === 'feed' ? clean : atTop ? good : off;
+      for (const [points, dn] of [[branch, branchDn], [middle, v.dn], [header, headerDn]] as const) pipes.push({ points: inward ? [...points].reverse() : points, dn, paint });
     }
   });
   // Air for the valves: one thin pipe behind them with a branch per vessel
   k.lead('actuators', 'air', [[4.55, 2.4, 0.4], [4.55, 2.4, -0.26], [xs[3]! - 0.3, 2.4, -0.26]], medium('air'));
-  k.add('actuators', join(...xs.map((x) => join(rod([x + 0.09, 1.65, -0.26], [x + 0.09, 2.4, -0.26], 0.009, medium('air'), 5), rod([x - 0.33, 1.08, -0.26], [x + 0.51, 1.08, -0.26], 0.009, medium('air'), 5), rod([x + 0.09, 1.08, -0.26], [x + 0.09, 1.65, -0.26], 0.009, medium('air'), 5),
+  k.add('actuators', join(...xs.map((x) => join(rod([x + 0.09, 1.65, -0.26], [x + 0.09, 2.4, -0.26], 0.009, medium('air'), 5), rod([x + 0.09, 1.08, -0.26], [x + 0.51, 1.08, -0.26], 0.009, medium('air'), 5), rod([x - 0.33, 1.56, -0.26], [x + 0.09, 1.56, -0.26], 0.009, medium('air'), 5), rod([x + 0.09, 1.56, -0.26], [x + 0.09, 1.65, -0.26], 0.009, medium('air'), 5), rod([x + 0.09, 1.08, -0.26], [x + 0.09, 1.56, -0.26], 0.009, medium('air'), 5),
     rod([x - 0.16, 2.4, -0.26], [x - 0.16, 3.05, -0.26], 0.009, medium('air'), 5), rod([x + 0.41, 2.4, -0.26], [x + 0.41, 2.5, -0.26], 0.009, medium('air'), 5)))));
 
   for (const [key, list] of Object.entries(pieces)) k.add(key, join(...list), { shell: true });
@@ -247,10 +250,11 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
   k.explode('position-switches', [0, 0, 1.3]);
   k.explode('product-header', [0, 0.75, 0]);
   k.explode('vacuum-header', [0, -0.35, 0]);
+  k.explode('let-down-header', [0, 0, -0.75]);
   k.explode('frame', [0, 0, -0.45], 0.4);
   const [a, , , dd] = xs as [number, number, number, number];
   const at = (key: string, ...points: Vec3[]) => points.forEach((p) => k.label(key, p));
-  at('feed-header', [a - 1.2, Y.feed, 0], [dd + 0.6, Y.feed, 0.04]); at('product-header', [a - 1.2, Y.product, 0], [dd + 1, Y.product, 0.03]); at('vacuum-header', [a - 1.2, Y.gas, 0], [dd + 0.9, Y.gas, 0.1]);
+  at('feed-header', [a - 1.2, Y.feed, 0], [dd + 0.6, Y.feed, 0.04]); at('product-header', [a - 1.2, Y.product, 0], [dd + 1, Y.product, 0.03]); at('vacuum-header', [a - 1.2, Y.gas, 0], [dd + 0.9, Y.gas, 0.1]); at('let-down-header', [a - 1.2, Y.down, BACK], [dd - 0.9, Y.down, BACK + 0.05]);
   const label = (key: string, i: number, z: number) => { for (const x of [a, dd]) { const v = VALVES[i]!; k.label(key, [x + v.dx, v.y, z]); } };
   VALVES.forEach((v, i) => label(v.key, i, 0.02));
   k.label('actuators', [dd + 0.1, 1.65, 0.23]); k.label('position-switches', [dd - 0.25, 3.05, 0.33]);
@@ -262,7 +266,7 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
     shapes: [{ kind: 'box', x: 0, y: 1.37, z: 0, hx: 4.7, hy: 0.7, hz: 0.35 }, { kind: 'box', x: 0, y: 2.8, z: 0, hx: 4.7, hy: 0.65, hz: 0.33 }, ...posts.map((x) => ({ kind: 'box', x, y: 1.9, z: 0.6, hx: 0.08, hy: 1.9, hz: 0.08 }) as const)],
     update: (f) => {
       const { vessels, flows, state } = f.sim;
-      const speed: Record<Which, number> = { feed: flows.upgradingGas.fraction, product: flows.productGas.fraction, vacuum: flows.offGas.fraction, blowdown: flows.offGas.fraction, repressurise: 0.4 * flows.productGas.fraction };
+      const speed: Record<Which, number> = { feed: flows.upgradingGas.fraction, product: flows.productGas.fraction, vacuum: flows.vacuumGas.fraction, blowdown: flows.letDownGas.fraction, repressurise: 0.4 * flows.productGas.fraction };
       marks.visible = true;
       spots.forEach((s, i) => {
         const [bed, v] = which[i]!;
@@ -275,7 +279,7 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
         if (f.inside) { place(plates, i, s.x, s.y, 0, s.r * 0.94, s.r * 0.94, -Math.cos(q), Math.sin(q), 0); plates.setColorAt(i, colourOf('brass')); }
       });
       marks.instanceMatrix.needsUpdate = marks.instanceColor!.needsUpdate = plates.instanceMatrix.needsUpdate = true;
-      move((i) => { const [bed, v] = which[i]!; return vessels[bed]!.valves[v] ? speed[v] : 0; }, f.dt, f.inside && cutOpen);
+      move((i) => { const [bed, v] = which[Math.floor(i / 3)]!; return vessels[bed]!.valves[v] ? speed[v] : 0; }, f.dt, f.inside && cutOpen);
     },
     onCut: (t) => { cutOpen = t > 0.5; },
   });

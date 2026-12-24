@@ -81,7 +81,7 @@ describe('gas holder', () => {
 });
 
 describe('VPSA cycle', () => {
-  const conditions = { pressure: 5, co2: 0.44, load: 0.8, residual: 0, stuck: false, isolated: false };
+  const conditions = { pressure: 5, load: 0.8, residual: 0, stuck: false, out: -1, running: true };
   const at = (phase: number, i: number, change = {}) => {
     const v = createSim().vessels[0]!;
     const out = structuredClone(v);
@@ -105,6 +105,14 @@ describe('VPSA cycle', () => {
     expect(at(0.74, 0).loading).toBeLessThan(at(0.26, 0).loading);
     expect(at(0.6, 0, { stuck: true }).valves.vacuum).toBe(false);
     expect(at(0.74, 0, { stuck: true }).pressure).toBeGreaterThan(1);
+  });
+  it('with vessel C shut off the other three share the round, so one is always cleaning', () => {
+    for (let p = 0.01; p < 1; p += 0.02) {
+      const all = [0, 1, 2, 3].map((i) => at(p, i, { out: 2 }));
+      expect(all.filter((b) => b.valves.feed && b.valves.product)).toHaveLength(1);
+      expect(Object.values(all[2]!.valves)).not.toContain(true);
+    }
+    expect(new Set(Array.from({ length: 60 }, (_, i) => at(i / 60, 3, { out: 2 }).step)).size).toBe(4);
   });
   it('has no pressure jumps between steps', () => {
     for (const edge of [0.25, 0.5, 0.75, 1]) expect(Math.abs(at(edge - 1e-6, 0).pressure - at(edge + 1e-6, 0).pressure)).toBeLessThan(0.15);

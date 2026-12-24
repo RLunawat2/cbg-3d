@@ -92,6 +92,7 @@ export const DESIGN = {
   vpsaBedDepth: c('U-08', 2, 'm'),
   instrumentAir: c('U-10', 10, 'Nm3/h'),
   adsorbentDensity: c('U-09', 650, 'kg/m3'),
+  letDownShare: c('U-11', 0.3, 'fraction'),
 
   // Product and dispatch
   cbgOutput: c('P-01', 5000, 'kg/day'),

@@ -233,6 +233,9 @@ export function stepGas(st: SimState, h: number, simSeconds: number): void {
     release(st, pkt, 'offGas');
     product.fill(0);
   } else r.productGas = r.offGas = r.instrumentAir = 0;
+  // Part of it leaves by its own pressure while a vessel is let down; the vacuum pump pulls out the rest
+  r.letDownGas = V.letDownShare * r.offGas;
+  r.vacuumGas = r.offGas - r.letDownGas;
 
   // --- Product quality, checked by the analyser
   const b = st.buffer;

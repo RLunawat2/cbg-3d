@@ -30,7 +30,7 @@ export type FlowKey =
   | 'feed' | 'cotton' | 'rejects' | 'freshWater' | 'slurry' | 'transfer' | 'digestate' | 'separatedSolids'
   | 'separatedLiquid' | 'recycle' | 'surplusLiquid'
   | 'rawGasPrimary' | 'rawGasSecondary' | 'rawGas' | 'boilerGas' | 'flareGas' | 'upgradingGas'
-  | 'vpsaA' | 'vpsaB' | 'vpsaC' | 'vpsaD' | 'productGas' | 'offGas' | 'offSpecGas' | 'compressedGas' | 'fillGas'
+  | 'vpsaA' | 'vpsaB' | 'vpsaC' | 'vpsaD' | 'productGas' | 'offGas' | 'letDownGas' | 'vacuumGas' | 'offSpecGas' | 'compressedGas' | 'fillGas'
   | 'hotWaterPrimary' | 'hotWaterSecondary' | 'chilledWater' | 'condensate' | 'dosingAir' | 'instrumentAir'
   | 'fireWater' | 'power' | 'signal';
 
@@ -237,12 +237,12 @@ for (const [bed, x] of beds) {
 item('upgrading', 'vpsa-valve-skid', 'VPSA valve skid', 'valve-skid', [60.25, 0, 15.6], [9.5, 3.8, 1.4], {
   tag: 'VS-401', major: true,
   ports: {
-    feed: p(4.75, 1.2, 0, E), product: p(-4.75, 3.2, 0, W), vacuum: p(-4.75, 0.8, 0, W), air: p(4.75, 2.4, 0.4, E),
+    feed: p(4.75, 1.2, 0, E), product: p(-4.75, 3.2, 0, W), vacuum: p(-4.75, 0.8, 0, W), letDown: p(-4.75, 1.78, -0.36, W), air: p(4.75, 2.4, 0.4, E),
     ...Object.fromEntries(beds.flatMap(([bed, x]) => [[`${bed}Bottom`, p(x - 60.25, 0.5, -0.7, N)], [`${bed}Top`, p(x - 60.25, 3.4, -0.7, N)]])),
   },
 });
 item('upgrading', 'pt-vpsa', 'VPSA pressure meter', 'instrument', [57.75, 3.8, 15.6], [0.3, 0.4, 0.3], { tag: 'PT-401', parentId: 'vpsa-valve-skid' });
-item('upgrading', 'vacuum-pump', 'Vacuum pump', 'vacuum-pump', [50.5, 0, 16.5], [3, 1.6, 1.8], { tag: 'VP-401', major: true, ports: { in: p(1.5, 0.8, 0, E), out: p(-1.5, 1, 0, W) } });
+item('upgrading', 'vacuum-pump', 'Vacuum pump', 'vacuum-pump', [50.5, 0, 16.5], [3, 1.6, 1.8], { tag: 'VP-401', major: true, ports: { in: p(1.5, 0.8, 0, E), letDown: p(-0.85, 1.45, 0.34, UP), out: p(-1.5, 1, 0, W) } });
 item('upgrading', 'offgas-stack', 'Off-gas stack', 'stack', [44, 0, 16.5], [0.6, 9, 0.6], { tag: 'ST-401', shape: 'cyl', ports: { in: wallEW(0.3, 0, 1, E) } });
 item('upgrading', 'buffer-tank', 'Product buffer tank', 'tank', [50, 0, 12], [1.6, 4.5, 1.6], { tag: 'V-402', shape: 'cyl', major: true, ports: { in: wallEW(0.8, 0, 3.2, E), out: wallEW(0.8, 0, 1, W) } });
 item('upgrading', 'psv-buffer', 'Buffer tank safety valve', 'valve-relief', [50, 4.5, 12], [0.3, 0.6, 0.3], { tag: 'PSV-402', parentId: 'buffer-tank' });
@@ -457,7 +457,9 @@ for (const [bed, key] of [['a', 'vpsaA'], ['b', 'vpsaB'], ['c', 'vpsaC'], ['d', 
   line(`vpsa-${bed}-top`, `Vessel ${B} top pipe`, `vpsa-vessel-${bed}.top`, `vpsa-valve-skid.${bed}Top`, 'biomethane', 80, key);
 }
 line('vpsa-product', 'Biomethane to buffer tank', 'vpsa-valve-skid.product', 'buffer-tank.in', 'biomethane', 50, 'productGas', { path: 'x53.5 z12', on: [['pcv-product', 3.8]] });
-line('vpsa-vacuum', 'Off-gas to vacuum pump', 'vpsa-valve-skid.vacuum', 'vacuum-pump.in', 'off-gas', 200, 'offGas', { path: 'x54 z16.5' });
+line('vpsa-vacuum', 'Off-gas to vacuum pump', 'vpsa-valve-skid.vacuum', 'vacuum-pump.in', 'off-gas', 200, 'vacuumGas', { path: 'x54 z16.5' });
+// Has a pressure of its own, so it goes round the pump and joins behind it, at the silencer
+line('vpsa-letdown', 'Let-down gas past the vacuum pump', 'vpsa-valve-skid.letDown', 'vacuum-pump.letDown', 'off-gas', 80, 'letDownGas', { path: 'x49.65 z16.84' });
 line('offgas-line', 'Off-gas line to stack', 'vacuum-pump.out', 'offgas-stack.in', 'off-gas', 150, 'offGas', { on: [['at-offgas', 3.2]] });
 line('instrument-air', 'Instrument air to VPSA valves', 'instrument-air-compressor.out', 'vpsa-valve-skid.air', 'air', 25, 'instrumentAir', { path: 'x72 y2.4' });
 // Dispatch

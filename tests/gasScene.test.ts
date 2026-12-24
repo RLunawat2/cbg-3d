@@ -4,7 +4,6 @@ import { createSim } from '../src/sim';
 import { isFree } from '../src/scene/core/walk';
 import { backflow } from '../src/scene/flow';
 import { truckDocked, truckTrip } from '../src/scene/machines/vehicles';
-import { frontOf } from '../src/scene/machines/vpsa';
 import { walkSolids } from '../src/scene/view';
 
 describe('VPSA in 3D', () => {
@@ -12,14 +11,14 @@ describe('VPSA in 3D', () => {
     const sim = createSim();
     sim.setControl('timeSpeed', 60);
     const seen: Record<string, number[]> = {};
-    for (let i = 0; i < 800; i++) { sim.step(1); const v = sim.vessels[2]!; (seen[v.step] ??= []).push(frontOf(sim, 2)); }
+    for (let i = 0; i < 800; i++) { sim.step(1); const v = sim.vessels[2]!; (seen[v.step] ??= []).push(v.loading); }
     const up = seen.adsorption!;
     expect(Math.max(...up)).toBeGreaterThan(0.6);
     expect(Math.max(...up)).toBeLessThan(0.96);
     expect(Math.max(...seen.repressurise!)).toBeLessThan(0.02);
     sim.injectFault('stuck-vpsa-valve');
     for (let i = 0; i < 180; i++) sim.step(60);
-    expect(frontOf(sim, 2)).toBeGreaterThan(0.99);
+    expect(sim.vessels[2]!.loading).toBeGreaterThan(0.99);
     expect(sim.vessels[2]!.valves.vacuum).toBe(false);
   });
   it('gas runs back through the bottom pipe only while a vessel is emptied', () => {
