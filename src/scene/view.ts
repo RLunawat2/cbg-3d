@@ -62,6 +62,7 @@ export const walkSolids = (): Footprint[] =>
   EQUIPMENT.filter((i) => !i.parentId && i.type !== 'weighbridge' && (!i.inline || i.type === 'gas-detector' || i.type === 'estop')).map((i) =>
     i.shape === 'cyl' ? { kind: 'round', x: i.position[0], z: i.position[2], r: Math.max(i.size[0], i.size[2]) / 2 } : { kind: 'rect', x: i.position[0], z: i.position[2], hx: i.size[0] / 2, hz: i.size[2] / 2 });
 
+const ease = (t: number): number => t * t * (3 - 2 * t);
 const setLayer = (list: readonly THREE.Mesh[], on: boolean): void => { for (const m of list) if (on) m.layers.enable(0); else m.layers.disable(0); };
 
 export function createPlantView(container: HTMLElement, options: PlantViewOptions): PlantView {
@@ -127,7 +128,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       g.position.set(...item.position);
       g.rotation.y = (item.rotation * Math.PI) / 180;
       g.updateMatrixWorld(true);
-      g.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = meshes.statics.includes(o); } });
+      g.traverse((o) => { if (o instanceof THREE.Mesh) { o.receiveShadow = true; o.castShadow = meshes.statics.includes(o) || (meshes.moving.includes(o) && o.material === MAT.shell); } });
       for (const m of meshes.statics) { m.matrixAutoUpdate = true; }
       setLayer(meshes.statics, false);
       setLayer(meshes.inside, false);
@@ -164,7 +165,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     tint(null, null);
     for (const u of units.values()) {
       u.machine.group.removeFromParent();
-      u.machine.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
+      u.machine.group.traverse((o) => { if (o instanceof THREE.Mesh) { o.geometry.dispose(); if (o instanceof THREE.InstancedMesh) o.dispose(); } });
       u.machine.dispose?.();
     }
     batches?.solid.dispose(); batches?.glass.dispose();
@@ -187,13 +188,15 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   const tintMaterials = [true, false].map((test) => new THREE.MeshLambertMaterial({ name: 'tint', color: '#4f8fb8', emissive: '#2c5876', transparent: true, opacity: test ? 0.62 : 0.5, depthTest: test, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   let tints: THREE.Mesh[] = [];
 
+  /** Swarms have no single shape to outline or tint */
+  const solidPiece = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh && o.visible && !(o instanceof THREE.InstancedMesh);
   function outlineOf(id: string | null, line: Outline): void {
     const u = id ? units.get(id) : undefined;
     if (!u) { line.clear(); return; }
     const g = u.machine.group;
     g.updateMatrixWorld(true);
     const open = u.live;
-    const list = [...u.meshes.statics, ...u.meshes.moving, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter((m) => m.visible);
+    const list = [...u.meshes.statics, ...u.meshes.moving, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter(solidPiece);
     // A cut or exploded machine is outlined by its present pieces, except the sliced shells, which would draw over the opening
     const use = u.cut > 0 ? list.filter((m) => m.material === MAT.solid && !u.meshes.inside.includes(m)) : list;
     const baked = bake(g, use);
@@ -202,24 +205,25 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   }
   /** Colour one part softly. The tint hangs on the part's own meshes, so it follows every movement. */
   function tint(id: string | null, key: string | null): void {
-    for (const m of tints) m.removeFromParent();
+    for (const m of tints) { m.removeFromParent(); if (!tintMaterials.includes(m.material as THREE.MeshLambertMaterial)) (m.material as THREE.Material).dispose(); }
     tints = [];
     const u = id ? units.get(id) : undefined;
     const p = u && key ? u.machine.parts[key] : undefined;
     part = u && p && key ? { id: u.item.id, key } : null;
     if (!u || !p) return;
-    p.traverse((o) => {
-      if (!(o instanceof THREE.Mesh) || !o.visible) return;
+    const targets: THREE.Mesh[] = [];
+    p.traverse((o) => { if (solidPiece(o)) targets.push(o); });
+    for (const o of targets) {
       const hidden = u.meshes.inside.includes(o) && !u.inside;
-      const m = new THREE.Mesh(o.geometry, tintMaterials[hidden ? 1 : 0]);
+      let look = tintMaterials[hidden ? 1 : 0]!;
+      // A sliced piece gets a sliced tint, or the tint would close the opening again
+      const { clippingPlanes } = o.material as THREE.Material;
+      if (clippingPlanes?.length) look = Object.assign(look.clone(), { clippingPlanes, clipIntersection: true });
+      const m = new THREE.Mesh(o.geometry, look);
       m.renderOrder = 6;
       tints.push(m);
-    });
-    // Added afterwards, so that traverse does not visit the new children
-    let i = 0;
-    const targets: THREE.Mesh[] = [];
-    p.traverse((o) => { if (o instanceof THREE.Mesh && o.visible) targets.push(o); });
-    for (const t of targets) t.add(tints[i++]!);
+      o.add(m);
+    }
   }
   function refreshGhosts(): void {
     const chosen = [selected, extraLine].filter((id): id is string => !!id && pickOf.get(id)?.kind === 'connection');
@@ -235,7 +239,12 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const live = isOpen(u);
     const parent = u.item.parentId ? units.get(u.item.parentId) : undefined;
     const inside = live || (!!parent && isOpen(parent));
-    const hidden = !!u.machine.enclosed && !(parent && isOpen(parent));
+    // Seen from the parent's axis, where the item stands
+    const [dx, dz] = parent ? [u.item.position[0] - parent.item.position[0], u.item.position[2] - parent.item.position[2]] : [0, 0];
+    const inGap = !!parent && Math.hypot(dx, dz) > 2 && !!parent.machine.removes?.(dx, dz);
+    const hidden = u.machine.enclosed ? !(parent && isOpen(parent)) : inGap && u.item.id !== selected;
+    // Still inside the uncut part: not in sight, so not named and not picked
+    const covered = !!u.machine.enclosed && !!parent && parent.cut > 0.5 && !inGap && Math.hypot(dx, dz) > 2 && u.item.id !== selected;
     u.live = live;
     u.inside = inside;
     setLayer(u.meshes.statics, live && !hidden);
@@ -244,7 +253,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     setLayer(u.meshes.moving, !hidden && (live || !u.far));
     batches!.solid.show(u.item.id, !live && !hidden);
     batches!.glass.show(u.item.id, !live && !hidden);
-    pickOf.get(u.item.id)!.exposed = !hidden;
+    pickOf.get(u.item.id)!.exposed = !hidden && !covered;
     for (const c of children.get(u.item.id) ?? []) { const k = units.get(c.id); if (k && k !== u) applyState(k); }
   }
   function openUnits(dt: number): boolean {
@@ -253,7 +262,6 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       if (u.cut === u.cutTo && u.apart === u.apartTo) continue;
       const step = rig.reduced ? 1 : dt / OPEN_SECONDS;
       const move = (a: number, b: number) => (Math.abs(b - a) <= step ? b : a + Math.sign(b - a) * step);
-      const ease = (t: number) => t * t * (3 - 2 * t);
       u.cut = move(u.cut, u.cutTo);
       u.apart = move(u.apart, u.apartTo);
       u.machine.setCutaway?.(ease(u.cut));
@@ -263,6 +271,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       if (u.cut === u.cutTo && u.apart === u.apartTo) {
         if (selected && (selected === u.item.id || units.get(selected)?.item.parentId === u.item.id)) outlineOf(selected, selectLine);
         if (part?.id === u.item.id) tint(part.id, part.key);
+        nameParts();
       }
     }
     if (changed) renderer.shadowMap.needsUpdate = true;
@@ -270,14 +279,29 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   }
   function autoOpen(id: string | null): void {
     const u = id ? units.get(id) : undefined;
-    const want = u?.machine.enclosed ? units.get(u.item.parentId!) : undefined;
+    const parent = u?.item.parentId ? units.get(u.item.parentId) : undefined;
+    const want = u?.machine.enclosed || u?.machine.through ? parent : undefined;
     for (const o of units.values()) if (o.autoOpen && o !== want) { o.autoOpen = false; o.cutTo = 0; }
-    if (!want?.machine.setCutaway || (want.cutTo === 1 && !want.autoOpen)) return;
-    // Open the side where the hidden item sits
-    const [dx, dz] = [u!.item.position[0] - want.item.position[0], u!.item.position[2] - want.item.position[2]];
-    if (Math.hypot(dx, dz) > 2 && want.machine.turnCut) { want.machine.turnCut(Math.atan2(dz, dx)); want.cut = Math.min(want.cut, 0.999); }
-    want.autoOpen = true;
-    want.cutTo = 1;
+    if (!parent?.machine.setCutaway || !(want || parent.cutTo)) return;
+    // Open the side where the hidden item sits. For anything else, turn back, or the item may be on the piece that was cut away
+    const [dx, dz] = [u!.item.position[0] - parent.item.position[0], u!.item.position[2] - parent.item.position[2]];
+    parent.machine.turnCut?.(want && Math.hypot(dx, dz) > 2 ? Math.atan2(dz, dx) : undefined, u!.machine.through);
+    parent.cut = Math.min(parent.cut, 0.999);
+    if (parent.cutTo === 0) { parent.autoOpen = true; parent.cutTo = 1; }
+  }
+  /** Name the parts of the open machine: the selected item if it is in sight, else one that the user opened. */
+  let named: string | null = null;
+  function nameParts(): void {
+    const s = selected ? units.get(selected) : undefined;
+    const u = s ? (s.inside ? s : undefined) : [...units.values()].find((o) => isOpen(o) && !o.autoOpen);
+    if ((u?.item.id ?? null) === named) return;
+    named = u?.item.id ?? null;
+    const names = u ? (options.partNames?.(u.item.id) ?? []) : [];
+    const size = u ? Math.max(6, u.radius * 7) : 0;
+    labels.setParts(names.flatMap(({ key, name }, i): LabelSpec[] => {
+      const points = u!.machine.partLabels[key];
+      return points ? [{ id: `${u!.item.id}/${key}`, kind: 'part', text: name, anchor: new THREE.Vector3(), points, priority: 70 - i, range: size }] : [];
+    }));
   }
 
   // ------------------------------------------------------------ camera
@@ -297,6 +321,14 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     if (!b) return;
     leaveWalk();
     const u = units.get(id);
+    if (u && (u.apartTo > 0 || u.machine.through)) {
+      // Make room for the pieces where they will be, or for what reaches into the tank
+      u.machine.setExploded?.(ease(u.apartTo));
+      const real = new THREE.Box3().setFromObject(u.machine.group);
+      u.machine.setExploded?.(ease(u.apart));
+      growBounds(b, real.min.x, real.min.y, real.min.z);
+      growBounds(b, real.max.x, real.max.y, real.max.z);
+    }
     const family = new Set([id, u?.item.parentId, ...(u ? (children.get(id) ?? []).map((c) => c.id) : [])]);
     const blockers = [...units.values()].filter((o) => !family.has(o.item.id) && !o.machine.enclosed && o.radius > 0.5).flatMap((o) => o.shapes);
     for (const [x, z] of INNER_TREES) blockers.push({ kind: 'cyl', x, y: 0, z, r: 2.6, h: 8 });
@@ -404,10 +436,13 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   }
   function select(id: string | null): void {
     const known = id && pickOf.has(id) ? id : null;
+    const before = selected;
     selected = known;
     labels.hot = known;
     if (hovered === known) hoverLine.clear();
     autoOpen(known);
+    for (const i of [before, known]) { const p = i ? units.get(units.get(i)?.item.parentId ?? '') : undefined; if (p) applyState(p); }
+    nameParts();
     outlineOf(known, selectLine);
     refreshGhosts();
     dirty = true;
@@ -415,7 +450,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
 
   // ------------------------------------------------------------ frame
   let time = 0;
-  const ctx: { -readonly [K in keyof FrameContext]: FrameContext[K] } = { dt: 0, time: 0, sim, speed: 0, open: 1 };
+  const ctx: { -readonly [K in keyof FrameContext]: FrameContext[K] } = { dt: 0, time: 0, sim, speed: 0, open: 1, inside: false };
   function updateMachines(dt: number): void {
     ctx.dt = dt; ctx.time = time;
     const c = rig.camera.position;
@@ -432,6 +467,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       if (!u.machine.update) continue;
       ctx.speed = sim.machines[u.item.id]?.speed ?? 0;
       ctx.open = sim.valves[u.item.id] ?? 1;
+      ctx.inside = u.inside;
       u.machine.update(ctx);
     }
   }
@@ -442,9 +478,12 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     site.follow(rig.camera);
     renderer.render(scene, rig.camera);
   }
+  const alarmed = new Set<string>();
   function labelPass(force: boolean): void {
     movePipeLabels();
-    labels.update(rig.camera, width, height, solids, (id) => pickOf.get(id)?.exposed ?? false, (id) => units.get(id)?.inside ?? false, force);
+    alarmed.clear();
+    for (const a of Object.values(sim.state.activeAlarms)) if (a.clearedAt === null) alarmed.add(a.itemId);
+    labels.update(rig.camera, width, height, solids, (id) => pickOf.get(id)?.exposed ?? false, (id) => units.get(id)?.inside ?? false, (id) => alarmed.has(id), force);
   }
   function frame(now: number): void {
     const passed = Math.max(0, (now - last) / 1000);
@@ -512,6 +551,9 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       build();
       resize();
       for (const [id, cut, apart, auto] of keep) Object.assign(units.get(id)!, { cutTo: cut, apartTo: apart, autoOpen: auto });
+      named = null;
+      autoOpen(selected);
+      nameParts();
       pipes.setFilter(filter); flow.setFilter(filter);
       refreshGhosts();
       outlineOf(selected, selectLine);
@@ -519,7 +561,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       dirty = true;
     },
     setLabels(o) { labels.equipment = o.equipment ?? labels.equipment; labels.pipes = o.pipes ?? labels.pipes; labelPass(true); dirty = true; },
-    setCutaway(id, on) { const u = units.get(id); if (u?.machine.setCutaway) { u.cutTo = on ? 1 : 0; u.autoOpen = false; dirty = true; } },
+    setCutaway(id, on) { const u = units.get(id); if (u?.machine.setCutaway) { if (on && u.cutTo === 0) u.machine.turnCut?.(); u.cutTo = on ? 1 : 0; u.autoOpen = false; dirty = true; } },
     setExploded(id, amount) { const u = units.get(id); if (u?.machine.setExploded) { u.apartTo = Math.min(1, Math.max(0, amount)); dirty = true; } },
     abilities(id) { const m = units.get(id)?.machine; return { cutaway: !!m?.setCutaway, exploded: !!m?.setExploded, parts: m ? Object.keys(m.parts) : [] }; },
     setFlowFilter(media) { filter = media ? new Set(media) : null; pipes.setFilter(filter); flow.setFilter(filter); refreshGhosts(); dirty = true; },

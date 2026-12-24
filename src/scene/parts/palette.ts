@@ -16,6 +16,7 @@ export const PALETTE = {
   lawn: '#94a077', lawnDark: '#839168', gravel: '#b3ac9a', asphalt: '#74787a', marking: '#d5d0bf', leaf: '#6f8a57', leafDark: '#5c774c', bark: '#7a6550',
   tractor: '#5f8453', trailer: '#a9663f', truck: '#5d7894', truckBed: '#8a8f8d', flame: '#d08a4a', flameCore: '#e0b36a',
   lampGreen: '#5f9a6c', lampAmber: '#c99a3f', lampRed: '#b8584b', lampOff: '#7c8481', white: '#d8d6cb',
+  insulation: '#c2a35a', sand: '#b8a67e', foam: '#cdbf98', crust: '#8f7450', sour: '#96895a',
 } as const;
 export type PaintName = keyof typeof PALETTE;
 /** A palette name, or a hex colour for things coloured by medium (see src/data/media.ts). */
@@ -45,3 +46,19 @@ export const MAT = {
   /** Sight glasses, windows of the control room, mesh screens */
   glass: new THREE.MeshLambertMaterial({ name: 'glass', vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false }),
 };
+
+/**
+ * A private material whose colours can slide towards one other colour: amount.value 0 = as painted, 1 = that colour.
+ * For things that change with the plant (cooling pipes, souring slurry). Costs one draw call; free `material` in dispose.
+ */
+export function fading(to: Paint, from: THREE.MeshLambertMaterial = MAT.solid): { material: THREE.MeshLambertMaterial; amount: { value: number } } {
+  const material = from.clone();
+  const amount = { value: 0 };
+  material.onBeforeCompile = (s) => {
+    s.uniforms.uFadeTo = { value: colourOf(to) };
+    s.uniforms.uFade = amount;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uFadeTo; uniform float uFade;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, uFadeTo, uFade);');
+  };
+  return { material, amount };
+}

@@ -1,5 +1,6 @@
 /** Test page for the 3D view alone. ?paused ?quality=low ?view=digestion ?select=boiler ?cut=boiler ?apart (with cut) ?speed=600 ?reduced */
 import { createSim } from '../sim';
+import { EXPLANATIONS } from '../ui/explain';
 import { createPlantView } from './index';
 import type { NamedView, Picked } from './api';
 
@@ -13,6 +14,7 @@ const view = createPlantView(box, {
   sim,
   quality: q.get('quality') === 'low' ? 'low' : 'high',
   reducedMotion: q.has('reduced'),
+  partNames: (id) => EXPLANATIONS[id]?.parts ?? [],
   onFrame: (dt) => { if (!paused) sim.step(Math.min(0.05, dt) * sim.controls.timeSpeed); },
   onSelect: (p) => log.push(p),
 });

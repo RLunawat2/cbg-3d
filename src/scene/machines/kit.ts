@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../data/equipment';
 import { roundCorners } from '../core/route';
-import { MAT, WedgeCut, around, cyl, faces, join, mix, nozzle, pipeRadius, pipeRun } from '../parts';
+import { MAT, WedgeCut, join, mix, nozzle, pipeRadius, pipeRun, pond, ripple, shade, sheet } from '../parts';
 import type { Geo, Paint } from '../parts';
 import type { BuildContext, FrameContext, Machine, Role } from './types';
 
@@ -15,6 +15,10 @@ export interface AddOptions {
   /** How far the piece travels when the machine is taken apart, metres */
   explode?: Vec3;
   material?: THREE.Material;
+  /** Draw this many copies at once; set them with place() or lay() in update(). They start hidden */
+  count?: number;
+  /** Hang the piece on this object, for example a cut edge, instead of on the part */
+  to?: THREE.Object3D;
 }
 export interface FinishOptions {
   cutFacing?: number;
@@ -27,6 +31,7 @@ export interface FinishOptions {
   labelAnchor?: Vec3;
   shapes?: Machine['shapes'];
   enclosed?: boolean;
+  through?: boolean;
   dispose?: () => void;
 }
 
@@ -36,8 +41,9 @@ export class Kit {
   /** Where new parts are added. Point it at an inner group to build a machine in a turned frame */
   root: THREE.Object3D = this.group;
   private readonly shells: THREE.Mesh[] = [];
-  private readonly moves: Array<{ o: THREE.Object3D; home: THREE.Vector3; by: THREE.Vector3 }> = [];
-  private readonly liquidSides: THREE.Mesh[] = [];
+  private readonly moves: Array<{ o: THREE.Object3D; home: THREE.Vector3; by: THREE.Vector3; after: number }> = [];
+  private readonly cutEdges: Record<string, [THREE.Group, THREE.Group]> = {};
+  private readonly labels: Record<string, THREE.Object3D[]> = {};
   constructor(readonly ctx: BuildContext) { this.group.name = ctx.item.id; }
 
   /** Group for a named part, made on first use. */
@@ -57,18 +63,44 @@ export class Kit {
   }
   /** Add a piece to a named part. Returns the mesh, so moving pieces can be turned in update(). */
   add(key: string, geo: Geo, o: AddOptions = {}): THREE.Mesh {
-    const m = new THREE.Mesh(geo, o.material ?? (o.shell ? MAT.shell : MAT.solid));
+    const material = o.material ?? (o.shell ? MAT.shell : MAT.solid);
+    const m = o.count ? new THREE.InstancedMesh(geo, material, o.count) : new THREE.Mesh(geo, material);
+    if (m instanceof THREE.InstancedMesh) { m.instanceMatrix.array.fill(0); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; }
     if (o.at) m.position.set(...o.at);
     if (o.role) m.userData.role = o.role;
     if (o.shell) this.shells.push(m);
-    this.part(key).add(m);
-    if (o.explode) this.moves.push({ o: m, home: m.position.clone(), by: new THREE.Vector3(...o.explode) });
+    (o.to ?? this.part(key)).add(m);
+    if (o.explode) this.moves.push({ o: m, home: m.position.clone(), by: new THREE.Vector3(...o.explode), after: 0 });
     return m;
   }
-  /** Let a whole part travel when exploded. */
-  explode(key: string, by: Vec3): void {
+  /** Let a whole part travel when exploded. `after` = share of the slider that passes before it starts, so parts leave in order. */
+  explode(key: string, by: Vec3, after = 0): void {
     const p = this.part(key);
-    this.moves.push({ o: p, home: p.position.clone(), by: new THREE.Vector3(...by) });
+    this.moves.push({ o: p, home: p.position.clone(), by: new THREE.Vector3(...by), after });
+  }
+  /**
+   * Two frames of a part that lie in the two cut faces: x runs outward from the axis, y up, z = 0 is the face. They turn with the cut and
+   * are hidden while the machine is closed. The open side is at +z on the first and at -z on the second.
+   */
+  edges(key: string): [THREE.Group, THREE.Group] {
+    let e = this.cutEdges[key];
+    if (!e) {
+      e = this.cutEdges[key] = [new THREE.Group(), new THREE.Group()];
+      for (const g of e) g.visible = false;
+      this.part(key).add(...e);
+    }
+    return e;
+  }
+  /** Show what a wall is made of, or how full a tank is: the same flat piece (see sheet()) on both cut faces. */
+  section(key: string, geo: Geo, o: AddOptions = {}): THREE.Mesh[] {
+    return this.edges(key).map((to) => this.add(key, geo, { role: 'inside', material: MAT.shell, to, ...o }));
+  }
+  /** Where the name of a part points when the machine is open. Without this it is the top of the part. Give several to use the first one in sight. */
+  label(key: string, at: Vec3, on: THREE.Object3D = this.part(key)): void {
+    const o = new THREE.Object3D();
+    o.position.set(...at);
+    on.add(o);
+    (this.labels[key] ??= []).push(o);
   }
   /** A flanged stub at every pipe port, so routes meet the machine. depth: how far each stub reaches back into the body. */
   nozzles(key = 'connections', depth: number | Record<string, number> = 0.25): void {
@@ -86,14 +118,18 @@ export class Kit {
 
   /**
    * Liquid in a round tank of inner radius R: a surface plus the two faces that show its depth where the tank is cut open.
-   * Returns a function that sets the level (height above the base). The liquid is only drawn while the tank is open.
+   * Returns a function that sets the level (height above the base); give it the frame too and the surface moves gently.
+   * The liquid is only drawn while the tank is open.
    */
-  liquid(key: string, R: number, paint: Paint, floor = 0.15): (level: number) => void {
-    const top = this.add(key, cyl(R, 0.04, paint, R, around(R)), { role: 'inside', shell: true });
-    const deep = mix(paint, 'steelDark', 0.3);
-    const sides = [1, -1].map(() => this.add(key, faces([[[0, 0, 0], [R, 0, 0], [R, 1, 0], [0, 1, 0]]], deep, true), { role: 'inside', at: [0, floor, 0] }));
-    this.liquidSides.push(...sides);
-    return (level) => { top.position.y = Math.max(floor + 0.02, level); for (const s of sides) s.scale.y = Math.max(0.01, level - floor); };
+  liquid(key: string, R: number, paint: Paint, floor = 0.15, material: THREE.Material = MAT.shell): (level: number, f?: FrameContext) => void {
+    const top = this.add(key, pond(R, paint), { role: 'inside', shell: true, material });
+    const face = shade(sheet([[0, 0], [R, 0], [R, 1], [0, 1]], paint), mix(paint, 'steelDark', 0.45), mix(paint, 'white', 0.08), (_x, y) => y);
+    const sides = this.section(key, face, { material, at: [0, floor, 0] });
+    return (level, f) => {
+      top.position.y = Math.max(floor + 0.02, level);
+      for (const s of sides) s.scale.y = Math.max(0.01, level - floor);
+      if (f?.inside) ripple(top.geometry, f.time, 0.16);
+    };
   }
 
   /** Default way apart for machines that list no travel of their own: every part moves out from the middle and up. */
@@ -108,23 +144,45 @@ export class Kit {
   finish(o: FinishOptions = {}): Machine {
     const { size, major } = this.ctx.item;
     if (major && !this.moves.length) this.spread();
-    const facing = o.cutFacing ?? Math.PI / 4;
-    const cut = this.shells.length ? new WedgeCut(this.group, this.shells, { facing, angle: o.cutAngle ?? 2.1, ...(o.cutCentre ? { centre: o.cutCentre } : {}) }) : null;
+    const home = o.cutFacing ?? Math.PI / 4;
     const angle = o.cutAngle ?? 2.1;
+    const [cx, , cz] = o.cutCentre ?? [0, 0, 0];
+    const cut = this.shells.length ? new WedgeCut(this.group, this.shells, { facing: home, angle, ...(o.cutCentre ? { centre: o.cutCentre } : {}) }) : null;
+    let facing = home;
+    let now = 0;
     const setCutaway = (t: number): void => {
+      now = t;
       cut?.set(t);
-      this.liquidSides.forEach((s, i) => { s.rotation.y = -((cut?.o.facing ?? facing) + (i ? -1 : 1) * (angle / 2) * t); });
+      for (const pair of Object.values(this.cutEdges)) pair.forEach((e, i) => {
+        e.visible = t > 0.001;
+        e.position.set(cx, 0, cz);
+        e.rotation.y = -(facing + (i ? 1 : -1) * (angle / 2) * t);
+      });
       o.onCut?.(t);
     };
+    const box = new THREE.Box3();
+    for (const [key, p] of Object.entries(this.parts)) if (!this.labels[key] && p.children.length) {
+      box.setFromObject(p);
+      this.label(key, [(box.min.x + box.max.x) / 2, box.max.y, (box.min.z + box.max.z) / 2]);
+    }
     const machine: Machine = {
       group: this.group,
       parts: this.parts,
+      partLabels: this.labels,
       labelAnchor: new THREE.Vector3(...(o.labelAnchor ?? [0, size[1] + 0.3, 0])),
-      ...(cut || o.onCut ? { setCutaway, cutFacing: facing, ...(cut ? { turnCut: (f: number) => { cut.o.facing = f; machine.cutFacing = f; } } : {}) } : {}),
-      ...(this.moves.length ? { setExploded: (t: number) => { for (const m of this.moves) m.o.position.copy(m.home).addScaledVector(m.by, t); } } : {}),
+      ...(cut || o.onCut ? { setCutaway, cutFacing: home } : {}),
+      ...(cut ? {
+        turnCut: (at?: number, beside = false) => { facing = at === undefined ? home : beside ? at - angle / 2 : at; cut.o.facing = facing; machine.cutFacing = facing; },
+        removes: (x: number, z: number) => {
+          const off = Math.atan2(z - cz, x - cx) - facing;
+          return now > 0.5 && Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < angle / 2 - 0.06;
+        },
+      } : {}),
+      ...(this.moves.length ? { setExploded: (t: number) => { for (const m of this.moves) m.o.position.copy(m.home).addScaledVector(m.by, Math.max(0, t - m.after) / (1 - m.after)); } } : {}),
       ...(o.update ? { update: o.update } : {}),
       ...(o.shapes ? { shapes: o.shapes } : {}),
       ...(o.enclosed ? { enclosed: true } : {}),
+      ...(o.through ? { through: true } : {}),
       dispose: () => { cut?.dispose(); o.dispose?.(); },
     };
     return machine;

@@ -1,5 +1,6 @@
 /** Blowers and fans. */
-import { bar, box, cyl, hoop, isHigh, join, put, revolve } from './geo';
+import * as THREE from 'three';
+import { adopt, bar, box, cyl, hoop, isHigh, join, put, revolve } from './geo';
 import type { Geo } from './geo';
 import type { Paint } from './palette';
 import { alongX } from './pipe';
@@ -28,6 +29,36 @@ export function blower(l: number, d: number, axis: number, R: number, paint: Pai
 export function impeller(r: number, w: number, blades = 8): Geo {
   const all = Array.from({ length: blades }, (_, i) => put(bar([r * 0.3, 0, 0], [r * 0.95, r * 0.18, 0], w * 0.9, 0.02, 'steel'), 0, 0, 0, 0, 0, (2 * Math.PI * i) / blades));
   return join(put(cyl(r, 0.02, 'steelDark'), 0, 0, -w / 2, Math.PI / 2), put(cyl(r * 0.25, w, 'steelDark'), 0, 0, -w / 2, Math.PI / 2), ...all);
+}
+/** Large slow propeller turning about x, pushing towards +x, centred on the origin: broad twisted blades, as used in slurry. */
+export function propeller(r: number, blades: number, paint: Paint): Geo {
+  const n = isHigh() ? 7 : 3;
+  const hub = r * 0.17;
+  const pos: number[] = [];
+  const idx: number[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = i / n;
+    const at = hub * 0.8 + (r - hub * 0.8) * t;
+    const chord = r * (0.2 + 0.62 * t - 0.6 * t * t * t); // widest at two thirds, narrow at root and tip
+    const pitch = 0.95 - 0.55 * t; // steep at the root, flat at the tip
+    const thick = r * (0.03 - 0.02 * t);
+    const back = r * 0.22 * t * t; // swept tip sheds fibre
+    for (const [u, v] of [[0.5, 0], [0, 1], [-0.5, 0], [0, -1]] as const) {
+      const [c, h] = [u * chord - back, v * thick];
+      pos.push(c * Math.sin(pitch) + h * Math.cos(pitch), at, c * Math.cos(pitch) - h * Math.sin(pitch));
+    }
+    if (i) for (let k = 0; k < 4; k++) { const [a, b, m] = [4 * (i - 1) + k, 4 * (i - 1) + ((k + 1) % 4), 4]; idx.push(a, a + m, b, b, a + m, b + m); }
+  }
+  idx.push(4 * n, 4 * n + 2, 4 * n + 1, 4 * n, 4 * n + 3, 4 * n + 2);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const blade = adopt(g, paint);
+  return join(
+    put(cyl(hub, r * 0.26, 'steelDark'), -r * 0.13, 0, 0, 0, 0, -Math.PI / 2), put(revolve([[hub, 0], [hub * 0.7, r * 0.09], [0, r * 0.13]], 'steelDark', { crease: 1.2 }), r * 0.13, 0, 0, 0, 0, -Math.PI / 2),
+    ...Array.from({ length: blades }, (_, i) => put(blade.clone(), 0, 0, 0, (2 * Math.PI * i) / blades)),
+  );
 }
 /** Open axial fan facing up, centred on the origin: `ring` is fixed, `blades` turn about y. */
 export function axialFan(r: number, paint: Paint = 'steelDark'): { ring: Geo; blades: Geo } {

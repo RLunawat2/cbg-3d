@@ -67,6 +67,21 @@ export function aim(g: Geo, dir: Vec3, at: Vec3 = [0, 0, 0]): Geo {
   Q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(...dir).normalize());
   return g.applyMatrix4(M.compose(new THREE.Vector3(...at), Q, ONE));
 }
+/** Point at an angle about the y axis (radians, 0 = +x, PI/2 = +z), r metres out and y up. */
+export const polar = (a: number, r: number, y: number): Vec3 => [r * Math.cos(a), y, r * Math.sin(a)];
+/** Recolour between two paints: t(x, y, z) runs from 0 to 1. */
+export function shade(g: Geo, from: Paint, to: Paint, t: (x: number, y: number, z: number) => number): Geo {
+  const [p, c, m] = [g.getAttribute('position'), g.getAttribute('color'), new THREE.Color()];
+  for (let i = 0; i < p.count; i++) { m.copy(colourOf(from)).lerp(colourOf(to), t(p.getX(i), p.getY(i), p.getZ(i))); c.setXYZ(i, m.r, m.g, m.b); }
+  return g;
+}
+/** Bend a flat piece facing +z round an upright cylinder of radius R, its middle at angle a. */
+export function wrap(g: Geo, R: number, a: number): Geo {
+  const p = g.getAttribute('position');
+  for (let i = 0; i < p.count; i++) p.setXYZ(i, ...polar(a - p.getX(i) / R, R + p.getZ(i), p.getY(i)));
+  g.computeVertexNormals();
+  return g;
+}
 /** Merge into one geometry. Empty and missing entries are skipped. */
 export function join(...list: ReadonlyArray<Geo | null | undefined | false>): Geo {
   const all = list.filter((g): g is Geo => !!g && g.getAttribute('position').count > 0);
@@ -234,6 +249,25 @@ export function bar(a: Vec3, b: Vec3, w: number, h: number, paint: Paint): Geo {
 export function prism(points: ReadonlyArray<readonly [number, number]>, depth: number, paint: Paint): Geo {
   const s = new THREE.Shape(points.map((p) => new THREE.Vector2(p[0], p[1])));
   return adopt(new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false }).translate(0, 0, -depth / 2), paint);
+}
+/** Flat outline of [x, y] points, facing +z: the cut face of something sliced open. */
+export const sheet = (points: ReadonlyArray<readonly [number, number]>, paint: Paint): Geo =>
+  adopt(new THREE.ShapeGeometry(new THREE.Shape(points.map((p) => new THREE.Vector2(p[0], p[1])))), paint);
+/** Round flat surface made of many small faces, so that ripple() or bumps can shape it. */
+export function pond(R: number, paint: Paint): Geo {
+  const n = isHigh() ? 9 : 5;
+  return revolve(Array.from({ length: n + 1 }, (_, i) => [R * (1 - i / n), 0] as const), paint, { seg: isHigh() ? 44 : 24, crease: 2 });
+}
+/** Give a pond slow, low waves. h = height from trough to crest, metres. */
+export function ripple(g: Geo, time: number, h: number): void {
+  const [p, n] = [g.getAttribute('position'), g.getAttribute('normal')];
+  for (let i = 0; i < p.count; i++) {
+    const [x, z] = [p.getX(i), p.getZ(i)];
+    const [a, b] = [x * 0.9 + z * 0.35 + time * 0.7, z * 1.1 - x * 0.5 - time * 0.55];
+    p.setY(i, (h / 4) * (Math.sin(a) + Math.sin(b)));
+    n.setXYZ(i, (h / 4) * (0.5 * Math.cos(b) - 0.9 * Math.cos(a)), 1, (h / -4) * (0.35 * Math.cos(a) + 1.1 * Math.cos(b)));
+  }
+  p.needsUpdate = n.needsUpdate = true;
 }
 /** Lumpy heap of loose material on a w x d floor. `bumps` seeds the shape, so the same number always looks the same. */
 export function heap(w: number, d: number, h: number, paint: Paint, bumps = 1): Geo {

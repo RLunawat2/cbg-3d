@@ -1,14 +1,13 @@
 /**
- * Opens a machine by slicing a wedge out of its outer pieces. Works on any mesh: it swaps the shared material for a private one
+ * Opens a machine by slicing a wedge out of its outer pieces. Works on any mesh: it swaps the material for a copy
  * with two clipping planes, so nothing has to be rebuilt.
  */
 import * as THREE from 'three';
-import { MAT } from './palette';
 
 export class WedgeCut {
   private readonly planes = [new THREE.Plane(), new THREE.Plane()];
-  private readonly material: THREE.MeshLambertMaterial;
-  private readonly meshes: THREE.Mesh[];
+  /** Every mesh with its own material and the sliced copy of it */
+  private readonly meshes: ReadonlyArray<{ mesh: THREE.Mesh; whole: THREE.Material; sliced: THREE.Material }>;
   private readonly at = new THREE.Vector3();
   private readonly normal = new THREE.Vector3();
   private on = false;
@@ -19,15 +18,23 @@ export class WedgeCut {
    * @param o.angle size of the fully open wedge, radians (less than PI)
    */
   constructor(private readonly root: THREE.Object3D, meshes: readonly THREE.Mesh[], readonly o: { facing: number; readonly angle: number; centre?: readonly [number, number, number] }) {
-    this.meshes = meshes.filter((m) => m.material === MAT.solid || m.material === MAT.shell);
-    this.material = MAT.shell.clone();
-    this.material.clippingPlanes = this.planes;
-    this.material.clipIntersection = true;
+    const copies = new Map<THREE.Material, THREE.Material>();
+    this.meshes = meshes.map((mesh) => {
+      const whole = mesh.material as THREE.Material;
+      let sliced = copies.get(whole);
+      if (!sliced) {
+        sliced = whole.clone();
+        sliced.onBeforeCompile = whole.onBeforeCompile; // clone() leaves this out
+        Object.assign(sliced, { side: THREE.DoubleSide, clippingPlanes: this.planes, clipIntersection: true, clipShadows: true });
+        copies.set(whole, sliced);
+      }
+      return { mesh, whole, sliced };
+    });
   }
   /** 0 = closed, 1 = fully open */
   set(t: number): void {
     const on = t > 0.001;
-    if (on !== this.on) for (const m of this.meshes) m.material = on ? this.material : MAT.shell;
+    if (on !== this.on) for (const m of this.meshes) m.mesh.material = on ? m.sliced : m.whole;
     this.on = on;
     if (!on) return;
     this.root.updateWorldMatrix(true, false);
@@ -40,5 +47,5 @@ export class WedgeCut {
       this.planes[i]!.setFromNormalAndCoplanarPoint(this.normal, this.at);
     });
   }
-  dispose(): void { this.material.dispose(); }
+  dispose(): void { for (const m of this.meshes) m.sliced.dispose(); }
 }

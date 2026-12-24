@@ -9,11 +9,16 @@ export interface LabelBox {
   wanted: boolean;
   /** Set by declutter; last frame's value is used to stop flicker */
   shown: boolean;
+  /** Heights above the anchor this label may move to when the place is taken; the first is preferred */
+  lifts?: readonly number[];
+  /** Height in use now */
+  lift?: number;
 }
 export interface Screen { width: number; height: number }
 
 const order: number[] = [];
 const placed: LabelBox[] = [];
+const NO_LIFT = [0] as const;
 /** Sets `shown` on every label. A label already on screen gets a small bonus so labels do not swap back and forth. */
 export function declutter(labels: readonly LabelBox[], screen: Screen, max: number, gap = 6): void {
   order.length = 0;
@@ -23,11 +28,16 @@ export function declutter(labels: readonly LabelBox[], screen: Screen, max: numb
   order.sort((a, b) => score(labels[b]!) - score(labels[a]!) || a - b);
   for (const i of order) {
     const l = labels[i]!;
-    let ok = placed.length < max && l.x - l.w / 2 >= 4 && l.x + l.w / 2 <= screen.width - 4 && l.y - l.h >= 4 && l.y <= screen.height - 4;
-    for (let k = 0; ok && k < placed.length; k++) {
-      const o = placed[k]!;
-      if (Math.abs(l.x - o.x) < (l.w + o.w) / 2 + gap && l.y - l.h - gap < o.y && o.y - o.h - gap < l.y) ok = false;
-    }
+    const fits = (lift: number): boolean => {
+      const y = l.y - lift;
+      if (placed.length >= max || l.x - l.w / 2 < 4 || l.x + l.w / 2 > screen.width - 4 || y - l.h < 4 || y > screen.height - 4) return false;
+      return !placed.some((o) => { const oy = o.y - (o.lift ?? 0); return Math.abs(l.x - o.x) < (l.w + o.w) / 2 + gap && y - l.h - gap < oy && oy - o.h - gap < y; });
+    };
+    // Stay at the present height while it fits, so labels do not hop about
+    const lifts = l.lifts ?? NO_LIFT;
+    const lift = l.shown && l.lift !== undefined && fits(l.lift) ? l.lift : lifts.find(fits);
+    const ok = lift !== undefined;
+    l.lift = lift ?? 0;
     l.shown = ok;
     if (ok) placed.push(l);
   }

@@ -18,6 +18,7 @@ import { faultsPanel } from './panels/faultsPanel';
 import { itemPanel } from './panels/itemPanel';
 import { overviewPanel } from './panels/overviewPanel';
 import { TREND_KEYS, trendsPanel } from './panels/trendsPanel';
+import { EXPLANATIONS } from './explain';
 import { loadPlantView } from './plantView';
 import { loadSettings, saveSettings } from './settings';
 import { sidePanel } from './sidePanel';
@@ -75,11 +76,14 @@ export function startApp(root: HTMLElement): App {
     },
     opened: (id) => opened.get(id) ?? { cutaway: false, exploded: 0 },
     setOpened(id, patch) {
-      const next = { ...app.opened(id), ...patch };
+      const before = app.opened(id);
+      const next = { ...before, ...patch };
       opened.set(id, next);
       if (store.state.view !== 'plant') app.flyTo(id);
       if (patch.cutaway !== undefined) plant?.setCutaway(id, next.cutaway);
       if (patch.exploded !== undefined) plant?.setExploded(id, next.exploded);
+      // The pieces need more room than the machine: step back once, when they start to move
+      if (next.exploded && !before.exploded) plant?.flyTo(id);
     },
     setSpeed(simPerReal) {
       sim.setControl('timeSpeed', simPerReal);
@@ -195,7 +199,7 @@ export function startApp(root: HTMLElement): App {
   if (fromAddress.selected) app.select(fromAddress.selected);
 
   void loadPlantView(stage.host, {
-    sim, reducedMotion, quality: store.state.settings.quality,
+    sim, reducedMotion, quality: store.state.settings.quality, partNames: (id) => EXPLANATIONS[id]?.parts ?? [],
     onSelect: (p) => app.select(p?.id ?? null, { fly: false }),
     onMode: (mode) => store.set({ mode }),
     onFrame: (dt) => tick(dt, performance.now()),

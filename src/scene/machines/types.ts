@@ -28,6 +28,8 @@ export interface FrameContext {
   readonly speed: number;
   /** How far open, 0..1, from sim.valves; 1 when the item is not a valve */
   readonly open: number;
+  /** The inside pieces are being drawn now. When false, skip the work of moving them */
+  readonly inside: boolean;
 }
 
 export interface Machine {
@@ -35,14 +37,21 @@ export interface Machine {
   readonly group: THREE.Group;
   /** Same keys as parts[].key in src/data/content/explain, so a panel can point at them */
   readonly parts: Readonly<Record<string, THREE.Object3D>>;
+  /** Points that part names point at, best first; they move with the pieces */
+  readonly partLabels: Readonly<Record<string, readonly THREE.Object3D[]>>;
   /** Label position, local */
   readonly labelAnchor: THREE.Vector3;
   /** 0 = closed, 1 = fully open. The view animates the value */
   setCutaway?(t: number): void;
   /** Compass direction the opening faces, radians, local: 0 = east, PI/2 = south. fly-to uses it while the machine is open */
   cutFacing?: number;
-  /** Turn the opening toward another side, so that something inside can be seen. Call before setCutaway */
-  turnCut?(facing: number): void;
+  /**
+   * Turn the opening toward another side, so that something inside can be seen; without an angle, back to the usual side.
+   * `beside`: put a cut face right at that angle, to slice through what sits in the wall. Call before setCutaway
+   */
+  turnCut?(facing?: number, beside?: boolean): void;
+  /** Is the wall or roof at this place (local x, z) cut away now? What is mounted there goes with it */
+  removes?(x: number, z: number): boolean;
   /** 0 = assembled, 1 = fully apart. The view animates the value */
   setExploded?(t: number): void;
   update?(ctx: FrameContext): void;
@@ -50,6 +59,8 @@ export interface Machine {
   readonly shapes?: readonly Shape[];
   /** True when the item sits inside its closed parent: hidden and not pickable until the parent opens */
   readonly enclosed?: boolean;
+  /** True when the item goes through the wall or roof of its parent: selecting it opens the parent right beside it */
+  readonly through?: boolean;
   /** Free private materials and textures. The view frees all geometry */
   dispose?(): void;
 }

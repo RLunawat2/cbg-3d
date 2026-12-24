@@ -18,6 +18,8 @@ export interface PlantViewOptions {
   readonly onFrame?: (dt: number) => void;
   /** The view changed mode by itself (Escape leaves walk mode) */
   readonly onMode?: (mode: ViewMode) => void;
+  /** Names of the parts of an item, keyed like Machine.parts. Shown beside the parts while the item is open or apart */
+  readonly partNames?: (id: string) => ReadonlyArray<{ readonly key: string; readonly name: string }>;
   /** Camera moves are instant instead of gliding */
   readonly reducedMotion?: boolean;
   readonly quality?: Quality;
