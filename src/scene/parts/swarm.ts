@@ -1,5 +1,11 @@
 /** Many small moving copies of one shape in one draw call: bubbles, floating fibre, pulses in a pipe. Make the mesh with kit.add(..., { count }). */
 import type * as THREE from 'three';
+import { isHigh, revolve } from './geo';
+import type { Geo } from './geo';
+import type { Paint } from './palette';
+
+/** Small shape that still looks round, for the pieces of a swarm; radius 1. */
+export const drop = (paint: Paint): Geo => revolve([[0, -1], [0.75, -0.66], [1, 0], [0.75, 0.66], [0, 1]], paint, { seg: isHigh() ? 9 : 6, crease: 3 });
 
 /** Repeatable number 0..1 for piece i; use another `salt` for each property. */
 export const chance = (i: number, salt = 0): number => { const s = Math.sin(i * 12.9898 + salt * 78.233 + 1) * 43758.5453; return s - Math.floor(s); };

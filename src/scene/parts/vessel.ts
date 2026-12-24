@@ -78,7 +78,7 @@ export function sign(text: string, h: number, paint: Paint): Geo {
     return p.slice(1).map((b, k) => {
       const a = p[k]!;
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const [ex, ey] = [((b[0] - a[0]) / l) * s * 0.22, ((b[1] - a[1]) / l) * s * 0.22]; // overlap at the corners
+      const [ex, ey] = [((b[0] - a[0]) / l) * s * 0.12, ((b[1] - a[1]) / l) * s * 0.12]; // overlap at the corners
       return bar([a[0] - ex, a[1] - ey, 0], [b[0] + ex, b[1] + ey, 0], s * 0.55, 0.03, paint);
     });
   })));

@@ -196,7 +196,9 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const g = u.machine.group;
     g.updateMatrixWorld(true);
     const open = u.live;
-    const list = [...u.meshes.statics, ...u.meshes.moving, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter(solidPiece);
+    // The outline stands still, so turning pieces are left out; a soft roof only shifts a little
+    const still = u.meshes.moving.filter((m) => m.material === MAT.shell);
+    const list = [...(u.meshes.statics.length ? u.meshes.statics : u.meshes.moving), ...still, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter(solidPiece);
     // A cut or exploded machine is outlined by its present pieces, except the sliced shells, which would draw over the opening
     const use = u.cut > 0 ? list.filter((m) => m.material === MAT.solid && !u.meshes.inside.includes(m)) : list;
     const baked = bake(g, use);
@@ -293,11 +295,12 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   let named: string | null = null;
   function nameParts(): void {
     const s = selected ? units.get(selected) : undefined;
-    const u = s ? (s.inside ? s : undefined) : [...units.values()].find((o) => isOpen(o) && !o.autoOpen);
+    const u = s ? (s.inside ? s : undefined) : [...units.values()].find((o) => isOpen(o) && !o.autoOpen && !o.machine.enclosed && !o.machine.through);
     if ((u?.item.id ?? null) === named) return;
     named = u?.item.id ?? null;
+    labels.named = named;
     const names = u ? (options.partNames?.(u.item.id) ?? []) : [];
-    const size = u ? Math.max(6, u.radius * 7) : 0;
+    const size = u ? Math.max(60, u.radius * 7) : 0;
     labels.setParts(names.flatMap(({ key, name }, i): LabelSpec[] => {
       const points = u!.machine.partLabels[key];
       return points ? [{ id: `${u!.item.id}/${key}`, kind: 'part', text: name, anchor: new THREE.Vector3(), points, priority: 70 - i, range: size }] : [];
@@ -338,10 +341,11 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     if (parent && !opened) blockers.push(...parent.shapes.map((s): Shape => (s.kind === 'cyl' ? { ...s, r: s.r - 0.15, h: s.h - 0.1 } : s.kind === 'ball' ? { ...s, r: s.r - 0.15 } : s.kind === 'box' ? { ...s, hx: s.hx * 0.9, hy: s.hy * 0.9, hz: s.hz * 0.9 } : s)));
     const facing = opened?.machine.cutFacing;
     const outward = parent && !opened && u && u.item.id !== parent.item.id ? Math.atan2(u.item.position[2] - parent.item.position[2], u.item.position[0] - parent.item.position[0]) : undefined;
-    const small = Math.max(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ) < 1.5;
+    const span = Math.max(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ);
+    const small = span < 1.5;
     rig.goTo(findViewpoint(b, blockers, lens(), {
       azimuth: facing ?? (outward !== undefined && small ? outward : rig.flying ? 1.05 : cameraAngle() * 0.35 + 1.05 * 0.65),
-      fill: small ? 0.42 : 0.66, minDistance: small ? 2.6 : 3.2, only: facing !== undefined,
+      fill: small ? 0.42 : span > 12 ? 0.9 : 0.66, minDistance: small ? 2.6 : 3.2, only: facing !== undefined,
     }));
     dirty = true;
   }
@@ -483,7 +487,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     movePipeLabels();
     alarmed.clear();
     for (const a of Object.values(sim.state.activeAlarms)) if (a.clearedAt === null) alarmed.add(a.itemId);
-    labels.update(rig.camera, width, height, solids, (id) => pickOf.get(id)?.exposed ?? false, (id) => units.get(id)?.inside ?? false, (id) => alarmed.has(id), force);
+    labels.update(rig.camera, width, height, solids, (id) => (pickOf.get(id)?.exposed ?? false), (id) => units.get(id)?.inside ?? false, (id) => alarmed.has(id), force);
   }
   function frame(now: number): void {
     const passed = Math.max(0, (now - last) / 1000);

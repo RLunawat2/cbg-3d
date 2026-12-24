@@ -1,6 +1,6 @@
 /** Name labels as plain page elements over the canvas: always sharp, always at least 16 px. */
 import * as THREE from 'three';
-import { declutter } from './core/declutter';
+import { declutter, labelX } from './core/declutter';
 import type { LabelBox } from './core/declutter';
 import type { Ray, Shape } from './core/shapes';
 import { blocked } from './core/shapes';
@@ -10,16 +10,17 @@ const CSS = `
 .pv-label{position:absolute;left:0;top:0;white-space:nowrap;padding:2px 9px 3px;border-radius:6px;color:#27302c;background:rgba(240,240,233,.9);border:1px solid rgba(70,88,79,.35);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s;will-change:transform}
 .pv-label.on{opacity:1;visibility:visible}
 .pv-label.on.behind{opacity:.45}
-.pv-label.hot{background:#2f5f86;color:#f4f4ee;border-color:#2f5f86}
 .pv-label.pipe{font-weight:500;border-left:5px solid var(--c,#666);border-radius:4px}
 .pv-label.alarm{background:rgba(240,222,196,.95);border-color:#a8653a}
-.pv-label.part{font-weight:500;background:rgba(228,234,236,.94);border-color:rgba(60,86,100,.5)}
-.pv-label.part::before,.pv-label.part::after{content:'';position:absolute;left:50%;top:100%;background:#33474f}
-.pv-label.part::before{width:2px;height:var(--l,16px);margin-left:-1px}
-.pv-label.part::after{width:7px;height:7px;border-radius:50%;margin:calc(var(--l,16px) - 3px) 0 0 -3.5px}
+.pv-label.hot{background:#2f5f86;color:#f4f4ee;border-color:#2f5f86}
+.pv-label.hot.alarm{border:2px solid #d9a878;margin:-1px}
+.pv-label.pv-part{font-weight:500;background:rgba(228,234,236,.94);border-color:rgba(60,86,100,.5)}
+.pv-label.pv-part::before,.pv-label.pv-part::after{content:'';position:absolute;left:calc(50% - var(--dx,0px));top:calc(100% + var(--l,16px));background:#33474f}
+.pv-label.pv-part::before{width:2px;height:var(--len,16px);margin:calc(-1*var(--len,16px)) 0 0 -1px;transform-origin:bottom;transform:rotate(var(--turn,0rad))}
+.pv-label.pv-part::after{width:7px;height:7px;border-radius:50%;margin:-3.5px 0 0 -3.5px}
 .pv-calm .pv-label{transition:none}`;
 /** Part names stand clear of the part on a thin line; taller lines are used where names would cover each other */
-const PART_LIFTS = [16, 48, 80, 112, 144] as const;
+const PART_LIFTS = [22, 52, 84, 116, 148] as const;
 
 export interface LabelSpec {
   readonly id: string; readonly text: string; readonly kind: 'item' | 'connection' | 'part';
@@ -48,6 +49,8 @@ export class Labels {
   /** Always wanted, whatever the distance */
   hot: string | null = null;
   hover: string | null = null;
+  /** The item whose parts are named: its own name makes room, unless it has an alarm */
+  named: string | null = null;
 
   constructor(container: HTMLElement, specs: readonly LabelSpec[]) {
     this.style.textContent = CSS;
@@ -60,7 +63,7 @@ export class Labels {
   private make(specs: readonly LabelSpec[]): Label[] {
     const made = specs.map((spec): Label => {
       const el = document.createElement('div');
-      el.className = `pv-label${{ connection: ' pipe', part: ' part', item: '' }[spec.kind]}`;
+      el.className = `pv-label${{ connection: ' pipe', part: ' pv-part', item: '' }[spec.kind]}`;
       el.textContent = spec.text;
       if (spec.colour) el.style.setProperty('--c', spec.colour);
       this.el.append(el);
@@ -91,25 +94,36 @@ export class Labels {
       l.y = (-this.v.y * 0.5 + 0.5) * height;
       if (!decide) continue;
       l.dist = c.distanceTo(a);
+      const alarm = alarmed(l.spec.id);
       const hot = l.spec.id === this.hot || l.spec.id === this.hover;
+      const aside = l.spec.id === this.named && !alarm;
       const on = l.spec.kind === 'connection' ? this.pipes : this.equipment;
       // What sits in an open machine is named from further away
       const range = l.spec.range * (l.spec.kind === 'item' && opened(l.spec.id) ? 2.4 : 1);
-      l.wanted = this.v.z < 1 && (part ? on && !!point && l.dist < range : hot || (on && l.dist < range && exposed(l.spec.id)));
-      l.el.classList.toggle('alarm', alarmed(l.spec.id));
+      l.wanted = this.v.z < 1 && !aside && (part ? on && !!point && l.dist < range : hot || (on && l.dist < range && exposed(l.spec.id)));
+      l.el.classList.toggle('alarm', alarm);
       l.priority = hot ? 1000 : l.spec.priority - l.dist * 0.15;
       // Behind a machine: selected ones fade, the others make room
       l.hidden = l.wanted && !part && !opened(l.spec.id) && blocked(solids, c.x, c.y, c.z, a.x, a.y + 0.15, a.z, this.ray);
       if (l.hidden && !hot) l.wanted = false;
+    }
+    if (decide) {
+      // Part names lean outward from the middle of the machine
+      const parts = this.labels.filter((l) => l.lifts && l.wanted);
+      const middle = parts.reduce((n, l) => n + l.x, 0) / (parts.length || 1);
+      for (const l of parts) l.lean = Math.round(Math.max(-1, Math.min(1, (l.x - middle) / 90)) * 12) / 10;
     }
     if (decide) declutter(this.labels, { width, height }, 26);
     this.shown = 0;
     for (const l of this.labels) {
       if (l.shown) {
         this.shown++;
-        const [tx, ty] = [Math.round(l.x - l.w / 2), Math.round(l.y - l.h - (l.lift ?? 0))];
+        const [tx, ty] = [Math.round(labelX(l) - l.w / 2), Math.round(l.y - l.h - (l.lift ?? 0))];
         if (tx !== l.tx || ty !== l.ty) {
-          if (l.lifts) l.el.style.setProperty('--l', `${l.lift}px`);
+          if (l.lifts) {
+            const [lift, dx] = [l.lift ?? 0, (l.lean ?? 0) * (l.lift ?? 0)];
+            for (const [name, value] of [['--l', `${lift}px`], ['--dx', `${dx}px`], ['--len', `${Math.hypot(lift, dx)}px`], ['--turn', `${Math.atan2(dx, lift)}rad`]] as const) l.el.style.setProperty(name, value);
+          }
           l.el.style.transform = `translate(${tx}px,${ty}px)`; l.tx = tx; l.ty = ty;
         }
       }

@@ -13,12 +13,16 @@ export interface LabelBox {
   lifts?: readonly number[];
   /** Height in use now */
   lift?: number;
+  /** Sideways shift for each pixel of height, so that names fan out from the machine */
+  lean?: number;
 }
 export interface Screen { width: number; height: number }
 
 const order: number[] = [];
 const placed: LabelBox[] = [];
 const NO_LIFT = [0] as const;
+/** Where the middle of a label really is, after its lift */
+export const labelX = (l: LabelBox, lift = l.lift ?? 0): number => l.x + (l.lean ?? 0) * lift;
 /** Sets `shown` on every label. A label already on screen gets a small bonus so labels do not swap back and forth. */
 export function declutter(labels: readonly LabelBox[], screen: Screen, max: number, gap = 6): void {
   order.length = 0;
@@ -29,9 +33,9 @@ export function declutter(labels: readonly LabelBox[], screen: Screen, max: numb
   for (const i of order) {
     const l = labels[i]!;
     const fits = (lift: number): boolean => {
-      const y = l.y - lift;
-      if (placed.length >= max || l.x - l.w / 2 < 4 || l.x + l.w / 2 > screen.width - 4 || y - l.h < 4 || y > screen.height - 4) return false;
-      return !placed.some((o) => { const oy = o.y - (o.lift ?? 0); return Math.abs(l.x - o.x) < (l.w + o.w) / 2 + gap && y - l.h - gap < oy && oy - o.h - gap < y; });
+      const [x, y] = [labelX(l, lift), l.y - lift];
+      if (placed.length >= max || x - l.w / 2 < 4 || x + l.w / 2 > screen.width - 4 || y - l.h < 4 || y > screen.height - 4) return false;
+      return !placed.some((o) => { const oy = o.y - (o.lift ?? 0); return Math.abs(x - labelX(o)) < (l.w + o.w) / 2 + gap && y - l.h - gap < oy && oy - o.h - gap < y; });
     };
     // Stay at the present height while it fits, so labels do not hop about
     const lifts = l.lifts ?? NO_LIFT;

@@ -180,9 +180,9 @@ export function domeProfile(r: number, rise: number, y = 0, steps = isHigh() ? 1
     return [R * Math.sin(a), y + R * Math.cos(a) - (R - rise)];
   });
 }
-export function ball(r: number, paint: Paint): Geo {
-  const n = Math.max(4, Math.round(around(r) / 2));
-  return revolve(Array.from({ length: n + 1 }, (_, i) => [r * Math.sin((Math.PI * i) / n), -r * Math.cos((Math.PI * i) / n)] as const), paint, { crease: 1.6 });
+export function ball(r: number, paint: Paint, seg = around(r)): Geo {
+  const n = Math.max(4, Math.round(seg / 2));
+  return revolve(Array.from({ length: n + 1 }, (_, i) => [r * Math.sin((Math.PI * i) / n), -r * Math.cos((Math.PI * i) / n)] as const), paint, { crease: 1.6, seg });
 }
 /** Ring of round bar lying flat: R to the bar centre, r = bar radius. */
 export function hoop(R: number, r: number, paint: Paint, o: RevolveOptions = {}): Geo {
@@ -254,9 +254,9 @@ export function prism(points: ReadonlyArray<readonly [number, number]>, depth: n
 export const sheet = (points: ReadonlyArray<readonly [number, number]>, paint: Paint): Geo =>
   adopt(new THREE.ShapeGeometry(new THREE.Shape(points.map((p) => new THREE.Vector2(p[0], p[1])))), paint);
 /** Round flat surface made of many small faces, so that ripple() or bumps can shape it. */
-export function pond(R: number, paint: Paint): Geo {
-  const n = isHigh() ? 9 : 5;
-  return revolve(Array.from({ length: n + 1 }, (_, i) => [R * (1 - i / n), 0] as const), paint, { seg: isHigh() ? 44 : 24, crease: 2 });
+export function pond(R: number, paint: Paint, fine = 1): Geo {
+  const n = Math.round((isHigh() ? 9 : 5) * fine);
+  return revolve(Array.from({ length: n + 1 }, (_, i) => [R * (1 - i / n), 0] as const), paint, { seg: Math.round((isHigh() ? 44 : 24) * fine), crease: 2 });
 }
 /** Give a pond slow, low waves. h = height from trough to crest, metres. */
 export function ripple(g: Geo, time: number, h: number): void {

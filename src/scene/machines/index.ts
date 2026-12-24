@@ -5,9 +5,11 @@ import { withDetail } from '../parts/geo';
 import type { Detail } from '../parts/geo';
 import * as cleaning from './cleaning';
 import * as digestate from './digestate';
+import * as tanks from './digester';
 import * as digestion from './digestion';
 import * as dispatch from './dispatch';
 import * as feed from './feed';
+import * as fitted from './fitted';
 import * as inline from './inline';
 import * as safety from './safety';
 import type { BuildContext, Machine, MachineBuilder } from './types';
@@ -25,14 +27,14 @@ export const BUILDERS_BY_ID: Readonly<Record<string, MachineBuilder>> = {
 };
 export const BUILDERS_BY_TYPE: Partial<Record<EquipmentType, MachineBuilder>> = {
   weighbridge: feed.weighbridge, bunker: feed.feedBunker, pretreatment: feed.cottonPretreatment, shredder: feed.shredder, conveyor: feed.feedConveyor, bin: feed.rejectBin,
-  digester: digestion.digester, agitator: digestion.agitator, 'heating-coil': digestion.heatingCoil, boiler: digestion.boiler, pump: digestion.smallPump, 'gas-holder': digestion.gasHolder,
+  digester: tanks.digester, agitator: tanks.agitator, 'heating-coil': tanks.heatingCoil, boiler: digestion.boiler, pump: digestion.smallPump, 'gas-holder': digestion.gasHolder,
   scrubber: cleaning.scrubber, 'heat-exchanger': cleaning.gasCooler, chiller: cleaning.chiller, filter: cleaning.carbonFilter,
   'vpsa-vessel': upgrading.vpsaVessel, 'valve-skid': upgrading.vpsaValveSkid, 'vacuum-pump': upgrading.vacuumPump, stack: upgrading.offgasStack,
   dryer: dispatch.gasDryer, analyser: dispatch.gasAnalyser, intercooler: dispatch.hpIntercoolers, cascade: dispatch.cascade, 'filling-point': dispatch.fillingPoint,
   separator: digestate.separator, store: digestate.solidsStore, 'loading-point': digestate.digestateLoading,
   flare: safety.flare, building: safety.controlRoom, hydrant: safety.hydrant, 'gas-detector': safety.gasDetector, estop: safety.stopButton,
   'valve-isolation': inline.valve, 'valve-control': inline.valve, 'valve-check': inline.valve, 'valve-shutdown': inline.valve, 'valve-relief': inline.safetyValve,
-  pvrv: inline.breather, 'valve-breakaway': inline.breakawayCoupling, 'flame-arrestor': inline.arrestor, instrument: inline.instrument,
+  pvrv: fitted.breather, 'valve-breakaway': inline.breakawayCoupling, 'flame-arrestor': inline.arrestor, instrument: inline.instrument,
 };
 export const builderFor = (item: EquipmentItem): MachineBuilder | undefined => BUILDERS_BY_ID[item.id] ?? BUILDERS_BY_TYPE[item.type];
 

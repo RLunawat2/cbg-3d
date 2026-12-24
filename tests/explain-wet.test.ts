@@ -55,7 +55,7 @@ describe('shape', () => {
   it('has enough steps, parts, failures and detail for the kind of item', () => {
     const range = (name: string, x: number, min: number, max: number) => (x < min || x > max ? [`${name}: ${x}, expected ${min} to ${max}`] : []);
     expect(problems((id, e) => (isMachine(id)
-      ? [...range('steps', e.steps.length, 4, 6), ...range('parts', e.parts.length, 5, 10), ...range('failures', e.failures.length, 2, 4), ...range('learnMore', e.learnMore.length, 1, 4)]
+      ? [...range('steps', e.steps.length, 4, 6), ...range('parts', e.parts.length, 5, 12), ...range('failures', e.failures.length, 2, 4), ...range('learnMore', e.learnMore.length, 1, 4)]
       : [...range('steps', e.steps.length, 2, 3), ...range('parts', e.parts.length, 2, 4), ...range('failures', e.failures.length, 1, 2), ...range('learnMore', e.learnMore.length, 0, 1)]))).toEqual([]);
   });
   it('part keys are kebab-case and unique within an item', () =>

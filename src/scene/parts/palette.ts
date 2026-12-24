@@ -16,7 +16,7 @@ export const PALETTE = {
   lawn: '#94a077', lawnDark: '#839168', gravel: '#b3ac9a', asphalt: '#74787a', marking: '#d5d0bf', leaf: '#6f8a57', leafDark: '#5c774c', bark: '#7a6550',
   tractor: '#5f8453', trailer: '#a9663f', truck: '#5d7894', truckBed: '#8a8f8d', flame: '#d08a4a', flameCore: '#e0b36a',
   lampGreen: '#5f9a6c', lampAmber: '#c99a3f', lampRed: '#b8584b', lampOff: '#7c8481', white: '#d8d6cb',
-  insulation: '#c2a35a', sand: '#b8a67e', foam: '#cdbf98', crust: '#8f7450', sour: '#96895a',
+  insulation: '#c9b27a', sand: '#b8a67e', foam: '#cdbf98', crust: '#8f7450', sour: '#96895a',
 } as const;
 export type PaintName = keyof typeof PALETTE;
 /** A palette name, or a hex colour for things coloured by medium (see src/data/media.ts). */

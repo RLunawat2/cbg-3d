@@ -183,11 +183,11 @@ item('digestion', 'agitator-p1', 'Primary agitator 1', 'agitator', [-20, 0.3, -2
 item('digestion', 'agitator-p2', 'Primary agitator 2', 'agitator', [-28.7, 0.3, -9], [2, 12, 2], { tag: 'AG-202', shape: 'cyl', parentId: 'primary-digester' });
 item('digestion', 'agitator-p3', 'Primary agitator 3', 'agitator', [-11.3, 0.3, -9], [2, 12, 2], { tag: 'AG-203', shape: 'cyl', parentId: 'primary-digester' });
 item('digestion', 'primary-heating-coils', 'Primary heating coils', 'heating-coil', [-20, 0, -14], [2 * R1 - 1, 3, 2 * R1 - 1], { tag: 'HC-201', shape: 'cyl', parentId: 'primary-digester', ports: { in: wallNS(R1, 11.6, 1.2, S), out: wallNS(R1, 12.6, 1.2, S) } });
-item('digestion', 'pvrv-primary', 'Primary pressure/vacuum relief valve', 'pvrv', [-24, 13.4, -18], [0.8, 1.2, 0.8], { tag: 'PVRV-201', parentId: 'primary-digester', major: true });
+item('digestion', 'pvrv-primary', 'Primary pressure/vacuum relief valve', 'pvrv', [-28, 11.75, -1.4], [0.8, 1.2, 0.8], { tag: 'PVRV-201', parentId: 'primary-digester', major: true });
 item('digestion', 'tt-primary', 'Primary temperature sensor', 'instrument', [-33.5, 4, -5.5], [0.3, 0.3, 0.3], { tag: 'TT-201', parentId: 'primary-digester' });
 item('digestion', 'ph-primary', 'Primary pH sensor', 'instrument', [-32.5, 3, -4], [0.3, 0.3, 0.3], { tag: 'AT-201', parentId: 'primary-digester' });
-item('digestion', 'lt-primary', 'Primary level and foam sensor', 'instrument', [-16, 13.4, -18], [0.4, 0.6, 0.4], { tag: 'LT-201', parentId: 'primary-digester' });
-item('digestion', 'pt-primary', 'Primary gas pressure meter', 'instrument', [-20, 13.8, -10], [0.3, 0.4, 0.3], { tag: 'PT-201', parentId: 'primary-digester' });
+item('digestion', 'lt-primary', 'Primary level and foam sensor', 'instrument', [-29.05, 11.75, -2.4], [0.4, 0.6, 0.4], { tag: 'LT-201', parentId: 'primary-digester' });
+item('digestion', 'pt-primary', 'Primary gas pressure meter', 'instrument', [-30.2, 11.75, -3.05], [0.3, 0.4, 0.3], { tag: 'PT-201', parentId: 'primary-digester' });
 item('digestion', 'secondary-digester', 'Secondary digester', 'digester', [16, 0, -14], [2 * R2, 14.5, 2 * R2], {
   tag: 'DG-202', shape: 'cyl', major: true,
   ports: { inlet: wallEW(R2, 0, 8.5, W), gas: wallNS(R2, 4, WALL, S), out: wallNS(R2, 0, 1, N) },

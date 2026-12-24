@@ -24,7 +24,13 @@ Options of `k.add`:
 - `role`: *(none)* = never moves by itself, merged. `'moving'` = turns; own draw call when near, merged at rest when far. `'always'` = own draw call at any distance (levels, flames): use sparingly. `'inside'` = only drawn while the machine is open, exploded, or its parent is open; free otherwise.
 - `shell: true`: outer piece that the cutaway slices. Set `cutFacing` (0 = east, PI/2 = south), `cutAngle`, `cutCentre` in `finish`. Children of an open machine (agitators, coils) show by themselves; the view can turn the cut toward a child.
 - `explode: [x, y, z]`: travel when taken apart. `k.explode(key, by)` moves a whole part; use this for pieces that `update` also positions. A major machine with no travel at all gets a rough default.
-- `k.liquid(key, R, paint)` returns `setLevel(y)`: surface plus cut faces for a round tank.
+- `k.explode(key, by, after)`: `after` (0..1) lets a part leave later than the others.
+- `k.liquid(key, R, paint)` returns `setLevel(y, frame)`: surface plus cut faces for a round tank; pass the frame and the surface moves.
+- `k.section(key, sheet([[r, y], ...], paint))`: a flat piece on both cut faces, to show wall layers or thickness. `k.edges(key)` gives the two frames themselves (x outward, y up), for anything that moves on a cut face.
+- `count`: many copies in one draw call. Set them each frame with `place()` (or `lay()` for flat pieces), then `instanceMatrix.needsUpdate = true`.
+- `k.label(key, at, on)`: where the name of the part points. Without it, the top of the part. Names come from the explanation and appear by themselves while the machine is open or apart.
+
+`finish({ through: true })`: for sensors and pipes that go through the wall or roof of their parent. Selecting them opens the parent with a cut face right beside them. Items mounted on a sector that is cut away disappear with it.
 
 `finish({ shapes })`: rough boxes and cylinders for picking, label hiding and camera choice. The default is the item's full box, which is wrong for open frames.
 
@@ -32,13 +38,22 @@ Options of `k.add`:
 Shapes stand on y = 0 (`box casing cyl revolve dome`), move with `put`, point with `aim`, merge with `join` (which uses up its inputs). Pipe pieces and valves lie along x. `revolve` takes a profile listed bottom to top. Detail follows quality by itself through `around(r)` and `isHigh()`.
 
 ## Materials and colour
-One matte Lambert material for everything; the colour is in the geometry, chosen from `PALETTE` or from `MEDIA[...].colour` for anything that carries a medium. `MAT.glass` for see-through pieces. A private material costs a draw call and must be freed in `dispose`. No shiny, glowing or pure white/black surfaces.
+One matte Lambert material for everything; the colour is in the geometry, chosen from `PALETTE` or from `MEDIA[...].colour` for anything that carries a medium. `MAT.glass` for see-through pieces. A private material costs a draw call and must be freed in `dispose`. `fading(to)` gives a material whose `amount.value` slides every colour towards `to` (cooling pipes, sour slurry). No shiny, glowing or pure white/black surfaces.
 
 ## Animation
-`update({ dt, time, sim, speed, open })` runs every frame that is not paused; `dt` is 0 when paused, so multiply everything by it. Turn shafts at `speed * SPIN.slow|medium|fast`, never at true rpm. Ease towards new values, never jump or flash. Do not create objects in `update`.
+`update({ dt, time, sim, speed, open })` runs every frame that is not paused; `dt` is 0 when paused, so multiply everything by it. Turn shafts at `speed * SPIN.slow|medium|fast`, never at true rpm. Ease towards new values with `follower()`, never jump or flash. Skip work on inside pieces while `f.inside` is false. Do not create objects in `update`.
+
+## Quality bar (the primary digester, `digester.ts` and `fitted.ts`)
+Match this for every major machine:
+- Outside: true size, real access (ladder, platform, door), flanges, supports, cables, and the tag in raised letters with `sign()`.
+- Cutaway: every layer has its own calm colour on the cut face; the cut runs through a pipe or sensor where that explains something; nothing hangs in the air.
+- Every moving thing reads the simulation, stops on pause, and has a speed limit so that nothing strobes at high time speeds.
+- Every `parts[].key` has a piece; add the item to `finished` in `tests/scene.test.ts` (and lower the count below it).
+- Faults show by themselves: things stop, turn grey, change colour, fill up or vent. Labels of items with an alarm turn amber; that is built in.
+- Look at it closed, open, apart, from close by, in low quality and in each fault: `node tools/shots-scene.mjs <folder> dg` is the list to copy.
 
 ## Budget
-Under 250 draw calls high, 150 low, at any named view (now about 20 to 60). Aim for under 15,000 triangles per major machine in high and a third of that in low: high quality also builds the low version for far away. `view.stats()` shows both.
+Under 250 draw calls high, 150 low, at any named view (now about 20 to 60). Aim for about 15,000 triangles per major machine closed in high (the digester has 15,000 closed; opening it adds 19,000, half of it small instanced pieces) and a third of that in low: high quality also builds the low version for far away. `view.stats()` shows both.
 
 ## Checks
 `npx vitest run tests/scene.test.ts` and `npx playwright test scene`. Pictures: `node tools/shots-scene.mjs <folder> item boiler cut:boiler apart:boiler`, then look at them.

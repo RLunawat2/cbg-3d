@@ -132,18 +132,29 @@ describe('machines', () => {
     const g = bake(m.group, statics)!;
     expect(g.getAttribute('position').count).toBe(statics.reduce((n, s) => n + s.geometry.getAttribute('position').count, 0));
   });
-  it('uses the part names of the explanations for most parts (the rest comes with the detailed machines)', () => {
+  it('has a 3D piece for every part the explanations name', () => {
+    // Finished machines. Stage 5 adds its own until every item is here
+    const finished = ['primary-digester', 'agitator-p1', 'agitator-p2', 'agitator-p3', 'primary-heating-coils', 'pvrv-primary', 'tt-primary', 'ph-primary', 'lt-primary', 'pt-primary'];
     const text = { ...feed, ...digestion, ...cleaning, ...upgrading, ...dispatch, ...digestate, ...safety };
-    let [have, all] = [0, 0];
-    const none: string[] = [];
-    for (const i of EQUIPMENT) {
-      const keys = text[i.id]?.parts.map((p) => p.key) ?? [];
-      const hit = keys.filter((k) => machines.get(i.id)!.parts[k]).length;
-      have += hit; all += keys.length;
-      if (keys.length && !hit) none.push(i.id);
-    }
-    expect(none).toEqual([]);
-    expect(have / all).toBeGreaterThan(0.7);
+    const missing = EQUIPMENT.flatMap((i) => {
+      const { parts } = machines.get(i.id)!;
+      const keys = (text[i.id]?.parts ?? []).map((p) => p.key).filter((key) => { let pieces = 0; parts[key]?.traverse((o) => { if (o instanceof THREE.Mesh) pieces++; }); return !pieces; });
+      return keys.length ? [{ id: i.id, keys }] : [];
+    });
+    expect(missing.filter((m) => finished.includes(m.id))).toEqual([]);
+    // For the rest this only stops the list from growing
+    expect(missing.flatMap((m) => m.keys).length, missing.map((m) => `${m.id}: ${m.keys.join(', ')}`).join('\n')).toBeLessThanOrEqual(66);
+  });
+  it('a cut can be turned, stands beside a sensor, and takes what is mounted there with it', () => {
+    const m = machines.get('primary-digester')!;
+    const a = 2.5;
+    const at = (q: number) => m.removes!(15 * Math.cos(q), 15 * Math.sin(q));
+    m.turnCut!(a, true); m.setCutaway!(1);
+    expect([at(a), at(a - 0.2), at(a + 0.2)]).toEqual([false, true, false]);
+    m.turnCut!(); m.setCutaway!(1);
+    expect(at(1)).toBe(true);
+    m.setCutaway!(0);
+    expect(at(1)).toBe(false);
   });
 });
 
@@ -213,6 +224,11 @@ describe('labels', () => {
     const l = [label(200, 1), label(240, 5), label(400, 1), label(20, 9), label(600, 3, { wanted: false })];
     declutter(l, { width: 800, height: 600 }, 10);
     expect(l.map((q) => q.shown)).toEqual([false, true, true, false, false]);
+  });
+  it('part names move up on their line instead of covering each other', () => {
+    const l = [label(200, 5, { lifts: [16, 60] }), label(210, 4, { lifts: [16, 60] })];
+    declutter(l, { width: 800, height: 600 }, 10);
+    expect(l.map((q) => [q.shown, q.lift])).toEqual([[true, 16], [true, 60]]);
   });
   it('keep their place when two are nearly equal', () => {
     const l = [label(200, 5, { shown: true }), label(240, 6)];

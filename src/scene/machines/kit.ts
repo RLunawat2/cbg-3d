@@ -65,7 +65,7 @@ export class Kit {
   add(key: string, geo: Geo, o: AddOptions = {}): THREE.Mesh {
     const material = o.material ?? (o.shell ? MAT.shell : MAT.solid);
     const m = o.count ? new THREE.InstancedMesh(geo, material, o.count) : new THREE.Mesh(geo, material);
-    if (m instanceof THREE.InstancedMesh) { m.instanceMatrix.array.fill(0); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; }
+    if (m instanceof THREE.InstancedMesh) { m.instanceMatrix.array.forEach((_, i, all) => { all[i] = i % 16 === 15 ? 1 : 0; }); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; }
     if (o.at) m.position.set(...o.at);
     if (o.role) m.userData.role = o.role;
     if (o.shell) this.shells.push(m);
@@ -93,7 +93,11 @@ export class Kit {
   }
   /** Show what a wall is made of, or how full a tank is: the same flat piece (see sheet()) on both cut faces. */
   section(key: string, geo: Geo, o: AddOptions = {}): THREE.Mesh[] {
-    return this.edges(key).map((to) => this.add(key, geo, { role: 'inside', material: MAT.shell, to, ...o }));
+    return this.edges(key).map((to, i) => {
+      const m = this.add(key, geo, { role: 'inside', material: MAT.shell, to, ...o });
+      m.position.z += i ? -0.012 : 0.012; // just proud of the sliced edge, or the two would flicker
+      return m;
+    });
   }
   /** Where the name of a part points when the machine is open. Without this it is the top of the part. Give several to use the first one in sight. */
   label(key: string, at: Vec3, on: THREE.Object3D = this.part(key)): void {

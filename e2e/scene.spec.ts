@@ -99,10 +99,16 @@ test('draw calls stay in budget, in high and low quality', async ({ page }) => {
   }
 });
 
-test('labels are at least 16 px, on screen and never overlap', async ({ page }) => {
+test('labels are at least 16 px, on screen and never overlap, part names included', async ({ page }) => {
   await open(page, 'paused&reduced');
-  for (const view of ['overview', 'cleaning', 'dispatch', 'feed'] as const) {
-    await page.evaluate((n) => { window.__view.goToView(n); window.__view.renderOnce(); }, view);
+  for (const view of ['overview', 'cleaning', 'dispatch', 'feed', 'cutaway', 'apart'] as const) {
+    await page.evaluate((n) => {
+      const v = window.__view;
+      if (n === 'cutaway') { v.setCutaway('primary-digester', true); v.flyTo('primary-digester'); }
+      else if (n === 'apart') { v.setExploded('primary-digester', 1); v.flyTo('primary-digester'); }
+      else v.goToView(n);
+      v.renderOnce();
+    }, view);
     await page.waitForTimeout(300);
     const bad = await page.evaluate(() => {
       const on = [...document.querySelectorAll<HTMLElement>('.pv-label.on')];
@@ -116,6 +122,7 @@ test('labels are at least 16 px, on screen and never overlap', async ({ page }) 
       return out;
     });
     expect(bad, view).toEqual([]);
+    if (view === 'cutaway' || view === 'apart') expect(await page.locator('.pv-label.pv-part.on').count(), view).toBeGreaterThan(7);
   }
 });
 

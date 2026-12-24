@@ -43,13 +43,12 @@ export function propeller(r: number, blades: number, paint: Paint): Geo {
     const pitch = 0.95 - 0.55 * t; // steep at the root, flat at the tip
     const thick = r * (0.03 - 0.02 * t);
     const back = r * 0.22 * t * t; // swept tip sheds fibre
-    for (const [u, v] of [[0.5, 0], [0, 1], [-0.5, 0], [0, -1]] as const) {
-      const [c, h] = [u * chord - back, v * thick];
+    for (const [u, v] of [[0.5, 0], [0, 1], [-0.5, 0], [-0.5, 0], [0, -1], [0.5, 0]] as const) { // edges twice: front and back are smoothed apart
+      const [c, h] = [u * chord + back, v * thick];
       pos.push(c * Math.sin(pitch) + h * Math.cos(pitch), at, c * Math.cos(pitch) - h * Math.sin(pitch));
     }
-    if (i) for (let k = 0; k < 4; k++) { const [a, b, m] = [4 * (i - 1) + k, 4 * (i - 1) + ((k + 1) % 4), 4]; idx.push(a, a + m, b, b, a + m, b + m); }
+    if (i) for (const k of [0, 1, 3, 4]) { const [a, b, m] = [6 * (i - 1) + k, 6 * (i - 1) + k + 1, 6]; idx.push(a, b, a + m, b, b + m, a + m); }
   }
-  idx.push(4 * n, 4 * n + 2, 4 * n + 1, 4 * n, 4 * n + 3, 4 * n + 2);
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(idx);

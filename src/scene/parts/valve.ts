@@ -123,18 +123,6 @@ export function reliefValve(h: number, paint: Paint = 'fire'): Geo {
   );
 }
 
-/** Two-way breather for low-pressure roofs: one hood lets gas out, the smaller one lets air in. Stands on y = 0. */
-export function pressureVacuumValve(h: number): { body: Geo; hood: Geo } {
-  const r = h * 0.2;
-  return {
-    body: join(
-      cyl(r * 1.5, h * 0.05, 'steel'), revolve([[r * 0.8, 0.02], [r * 0.8, h * 0.4], [r * 1.35, h * 0.46], [r * 1.35, h * 0.62], [0, h * 0.62]], 'machine'),
-      rod([0, h * 0.3, 0], [r * 2, h * 0.3, 0], r * 0.55, 'machine'), put(revolve([[0, -h * 0.13], [r * 1.0, -h * 0.13], [r * 1.0, h * 0.05], [0, h * 0.09]], 'machine'), r * 2, h * 0.3),
-    ),
-    hood: join(put(revolve([[r * 1.75, 0], [r * 1.75, h * 0.06], [r * 0.9, h * 0.2], [0, h * 0.24]], 'safety'), 0, h * 0.68), rod([0, h * 0.55, 0], [0, h * 0.75, 0], r * 0.2, 'steel', 8)),
-  };
-}
-
 /** Coupling that snaps apart: two collars with a weak ring between them. */
 export function breakaway(dn: number): Geo {
   const r = pipeRadius(dn);

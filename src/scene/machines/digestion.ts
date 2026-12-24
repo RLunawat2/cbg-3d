@@ -1,85 +1,10 @@
-/** Digestion section: digesters, agitators, heating, boiler, gas holder. */
+/** Digestion section: boiler, pumps, blower, gas holder. The digesters and what is in them are in digester.ts. */
 import type { Vec3 } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
-import { bar, blower, box, casing, centrifugalPump, cyl, deck, disc, domeProfile, handrail, hoop, isHigh, join, ladder, lyingVessel, manhole, mix, plinth, put, repeat, revolve, rod, saddle, skid, strappedDome, tube, wallRing } from '../parts';
+import { blower, box, casing, centrifugalPump, cyl, disc, domeProfile, isHigh, join, lyingVessel, mix, plinth, put, repeat, revolve, rod, saddle, skid, tube, wallRing } from '../parts';
 import type { Paint } from '../parts';
 import { Kit, SPIN } from './kit';
-import type { BuildContext, MachineBuilder } from './types';
-
-/** Height of the roof dome, chosen so that the valves and sensors listed on the roof stand on its surface. */
-export function roofRise(ctx: Pick<BuildContext, 'item' | 'children'>, wall: number): number {
-  const R = ctx.item.size[0] / 2;
-  const heights = ctx.children.filter((c) => c.position[1] > wall + 0.5).map((c) => {
-    const r2 = (c.position[0] - ctx.item.position[0]) ** 2 + (c.position[2] - ctx.item.position[2]) ** 2;
-    return (c.position[1] - wall) / (1 - r2 / (R * R));
-  });
-  return heights.length ? Math.max(...heights) + 0.05 : 3;
-}
-
-export const digester: MachineBuilder = (ctx) => {
-  const k = new Kit(ctx);
-  const R = ctx.item.size[0] / 2;
-  const primary = ctx.item.id === 'primary-digester';
-  const wall = ctx.item.ports.gas!.pos[1];
-  const rise = roofRise(ctx, wall);
-  k.add('floor', cyl(R + 0.4, 0.15, 'plinth'));
-  k.add('wall', wallRing(R, wall, 0.4, 'tank'), { shell: true });
-  // Upright cladding ribs and steel bands give the big wall its scale
-  const n = isHigh() ? Math.round(R * 3) : 0;
-  if (n) k.add('wall', repeat(put(box(0.05, wall - 0.3, 0.12, 'tankBand'), 0, 0.15), Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n; return [(R + 0.015) * Math.cos(a), 0, (R + 0.015) * Math.sin(a), -a] as const; })), { shell: true });
-  k.add('wall', join(...[0.12, wall * 0.34, wall * 0.67].map((y) => put(revolve([[R, 0], [R + 0.05, 0.02], [R + 0.05, 0.14], [R, 0.16]], 'tankBand'), 0, y)), put(revolve([[R, 0], [R + 0.14, 0.05], [R + 0.14, 0.3], [R - 0.4, 0.34]], 'tankBand'), 0, wall - 0.3)), { shell: true });
-  k.add('membrane-roof', put(strappedDome(R - 0.05, rise, 'membrane', mix('membrane', 'tankBand', 0.7), 12), 0, wall), { shell: true });
-  k.add('membrane-roof', put(cyl(0.7, 0.16, 'tankBand'), 0, wall + rise - 0.05));
-  // Pads that carry the roof valves and sensors
-  k.add('membrane-roof', join(...ctx.children.filter((c) => c.position[1] > wall + 0.5).map((c) => put(cyl(0.45, 0.4, 'tankBand', 0.34), c.position[0] - ctx.item.position[0], c.position[1] - 0.36, c.position[2] - ctx.item.position[2]))));
-  k.explode('membrane-roof', [0, 9, 0]);
-  const deckAt = (a: number) => join(put(deck(2.4, 1.3, wall + 0.1), 0, 0, R + 0.8), put(handrail([[1.2, wall + 0.1, 0.15], [1.2, wall + 0.1, 1.45], [-1.2, wall + 0.1, 1.45], [-1.2, wall + 0.1, 0.15]]), 0, 0, R), put(ladder(wall), 0.6, 0, R + 1.6), ...[-1.1, 1.1].map((x) => bar([x, wall - 1.4, R], [x, wall - 0.05, R + 1.3], 0.08, 0.08, 'galvanised'))).rotateY(a);
-  k.add('walkway', deckAt(primary ? 2.5 : -2.6), { shell: true });
-  k.add('manhole', manhole(0.45, [R * Math.sin(0.35), 1.3, R * Math.cos(0.35)], [Math.sin(0.35), 0, Math.cos(0.35)]), { shell: true });
-  // Inside
-  k.add('floor', put(cyl(R - 0.4, 0.05, 'concreteDark'), 0, 0.14), { role: 'inside' });
-  k.add('centre-post', join(rod([0, 0.1, 0], [0, wall + rise - 0.1, 0], 0.22, 'concrete'), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => { const a = (i * Math.PI) / 4; return bar([0, wall - 0.1, 0], [(R - 0.5) * Math.cos(a), wall - 0.35, (R - 0.5) * Math.sin(a)], 0.12, 0.2, 'timber'); })), { role: 'inside' });
-  const names: Record<string, string> = { feed: 'feed-pipe', overflow: 'overflow-pipe', inlet: 'inlet-pipe', out: 'outlet-pipe', gas: 'gas-outlet', air: 'air-inlet' };
-  for (const [key, p] of Object.entries(ctx.item.ports)) if (names[key]) k.lead(names[key]!, key, [[p.pos[0] - p.dir[0] * 1.2, p.pos[1], p.pos[2] - p.dir[2] * 1.2]]);
-  const slurry = k.liquid('slurry', R - 0.42, 'slurryTop');
-  const power = ctx.item.ports.power?.pos;
-  if (power) k.add('junction-box', put(casing(0.6, 0.9, 0.25, 'cladding', 0.02), power[0], 0.1, power[2] - 0.05));
-  const level = primary ? 'primaryLevel' : 'secondaryLevel';
-  return k.finish({
-    cutFacing: 0.62, cutAngle: 1.9, labelAnchor: [0, wall + rise + 1, 0],
-    shapes: [{ kind: 'cyl', x: 0, y: 0, z: 0, r: R, h: wall }, { kind: 'ball', x: 0, y: wall + rise - (R * R + rise * rise) / (2 * rise), z: 0, r: (R * R + rise * rise) / (2 * rise), minY: wall }],
-    update: (f) => { slurry(Math.min(wall - 0.2, f.sim.readings[level])); },
-  });
-};
-
-/** Underwater mixer on a mast. Sits inside a digester, so it only shows when the digester is open. */
-export const agitator: MachineBuilder = (ctx) => {
-  const k = new Kit(ctx);
-  const h = ctx.item.size[1];
-  const y = 3.6;
-  k.add('mast', join(put(box(0.16, h, 0.16, 'stainless'), 0, 0), box(0.6, 0.08, 0.6, 'steel'), rod([0, h - 0.6, 0], [0.5, h - 0.2, 0], 0.05, 'steel')));
-  k.add('carriage', put(casing(0.4, 0.35, 0.35, 'machine', 0.03), 0.35, h - 0.45));
-  // The mixer pushes sideways, so the whole tank turns slowly
-  k.add('motor', join(put(disc(0.24, 0.7, 'machineDark'), -0.85, y), put(disc(0.17, 0.2, 'steel'), -0.18, y), put(box(0.3, 0.5, 0.3, 'steel'), -0.1, y - 0.25), put(revolve([[0, 0], [0.24, 0.16]], 'machineDark'), -1.0, y, 0, 0, 0, -Math.PI / 2)));
-  const blade = (i: number) => bar([0, 0.15 * Math.cos(i * 2.1), 0.15 * Math.sin(i * 2.1)], [0.1, 0.95 * Math.cos(i * 2.1), 0.95 * Math.sin(i * 2.1)], 0.34, 0.03, 'safety');
-  const prop = k.add('propeller', join(put(disc(0.17, 0.2, 'steelDark'), -0.05), blade(0), blade(1), blade(2)), { role: 'moving', at: [0.12, y, 0], explode: [1.2, 0, 0] });
-  return k.finish({ enclosed: true, labelAnchor: [0, y + 1.6, 0], shapes: [{ kind: 'cyl', x: 0, y: 0, z: 0, r: 0.25, h }, { kind: 'box', x: 0, y, z: 0, hx: 1, hy: 0.9, hz: 0.9 }], update: (f) => { prop.rotation.x += f.dt * f.speed * SPIN.medium * 0.7; } });
-};
-
-export const heatingCoil: MachineBuilder = (ctx) => {
-  const k = new Kit(ctx);
-  const R = ctx.item.size[0] / 2 + 0.5;
-  const [hot, cool]: [Paint, Paint] = [MEDIA['hot-water-supply'].colour as Paint, MEDIA['hot-water-return'].colour as Paint];
-  const rings = [0.7, 1.2, 1.7, 2.2, 2.7];
-  k.add('pipe-rings', join(...rings.map((y, i) => put(hoop(R - 0.75, 0.06, mix(hot, cool, i / 4)), 0, y - 0.06))), { role: 'inside' });
-  k.add('wall-brackets', join(...Array.from({ length: 16 }, (_, i) => { const a = (i * Math.PI) / 8; return put(box(0.08, 2.4, 0.08, 'steel'), (R - 0.62) * Math.cos(a), 0.5, (R - 0.62) * Math.sin(a)); })), { role: 'inside' });
-  const [a, b] = [ctx.item.ports.in!, ctx.item.ports.out!];
-  k.lead('supply-pipe', 'in', [[a.pos[0], 1.2, a.pos[2] - 0.9]], hot);
-  k.lead('return-pipe', 'out', [[b.pos[0], 1.2, b.pos[2] - 0.9]], cool);
-  k.add('wall-sleeves', join(put(casing(Math.abs(b.pos[0] - a.pos[0]) + 0.7, 0.8, 0.1, 'cladding', 0.02), (a.pos[0] + b.pos[0]) / 2, 0.8, Math.min(a.pos[2], b.pos[2]) - 0.12)));
-  const m: Vec3 = [(a.pos[0] + b.pos[0]) / 2, 1.2, (a.pos[2] + b.pos[2]) / 2];
-  return k.finish({ labelAnchor: [m[0], 2.2, m[2]], shapes: [{ kind: 'box', x: m[0], y: 1.2, z: m[2], hx: 0.9, hy: 0.45, hz: 0.3 }] });
-};
+import type { MachineBuilder } from './types';
 
 export const boiler: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
