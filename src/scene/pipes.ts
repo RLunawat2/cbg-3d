@@ -1,6 +1,6 @@
 /** Every connection: pipes, belts, screws, hose, haul road and buried cables, with their pick shapes and highlight. */
 import * as THREE from 'three';
-import { CONNECTIONS, EQUIPMENT } from '../data/equipment';
+import { CONNECTIONS, EQUIPMENT, getItem, pointAlong } from '../data/equipment';
 import type { Connection, Vec3 } from '../data/equipment';
 import { MEDIA } from '../data/media';
 import type { MediumId } from '../data/media';
@@ -8,7 +8,8 @@ import { RoutePath, newSample, roundCorners, sag } from './core/route';
 import type { Pickable, Shape } from './core/shapes';
 import { findSupports } from './core/supports';
 import { SELECT_COLOUR } from './highlight';
-import { bar, box, beam, casing, column, cyl, flange, flangePair, isHigh, join, mix, motor, pipePost, pipeRadius, pipeRun, put, rod, tube, withDetail } from './parts';
+import { hasClearBody } from './machines/inline';
+import { bar, box, beam, casing, column, cyl, flange, flangePair, isHigh, join, mix, motor, pipePost, pipeRadius, pipeRun, put, rod, tube, valveHalf, withDetail } from './parts';
 import type { Detail, Geo, Paint } from './parts';
 
 /** Belts are open and carry lumps; screws are closed tubes. */
@@ -81,6 +82,24 @@ function groundMarks(c: Connection, paint: Paint): Geo {
   return join(...out);
 }
 
+/** The points of a pipe in pieces, with a gap at each valve or meter that has a clear body, so that its inside can be seen. */
+function openings(c: Connection, points: readonly Vec3[]): Vec3[][] {
+  const gaps = c.inline.flatMap(({ item, at }) => (hasClearBody(getItem(item)) ? [pointAlong(c.route, at).pos] : []));
+  const half = valveHalf(c.dn) - 0.01;
+  const runs: Vec3[][] = [[points[0]!]];
+  points.slice(1).forEach((b, i) => {
+    const a = points[i]!;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const on = (t: number): Vec3 => [a[0] + ((b[0] - a[0]) * t) / l, a[1] + ((b[1] - a[1]) * t) / l, a[2] + ((b[2] - a[2]) * t) / l];
+    // How far along this straight piece each gap lies, if it lies on it
+    const here = gaps.map((g) => ({ g, t: ((g[0] - a[0]) * (b[0] - a[0]) + (g[1] - a[1]) * (b[1] - a[1]) + (g[2] - a[2]) * (b[2] - a[2])) / l }))
+      .filter(({ g, t }) => t > half && t < l - half && Math.hypot(...on(t).map((q, k) => q - g[k]!)) < 0.01).sort((p, q) => p.t - q.t);
+    for (const { t } of here) { runs[runs.length - 1]!.push(on(t - half)); runs.push([on(t + half)]); }
+    runs[runs.length - 1]!.push(b);
+  });
+  return runs;
+}
+
 function drawConnection(c: Connection, detail: Detail): Geo {
   const paint = MEDIA[c.medium].colour as Paint;
   const path = pathOf(c, detail);
@@ -96,7 +115,7 @@ function drawConnection(c: Connection, detail: Detail): Geo {
   if (c.kind === 'hose') return withGrow(tube(path.points, r * 1.3, 'rubber'), r * 1.3);
   const buried = isBuried(c);
   // Only the part above ground is drawn for buried mains
-  const line = buried ? join(...c.route.slice(1).flatMap((b, i) => { const a = c.route[i]!; return Math.max(a[1], b[1]) > 0.05 ? [rod([a[0], Math.max(-0.1, a[1]), a[2]], [b[0], Math.max(-0.1, b[1]), b[2]], r, paint)] : []; })) : pipeRun(path.points, c.dn, paint);
+  const line = buried ? join(...c.route.slice(1).flatMap((b, i) => { const a = c.route[i]!; return Math.max(a[1], b[1]) > 0.05 ? [rod([a[0], Math.max(-0.1, a[1]), a[2]], [b[0], Math.max(-0.1, b[1]), b[2]], r, paint)] : []; })) : join(...openings(c, path.points).map((run) => pipeRun(run, c.dn, paint)));
   const fixed: Geo[] = [];
   const aimX = (g: Geo, d: Vec3, p: Vec3) => { const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...d)); return g.applyQuaternion(q).translate(...p); };
   const unit = (a: Vec3, b: Vec3): Vec3 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]; };

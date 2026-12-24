@@ -32,6 +32,7 @@ export interface FinishOptions {
   shapes?: Machine['shapes'];
   enclosed?: boolean;
   through?: boolean;
+  side?: number;
   dispose?: () => void;
 }
 
@@ -186,6 +187,7 @@ export class Kit {
       ...(o.shapes ? { shapes: o.shapes } : {}),
       ...(o.enclosed ? { enclosed: true } : {}),
       ...(o.through ? { through: true } : {}),
+      ...(o.side !== undefined ? { side: o.side } : {}),
       dispose: () => { cut?.dispose(); o.dispose?.(); },
     };
     return machine;

@@ -310,7 +310,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     if (!parent?.machine.setCutaway || !(want || parent.cutTo)) return;
     // Open the side where the hidden item sits. For anything else, turn back, or the item may be on the piece that was cut away
     const [dx, dz] = [u!.item.position[0] - parent.item.position[0], u!.item.position[2] - parent.item.position[2]];
-    parent.machine.turnCut?.(want && Math.hypot(dx, dz) > 2 ? Math.atan2(dz, dx) : undefined, u!.machine.through);
+    parent.machine.turnCut?.(want && Math.hypot(dx, dz) > 2 ? Math.atan2(dz, dx) : want && u!.machine.side, u!.machine.through);
     parent.cut = Math.min(parent.cut, 0.999);
     if (parent.cutTo === 0) { parent.autoOpen = true; parent.cutTo = 1; }
   }

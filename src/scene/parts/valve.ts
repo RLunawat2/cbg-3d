@@ -80,24 +80,6 @@ export function controlValve(dn: number, paint: Paint = 'machine', cap: Paint = 
   };
 }
 
-/** Emergency shutdown valve: a spring closes it by itself when the air is let out. The pointer on top turns with the ball. */
-export function shutdownValve(dn: number): ValveParts {
-  const r = pipeRadius(dn);
-  const y = r * 1.45 + 0.09;
-  const R = 0.055 + dn * 0.00022;
-  const l = 0.2 + dn * 0.0007;
-  const cap = (s: number) => put(alongX(revolve([[0, 0], [R * 1.12, 0], [R * 1.12, 0.03], [0, 0.03]], 'steelDark')), s > 0 ? l / 2 : -l / 2 - 0.03, y + R);
-  return {
-    body: join(ends(dn), belly(dn, 'steelDark', 1.45), put(cyl(0.03, y, 'steel'), 0, 0)),
-    drive: join(
-      put(alongX(cyl(R, l, 'fire')), -l / 2, y + R), cap(1), cap(-1),
-      put(casing(0.09, 0.07, R * 2, 'steel', 0.01), 0, y + R * 1.3),
-    ),
-    moving: join(put(cyl(0.035, 0.03, 'steelDark'), 0, y + R * 1.3 + 0.07), put(box(0.13, 0.016, 0.024, 'safety'), 0, y + R * 1.3 + 0.1)),
-    pose: (o, open) => { o.rotation.y = (1 - open) * (Math.PI / 2); },
-  };
-}
-
 /** Non-return valve. The flap arm on the side lifts with flow; the raised arrow shows the only way through (+x). */
 export function checkValve(dn: number, paint: Paint = 'machineDark'): ValveParts {
   const r = pipeRadius(dn);

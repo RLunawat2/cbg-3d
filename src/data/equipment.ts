@@ -195,9 +195,9 @@ item('digestion', 'secondary-digester', 'Secondary digester', 'digester', [16, 0
 item('digestion', 'agitator-s1', 'Secondary agitator 1', 'agitator', [9, 0.3, -18], [2, 12, 2], { tag: 'AG-204', shape: 'cyl', parentId: 'secondary-digester' });
 item('digestion', 'agitator-s2', 'Secondary agitator 2', 'agitator', [23, 0.3, -10], [2, 12, 2], { tag: 'AG-205', shape: 'cyl', parentId: 'secondary-digester' });
 item('digestion', 'secondary-heating-coils', 'Secondary heating coils', 'heating-coil', [16, 0, -14], [2 * R2 - 1, 3, 2 * R2 - 1], { tag: 'HC-202', shape: 'cyl', parentId: 'secondary-digester', ports: { in: wallNS(R2, -11, 1.2, S), out: wallNS(R2, -9.8, 1.2, S) } });
-item('digestion', 'pvrv-secondary', 'Secondary pressure/vacuum relief valve', 'pvrv', [12, 13, -18], [0.8, 1.2, 0.8], { tag: 'PVRV-202', parentId: 'secondary-digester' });
+item('digestion', 'pvrv-secondary', 'Secondary pressure/vacuum relief valve', 'pvrv', [11.45, 11.75, -1.9], [0.8, 1.2, 0.8], { tag: 'PVRV-202', parentId: 'secondary-digester' });
 item('digestion', 'tt-secondary', 'Secondary temperature sensor', 'instrument', [25.5, 4, -4], [0.3, 0.3, 0.3], { tag: 'TT-202', parentId: 'secondary-digester' });
-item('digestion', 'lt-secondary', 'Secondary level sensor', 'instrument', [20, 13, -18], [0.4, 0.6, 0.4], { tag: 'LT-202', parentId: 'secondary-digester' });
+item('digestion', 'lt-secondary', 'Secondary level sensor', 'instrument', [10.04, 11.75, -2.53], [0.4, 0.6, 0.4], { tag: 'LT-202', parentId: 'secondary-digester' });
 item('digestion', 'air-dosing-blower', 'Air dosing blower', 'blower', [-44, 0, -14], [1.2, 1, 1], { tag: 'B-201', ports: { out: p(0.6, 0.7, 0, E) } });
 item('digestion', 'boiler', 'Hot water boiler', 'boiler', [-6, 0, 12], [6, 3.5, 4], {
   tag: 'BL-201', major: true,

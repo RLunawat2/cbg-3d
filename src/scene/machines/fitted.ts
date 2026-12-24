@@ -110,10 +110,13 @@ const roofSensor: MachineBuilder = (ctx) => {
   const r = w > 0.35 ? 0.15 : 0.11;
   const top = h * 0.3;
   const nozzle = join(put(cyl(r, top + 0.3, 'steel'), 0, -0.3), put(cyl(r * 1.55, 0.04, 'steelDark'), 0, top), put(boltCircle(r * 1.3, top + 0.04, 6, 0.014)));
+  let needle: THREE.Mesh | undefined;
+  const slow = follower(2);
   if (item.id.startsWith('pt-')) {
     k.add('connecting-tube', join(nozzle, rod([0, -0.75, 0], [0, -0.25, 0], 0.03, 'stainless'), rod([0, top, 0], [0, top + 0.1, 0], 0.03, 'stainless')));
     k.add('sensing-disc', join(put(cyl(0.1, 0.018, 'brass'), 0, top + 0.115), ...[0.1, 0.133].map((y) => put(cyl(0.12, 0.015, 'stainless'), 0, top + y))));
     k.add('meter-body', join(put(transmitter(Math.max(0.24, h * 0.7), 'machine'), 0, top + 0.14), item.id !== 'pt-vpsa' && put(gauge(0.08, 0.02).body, 0.15, top + 0.2, 0.05)));
+    if (item.id !== 'pt-vpsa') needle = k.add('meter-body', gauge(0.08, 0.02).needle, { role: 'moving', at: [0.15, top + 0.2, 0.05] });
     k.alias('connecting-tube', 'dome-mount', 'mounting-flange', 'pressure-tap', 'roof-nozzle');
     k.alias('meter-body', 'sensor-head', 'display');
     if (item.id === 'pt-holder') {
@@ -137,7 +140,11 @@ const roofSensor: MachineBuilder = (ctx) => {
     k.alias('sensor-head', 'meter-body', 'display');
     k.label('antenna', [0, -0.68, 0]); k.label('roof-nozzle', [-r, 0.08, 0]);
   }
-  if (item.id !== 'lt-holder') return k.finish({ through: tank.type === 'digester', labelAnchor: [0, h + 0.3, 0] });
+  if (item.id !== 'lt-holder') return k.finish({
+    through: tank.type === 'digester', labelAnchor: [0, h + 0.3, 0],
+    // Dial from 0 to 40 mbar
+    ...(needle ? { update: (f) => { needle!.rotation.z = 1.2 - 2.4 * Math.min(1, Math.max(0, slow(f.sim.readings[item.id === 'pt-holder' ? 'holderPressure' : 'primaryPressure'], f.dt) / 40)); } } : {}),
+  });
   // Cable down the outside of the dome, and sound pulses that run to the inner sheet and back
   const R = tank.size[0] / 2 + 0.03;
   k.add('cable', tube(Array.from({ length: 15 }, (_, i) => { const a = 0.03 + i * 0.129; return polar(-0.9, R * Math.sin(a), R * Math.cos(a) - R); }), 0.035, 'rubber', { seg: 6 }));
