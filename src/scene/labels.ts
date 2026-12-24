@@ -134,11 +134,11 @@ export class Labels {
         const alarm = see.alarmed(id);
         const hot = id === this.hot || id === this.hover;
         const opened = l.spec.kind === 'item' && see.opened(id);
-        // What sits in an open machine, or has an alarm, is named from further away
+        // What sits in an open machine, or has an alarm, is named from further away. In a narrow view only the machine's own parts are named
         const range = Math.max(l.spec.range * (opened ? 4 : 1), alarm ? 170 : 0);
         l.hidden = part || opened ? !l.clear : blocked(see.solids, c.x, c.y, c.z, a.x, a.y + 0.15, a.z, this.ray);
         const on = l.spec.kind === 'connection' ? this.pipes : this.equipment;
-        l.wanted = this.v.z < 1 && (part ? on && l.clear && l.ax > 0 && l.ax < width && l.ay > 0 && l.ay < height : (id !== this.named || alarm) && (hot || (on && l.dist < range && see.exposed(id) && !l.hidden)));
+        l.wanted = this.v.z < 1 && (part ? on && l.clear && l.ax > 0 && l.ax < width && l.ay > 0 && l.ay < height : (id !== this.named || alarm) && (hot || alarm || !opened || width >= 700) && (hot || (on && l.dist < range && see.exposed(id) && !l.hidden)));
         l.el.classList.toggle('pv-alarm', alarm);
         l.priority = hot ? 1000 : alarm ? 950 : part ? 900 : l.spec.priority - l.dist * 0.15;
       }

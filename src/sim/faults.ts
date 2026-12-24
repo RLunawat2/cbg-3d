@@ -128,7 +128,7 @@ export const FAULTS: Readonly<Record<FaultId, FaultSpec>> = {
     ],
   },
   'blocked-pipe': {
-    id: 'blocked-pipe', itemId: 'v-transfer', items: ['primary-digester', 'secondary-digester', 'lt-primary'], connectionId: 'digester-transfer', speed: 21_600,
+    id: 'blocked-pipe', itemId: 'primary-digester', items: ['v-transfer', 'secondary-digester', 'lt-primary'], connectionId: 'digester-transfer', speed: 21_600,
     start: (st) => { st.causes.transferBlocked = true; },
     causeGone: (st) => !st.causes.transferBlocked,
     recovered: (st) => !st.feedTrip && !st.mixFull && st.rates.transfer > 0 && st.rates.transfer < 20,

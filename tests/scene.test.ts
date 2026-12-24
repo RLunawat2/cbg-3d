@@ -134,6 +134,9 @@ describe('machines', () => {
     const g = bake(m.group, statics)!;
     expect(g.getAttribute('position').count).toBe(statics.reduce((n, s) => n + s.geometry.getAttribute('position').count, 0));
   });
+  it('names of the relief valve discs move with the discs', () => {
+    for (const key of ['pressure-disc', 'disc-weights', 'vacuum-disc']) expect(machines.get('pvrv-primary')!.partLabels[key]![0]!.parent, key).toBeInstanceOf(THREE.Mesh);
+  });
   it('has a 3D piece for every part the explanations name', () => {
     // Finished machines. Stage 5 adds its own until every item is here
     const finished = ['primary-digester', 'agitator-p1', 'agitator-p2', 'agitator-p3', 'primary-heating-coils', 'pvrv-primary', 'tt-primary', 'ph-primary', 'lt-primary', 'pt-primary'];

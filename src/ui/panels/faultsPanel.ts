@@ -128,7 +128,10 @@ export function faultsPanel(app: App): Panel & { open(id: FaultId | null): void 
 
     el.replaceChildren(
       button('All faults', () => open(null), { class: 'btn quiet back-link' }, icon('left')), title, state,
-      heading('Cause'), h('p', { text: text.cause }), button('Show me where', () => app.select(spec.itemId), { class: 'btn quiet' }, icon('fly')),
+      heading('Cause'), h('p', { text: text.cause }), button('Show me where', () => {
+        if (app.plant()?.abilities(spec.itemId).cutaway) app.setOpened(spec.itemId, { cutaway: true });
+        app.select(spec.itemId);
+      }, { class: 'btn quiet' }, icon('fly')),
       start, speedNote,
       heading('What happens next'), h('ul', { class: 'effects' }, ...effects.map((e) => e.li)),
       heading('The alarm to expect'), h('p', { text: text.alarm }), alarmList, respondBox, finish);

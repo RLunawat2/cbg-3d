@@ -1,9 +1,5 @@
 # Progress
-**Paused 24 Dec 2026** to save the user's usage limit. `main` is the last finished, tested version.
-
-**To resume:** `git switch wip/stage4-digester`. It holds the half-finished stage 4 (primary digester): shared pieces only (part labels, cutaway, particles in `src/scene/parts/swarm.ts`, tank, fan); `machines/digestion.ts` was not changed yet. It type-checks and its unit tests pass; it was not checked in a browser. Finish stage 4 there, have a separate agent critique the screenshots, run all checks, then merge into `main`.
-
-**Next:** stage 4 (the scope is what the primary digester must show: outside, layered cutaway, moving internals, exploded view with part labels, every part key has a 3D piece, faults visible), then 5a to 5d, then 6. One subagent at a time; working style ponytail full.
+**Now:** Stage 5a, feed machines. **Next:** 5b digestion rest and gas cleaning, 5c upgrading and dispatch, 5d digestate and safety, then 6. One subagent at a time, working on branch `stage5`; the coordinator commits and merges into `main` when all checks pass. Working style ponytail full.
 
 | Stage | Status | Commit / notes |
 |---|---|---|
@@ -11,8 +7,8 @@
 | 1 Assumptions, data, flow diagram | done | 127 items, 73 connections, balance closes; shots in `docs/shots/stage1-*.png` |
 | 2 Simulation, app shell and readouts | done | `src/sim/`, `src/ui/`; shots in `docs/shots/stage2-*.png` |
 | 3 Whole plant, pipes, navigation | done | `src/scene/` (read its README.md); shots in `docs/shots/stage3-*.png`; 12-52 draw calls |
-| 4 Primary digester (quality standard) | paused, about a third done | branch `wip/stage4-digester` |
-| 5a Feed | – | |
+| 4 Primary digester (quality standard) | done | passed an independent critic after two rounds; `machines/digester.ts`, `fitted.ts`; shots `stage4-*.png`; the bar is in `src/scene/README.md` |
+| 5a Feed | in progress | |
 | 5b Digestion rest + cleaning | – | |
 | 5c Upgrading + dispatch | – | |
 | 5d Digestate + safety | – | |
@@ -74,3 +70,4 @@ Never write to `sim.state`. `readings`, `flows`, `machines`, `valves` and `vesse
 - App: the guided tour has a marked place beside Help but is not built (stage 6).
 - App: power cables only say "Power on"; the engine has one total for the gas machines.
 - App: below about 1,410 px wide, or with a side panel open, the flow diagram must be dragged to see all of it.
+- Digester: the roof is a single membrane without a support blower, to match the text. In a very crowded view an alarm label can push a part name aside.

@@ -12,7 +12,7 @@ export const PALETTE = {
   machine: '#5a7d92', machineDark: '#456070', motor: '#5f7f74', vessel: '#b0ada0', vesselBand: '#7b8794',
   roof: '#78899a', wall: '#c2bba6', wallDark: '#9f9883', door: '#5c6f78', window: '#5a7283', trim: '#6a7672',
   safety: '#c6a03e', fire: '#a84a3e', warnRed: '#b0554a', rubber: '#454b4c', timber: '#94795a', brass: '#b0934f',
-  grass: '#8a9a5b', dung: '#6f5a41', pressMud: '#574a3c', straw: '#b39c5e', slurry: '#66692f', slurryTop: '#7a7a42', fibre: '#94785a', water: '#5f8fb0', carbon: '#4b4e4f', beads: '#c9b98f',
+  grass: '#8a9a5b', dung: '#6f5a41', pressMud: '#574a3c', straw: '#b39c5e', slurry: '#66692f', slurryTop: '#918e58', fibre: '#94785a', water: '#5f8fb0', carbon: '#4b4e4f', beads: '#c9b98f',
   lawn: '#94a077', lawnDark: '#839168', gravel: '#b3ac9a', asphalt: '#74787a', marking: '#d5d0bf', leaf: '#6f8a57', leafDark: '#5c774c', bark: '#7a6550',
   tractor: '#5f8453', trailer: '#a9663f', truck: '#5d7894', truckBed: '#8a8f8d', flame: '#d08a4a', flameCore: '#e0b36a',
   lampGreen: '#5f9a6c', lampAmber: '#c99a3f', lampRed: '#b8584b', lampOff: '#7c8481', white: '#d8d6cb',

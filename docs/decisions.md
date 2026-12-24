@@ -41,3 +41,4 @@
 | 38 | 4 | Part names stand in two columns beside the open machine and hide when their part is out of sight | Names over the machine covered the parts, and pointed through walls from behind |
 | 39 | 4 | Agitator 3 works near the surface, the other two near the floor | Its text says it draws floating fibre down |
 | 40 | 4 | An alarm can name more items than one (`also`) | All three primary agitators stop together |
+| 41 | 4 | The critic's last must-fix (names of moving valve discs) was fixed and checked by the coordinator without a third round | One small fix, checked in the real app and by a unit test; saves the user's limit |
