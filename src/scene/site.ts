@@ -7,7 +7,7 @@ import type { Detail, Geo, Paint } from './parts';
 
 export const SKY = { horizon: '#c9d1cf', zenith: '#9fb6c4' } as const;
 /** Trees inside the fence: also avoided when looking for a clear camera side */
-export const INNER_TREES: ReadonlyArray<[number, number]> = [[-66, -30], [-58, -36], [-70, -20], [-60, -13], [-72, -38], [-41, 38]];
+export const INNER_TREES: ReadonlyArray<[number, number]> = [[-66, -30], [-58, -36], [-70, -20], [-60, -13], [-72, -38], [-43, 43]];
 /** Small repeatable random numbers, so the site always looks the same. */
 function random(seed: number): () => number {
   let s = seed;
@@ -55,7 +55,7 @@ function loopRoad(): Geo {
   const h = width / 2;
   const dashes: Geo[] = [];
   const gate = SITE.gate;
-  for (let x = minX + 12; x < maxX - 11; x += 5) for (const z of [minZ, maxZ]) if (!(z === maxZ && (Math.abs(x) < 12 || Math.abs(x - gate.x) < 6 || Math.abs(x + 53) < 4))) dashes.push(flat(2.2, 0.14, 0.055, x, z, 'marking'));
+  for (let x = minX + 12; x < maxX - 11; x += 5) for (const z of [minZ, maxZ]) if (!(z === maxZ && (Math.abs(x) < 12 || Math.abs(x - gate.x) < 6 || Math.abs(x + 61) < 14))) dashes.push(flat(2.2, 0.14, 0.055, x, z, 'marking'));
   for (let z = minZ + 12; z < maxZ - 11; z += 5) for (const x of [minX, maxX]) dashes.push(flat(0.14, 2.2, 0.055, x, z, 'marking'));
   return join(strip(h, -h, 0.04, 'asphalt'), strip(h - 0.2, h - 0.34, 0.052, 'marking'), strip(-h + 0.34, -h + 0.2, 0.052, 'marking'), ...dashes);
 }
@@ -63,11 +63,11 @@ function loopRoad(): Geo {
 function groundWork(): Geo {
   const { bounds, gate, road } = SITE;
   const out: Geo[] = [flat(bounds.maxX - bounds.minX - 4, bounds.maxZ - bounds.minZ - 4, 0.012, 0, 0, 'gravel'), loopRoad()];
-  // Way in from the public road, and the delivery road to the feed bunker
+  // Way in from the public road, and the yard where trailers back up to the feed bunker
   out.push(flat(gate.width, bounds.maxZ + 16 - road.maxZ, 0.042, gate.x, (bounds.maxZ + 16 + road.maxZ) / 2, 'asphalt'), flat(420, 9, 0.041, 0, bounds.maxZ + 20, 'asphalt'), flat(420, 0.16, 0.054, 0, bounds.maxZ + 20, 'marking'));
-  out.push(flat(6, 18, 0.041, -53, 43.5, 'asphalt'), flat(30, 6, 0.041, -62, 36.4, 'concrete'));
+  out.push(flat(28, 13.6, 0.041, -61, 41.8, 'concrete'));
   // Green areas inside the fence keep the yard calm
-  for (const [x, z, w, d] of [[-55, -22, 40, 34], [0, 26, 34, 8], [-34, 30, 24, 20], [32, 23, 20, 14], [-30, -42, 50, 7], [73, -14, 9, 30]] as const) out.push(flat(w, d, 0.022, x, z, 'lawn'));
+  for (const [x, z, w, d] of [[-55, -22, 40, 34], [0, 26, 34, 8], [-29, 43, 34, 8], [32, 23, 20, 14], [-30, -42, 50, 7], [73, -14, 9, 30]] as const) out.push(flat(w, d, 0.022, x, z, 'lawn'));
   // Concrete slab under every machine, joined into one apron per area by overlapping
   for (const i of EQUIPMENT) {
     if (i.parentId || i.inline || i.type === 'weighbridge' || i.type === 'vehicle' || i.type === 'hydrant') continue;

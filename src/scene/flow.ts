@@ -3,16 +3,17 @@
  * Speed follows sim.flows[flowKey].fraction. No flow: the markers stand still and turn grey.
  */
 import * as THREE from 'three';
-import { CONNECTIONS, getItem, pointAlong } from '../data/equipment';
+import { CONNECTIONS, getItem } from '../data/equipment';
 import type { Connection } from '../data/equipment';
 import { MEDIA } from '../data/media';
 import type { MediumId } from '../data/media';
 import type { Sim } from '../sim';
 import { newSample } from './core/route';
 import type { RoutePath } from './core/route';
-import { ball, colourOf, mix, pipeRadius, revolve, withDetail } from './parts';
+import { FEED_PAINTS, feedOf, shares } from './core/recipe';
+import { ball, chance, colourOf, join, mix, pipeRadius, revolve, rod, withDetail } from './parts';
 import type { Detail, Paint } from './parts';
-import { isBelt, isBuried } from './pipes';
+import { isBelt, isBuried, onPath } from './pipes';
 
 /** Metres per real second at a normal day's flow. The fastest any marker moves is 1.5 times this. */
 export const FLOW_SPEED = 1.5;
@@ -26,18 +27,12 @@ interface Track {
   readonly radius: number; readonly pipe: number; readonly lump: boolean; readonly hidden: boolean;
   /** Distances along the path where a valve or meter sits; markers shrink away there */
   readonly gaps: readonly number[];
-  shift: number; stopped: boolean | null; on: boolean; ghost: boolean;
+  shift: number; stopped: boolean | null; mix: number; on: boolean; ghost: boolean;
 }
 
 /** Where the items on a line sit along its rounded path. */
 function gapsOf(c: Connection, path: RoutePath): number[] {
-  const s = newSample();
-  return c.inline.map(({ item, at }) => {
-    const p = pointAlong(c.route, at).pos;
-    let [best, found] = [Infinity, 0];
-    for (let d = Math.max(0, at - 4); d <= Math.min(path.length, at + 0.2); d += 0.05) { path.sample(d, s); const g = Math.hypot(s.x - p[0], s.y - p[1], s.z - p[2]); if (g < best) { best = g; found = d; } }
-    return getItem(item).type === 'gas-detector' || getItem(item).type === 'estop' ? -10 : found;
-  });
+  return c.inline.map(({ item, at }) => (getItem(item).type === 'gas-detector' || getItem(item).type === 'estop' ? -10 : onPath(c, path, at)));
 }
 
 export class FlowMarkers {
@@ -55,18 +50,20 @@ export class FlowMarkers {
   constructor(paths: ReadonlyMap<string, RoutePath>, detail: Detail) {
     let [arrows, lumps] = [0, 0];
     for (const c of CONNECTIONS) {
+      if (c.kind === 'haul') continue; // the tractor shows this one
       const path = paths.get(c.id)!;
       const lump = isBelt(c);
-      const want = (lump ? 0.55 : c.kind === 'cable' ? 5 : path.length < 5 ? 0.9 : path.length < 14 ? 1.8 : 3) * (detail === 'low' ? 1.7 : 1);
+      const want = (lump ? 0.36 : c.kind === 'cable' ? 5 : path.length < 5 ? 0.9 : path.length < 14 ? 1.8 : 3) * (detail === 'low' ? 1.7 : 1);
       const count = Math.max(1, Math.round(path.length / want));
-      this.tracks.push({ c, path, first: lump ? lumps : arrows, count, gap: path.length / count, radius: c.kind === 'haul' ? 0.36 : lump ? c.dn / 2900 : pipeRadius(c.dn) * 1.6 + 0.03, pipe: c.kind === 'haul' ? 0 : pipeRadius(c.dn), lump, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, stopped: null, on: true, ghost: false });
+      this.tracks.push({ c, path, first: lump ? lumps : arrows, count, gap: path.length / count, radius: lump ? c.dn / (c.id === 'bunker-to-shredder' ? 2300 : c.flowKey === 'rejects' ? 6000 : 2900) : pipeRadius(c.dn) * 1.6 + 0.03, pipe: pipeRadius(c.dn), lump, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, stopped: null, mix: -1, on: true, ghost: false });
       if (lump) lumps += count; else arrows += count;
     }
     this.count = arrows + lumps;
     // Arrow head along +y, tip up
     const cone = withDetail(detail, () => revolve([[0, -0.5], [1, -0.5], [1, -0.38], [0.1, 0.5], [0, 0.5]], 'white', { seg: detail === 'high' ? 14 : 7 }));
     const collar = withDetail(detail, () => revolve([[0, -0.5], [1, -0.5], [1, -0.38], [0.66, 0.5], [0, 0.5]], 'white', { seg: detail === 'high' ? 18 : 8 }));
-    const lumpGeo = withDetail(detail, () => ball(1, 'white').scale(1, 0.6, 1));
+    // Tuft of cut feed: a soft heap with stalks sticking out
+    const lumpGeo = withDetail(detail, () => join(ball(0.72, 'white', 8).scale(1, 0.5, 1), ...Array.from({ length: detail === 'high' ? 9 : 4 }, (_, i) => { const [a, y] = [i * 2.4, 0.05 + 0.3 * chance(i, 1)]; const [dx, dz] = [Math.cos(a), Math.sin(a)]; return rod([-dx * 0.95, y, -dz * 0.95], [dx * 0.95, y + 0.25 * (chance(i, 2) - 0.3), dz * 0.95], 0.06, 'white', 3); })));
     this.arrows = new THREE.InstancedMesh(cone, this.material, Math.max(1, arrows));
     this.collars = new THREE.InstancedMesh(collar, this.material, Math.max(1, arrows));
     this.lumps = new THREE.InstancedMesh(lumpGeo, this.material, Math.max(1, lumps));
@@ -87,16 +84,20 @@ export class FlowMarkers {
   update(sim: Sim, dt: number, camera: THREE.Camera, px: number): void {
     const [cx, cy, cz] = [camera.position.x, camera.position.y, camera.position.z];
     const s = this.s;
+    const part = shares(sim.controls);
+    const recipe = part[0] * 7 + part[1];
     for (const t of this.tracks) {
       const flow = sim.flows[t.c.flowKey].fraction;
       const stopped = flow <= STOPPED;
       t.shift = (t.shift + markerStep(flow, dt) / t.gap) % 1;
-      if (stopped !== t.stopped) {
+      if (stopped !== t.stopped || (t.lump && recipe !== t.mix)) {
         t.stopped = stopped;
+        t.mix = recipe;
         const base = MEDIA[t.c.medium].colour as Paint;
         this.colour.copy(colourOf(stopped ? mix('steelDark', 'steel', 0.5) : t.lump ? base : mix(base, 'white', 0.72)));
         for (const m of t.lump ? [this.lumps] : [this.arrows, this.collars]) {
-          for (let i = 0; i < t.count; i++) m.setColorAt(t.first + i, this.colour);
+          // Feed shows its recipe, and keeps its colour while the belt stands
+          for (let i = 0; i < t.count; i++) m.setColorAt(t.first + i, t.lump && t.c.flowKey === 'feed' ? colourOf(FEED_PAINTS[feedOf(chance(i, 41), part)]) : this.colour);
           m.instanceColor!.needsUpdate = true;
         }
       }
@@ -125,7 +126,7 @@ export class FlowMarkers {
         e[k] = ax * w; e[k + 1] = ay * w; e[k + 2] = az * w; e[k + 3] = 0;
         e[k + 4] = yx * l; e[k + 5] = yy * l; e[k + 6] = yz * l; e[k + 7] = 0;
         e[k + 8] = (ay * yz - az * yy) * w; e[k + 9] = (az * yx - ax * yz) * w; e[k + 10] = (ax * yy - ay * yx) * w; e[k + 11] = 0;
-        e[k + 12] = s.x; e[k + 13] = s.y + (t.lump ? w * 0.3 - 0.06 : t.c.kind === 'haul' ? 0 : 0); e[k + 14] = s.z; e[k + 15] = 1;
+        e[k + 12] = s.x; e[k + 13] = s.y + (t.lump ? w * 0.3 - 0.06 : 0); e[k + 14] = s.z; e[k + 15] = 1;
       }
     }
     this.arrows.instanceMatrix.needsUpdate = true;

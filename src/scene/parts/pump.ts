@@ -1,11 +1,10 @@
 /** Pumps with their motor and base. Each stands on y = 0, centred in x and z. */
-import { box, casing, cyl, isHigh, join, put, repeat, revolve, tube } from './geo';
+import { box, casing, cyl, isHigh, join, put, repeat, revolve } from './geo';
 import type { Geo } from './geo';
 import type { Paint } from './palette';
 import { alongX } from './pipe';
-import { gearbox, motor } from './motor';
+import { motor } from './motor';
 import { skid } from './steelwork';
-import { saddle } from './vessel';
 
 export interface PumpParts {
   base: Geo; casing: Geo; motor: Geo;
@@ -25,27 +24,6 @@ export function centrifugalPump(l: number, d: number, axis: number, paint: Paint
     ),
     motor: put(m.body, -l * 0.02, axis, 0),
     shaft: m.shaft, shaftAt: [-l * 0.02, axis, 0],
-  };
-}
-/** Progressive cavity pump: a long tube with a screw turning in a rubber sleeve. Good with thick slurry. Pumps from the hopper end at -x to +x. */
-export function screwPump(l: number, d: number, axis: number, paint: Paint = 'machine'): PumpParts & { rotor: Geo; rotorAt: readonly [number, number, number] } {
-  const r = Math.min(axis * 0.32, d * 0.22);
-  const x0 = -l * 0.1; // suction chamber
-  const stator = l * 0.42;
-  const m = motor(r * 0.95, l * 0.24, axis - 0.12);
-  const n = isHigh() ? 72 : 24;
-  const screw = Array.from({ length: n + 1 }, (_, i) => { const a = (i / n) * Math.PI * 5; return [stator * (i / n), r * 0.16 * Math.cos(a), r * 0.16 * Math.sin(a)] as const; });
-  return {
-    base: skid(l * 0.98, d * 0.7, 0.12),
-    casing: join(
-      put(alongX(revolve([[0, 0], [r * 1.25, 0], [r * 1.25, l * 0.16], [r, l * 0.18], [0, l * 0.18]], paint)), x0 - l * 0.02, axis),
-      put(alongX(cyl(r * 0.86, stator, 'steelDark')), x0 + l * 0.16, axis), put(alongX(cyl(r * 1.1, 0.03, 'steel')), x0 + l * 0.16, axis), put(alongX(cyl(r * 1.1, 0.03, 'steel')), x0 + l * 0.16 + stator - 0.03, axis),
-      put(saddle(r * 0.86, axis - 0.12), x0 + l * 0.3, 0.12), put(saddle(r * 0.86, axis - 0.12), x0 + l * 0.52, 0.12),
-    ),
-    motor: join(put(m.body, -l * 0.25, axis, 0), put(gearbox(l * 0.1, r * 1.7, r * 1.7), -l * 0.24, axis, 0), put(box(l * 0.1, axis - r * 0.8 - 0.12, r * 1.2, 'machineDark'), -l * 0.19, 0.12)),
-    shaft: alongX(cyl(r * 0.3, l * 0.06, 'stainless')), shaftAt: [-l * 0.14, axis, 0],
-    rotor: tube(screw.map((p) => [p[0], p[1], p[2]] as const), r * 0.42, 'stainless', { seg: isHigh() ? 10 : 6 }),
-    rotorAt: [x0 + l * 0.16, axis, 0],
   };
 }
 /** Small round-cornered compressor head with cooling fins, axis upward, standing on y = 0. */

@@ -12,7 +12,7 @@ import type { Bounds, Pickable, Ray, Shape } from './core/shapes';
 import { findViewpoint } from './core/viewpoint';
 import type { Footprint } from './core/walk';
 import { FlowMarkers } from './flow';
-import { HOVER_COLOUR, Outline, SELECT_COLOUR } from './highlight';
+import { HOVER_COLOUR, OUTLINE, Outline, SELECT_COLOUR } from './highlight';
 import { Labels } from './labels';
 import type { LabelSpec, Sight } from './labels';
 import { buildMachine } from './machines';
@@ -34,7 +34,7 @@ export interface Unit {
   readonly item: EquipmentItem;
   readonly machine: Machine;
   readonly meshes: MachineMeshes;
-  readonly shapes: readonly Shape[];
+  shapes: readonly Shape[];
   readonly radius: number;
   far: boolean;
   /** Current and wanted opening, 0..1 */
@@ -126,7 +126,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
         // Simple version for far away, with moving pieces at rest
         const small = buildMachine(item, 'low');
         const parts = sortMeshes(small);
-        far = bake(small.group, [...parts.statics.filter((m) => m.material !== MAT.glass), ...parts.moving.filter((m) => m.visible)]);
+        far = bake(small.group, [...parts.statics.filter((m) => m.material !== MAT.glass), ...parts.moving.filter((m) => m.visible && !(m instanceof THREE.InstancedMesh))]);
         small.group.traverse((o) => { if (o instanceof THREE.Mesh) o.geometry.dispose(); });
         small.dispose?.();
       }
@@ -210,12 +210,13 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     });
   }
   /** Swarms have no single shape to outline or tint */
-  const solidPiece = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh && o.visible && !(o instanceof THREE.InstancedMesh) && !ghosts.includes(o.material as THREE.Material);
+  const solidPiece = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh && o.visible && !(o instanceof THREE.InstancedMesh) && !ghosts.includes(o.material as THREE.Material) && o.name !== OUTLINE;
   function outlineOf(id: string | null, line: Outline): void {
     const u = id ? units.get(id) : undefined;
     if (!u) { line.clear(); return; }
     const g = u.machine.group;
     g.updateMatrixWorld(true);
+    if (u.machine.roams) { line.follow(u.meshes.always.filter((m) => solidPiece(m) && m.material === MAT.solid)); return; }
     const open = u.live;
     // The outline stands still, so turning pieces are left out; a soft roof only shifts a little
     const still = u.meshes.moving.filter((m) => m.material === MAT.shell);
@@ -374,14 +375,14 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const parent = u?.item.parentId ? units.get(u.item.parentId) : undefined;
     const opened = u && u.cutTo > 0 ? u : parent && (parent.cutTo > 0 || u!.machine.enclosed) ? parent : undefined;
     if (parent && !opened) blockers.push(...parent.shapes.map((s): Shape => (s.kind === 'cyl' ? { ...s, r: s.r - 0.15, h: s.h - 0.1 } : s.kind === 'ball' ? { ...s, r: s.r - 0.15 } : s.kind === 'box' ? { ...s, hx: s.hx * 0.9, hy: s.hy * 0.9, hz: s.hz * 0.9 } : s)));
-    const facing = opened?.machine.cutFacing;
+    const facing = opened?.machine.cutFacing === undefined ? undefined : opened.machine.cutFacing - (opened.item.rotation * Math.PI) / 180;
     const outward = parent && !opened && u && u.item.id !== parent.item.id ? Math.atan2(u.item.position[2] - parent.item.position[2], u.item.position[0] - parent.item.position[0]) : undefined;
     const span = Math.max(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ);
     const small = span < 1.5;
     rig.goTo(findViewpoint(b, blockers, lens(), {
       azimuth: facing ?? (outward !== undefined && small ? outward : rig.flying ? 1.05 : cameraAngle() * 0.35 + 1.05 * 0.65),
       // Leave room beside an open machine for the names of its parts
-      fill: small ? 0.42 : span <= 12 ? 0.66 : u && (u.cutTo > 0 || u.apartTo > 0) && rig.camera.aspect < 1.3 ? 0.74 : 0.9, minDistance: small ? 2.6 : 3.2, only: facing !== undefined,
+      fill: small ? 0.42 : span <= 12 ? 0.66 : u && (u.cutTo > 0 || u.apartTo > 0) && rig.camera.aspect < 1.3 ? 0.74 : 0.9, minDistance: small ? (opened === u ? 1.5 : 2.6) : 3.2, only: facing !== undefined,
     }));
     dirty = true;
   }
@@ -510,7 +511,19 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       ctx.open = sim.valves[u.item.id] ?? 1;
       ctx.inside = u.inside;
       u.machine.update(ctx);
+      if (u.machine.roams) carry(u);
     }
+  }
+  /** Name, pick shape and, when it is selected, the camera go along with a vehicle */
+  const went = new THREE.Vector3();
+  function carry(u: Unit): void {
+    u.shapes = pickOf.get(u.item.id)!.shapes = siteShapes(u.item, u.machine);
+    const { anchor } = specs.find((s) => s.id === u.item.id)!;
+    went.copy(anchor);
+    anchor.copy(u.machine.labelAnchor).applyMatrix4(u.machine.group.matrixWorld);
+    went.subVectors(anchor, went);
+    pickOf.get(u.item.id)!.exposed = u.machine.group.visible;
+    if (selected === u.item.id && !rig.reduced && went.lengthSq() < 4 && Math.hypot(anchor.x - rig.target.x, anchor.z - rig.target.z) < 15) rig.shift(went);
   }
   let [fps, cpu, frames, since] = [0, 0, 0, performance.now()];
   let last = performance.now();

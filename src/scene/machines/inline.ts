@@ -1,13 +1,12 @@
 /** Valves, meters and other items that sit on a pipe, and spring safety valves. */
 import * as THREE from 'three';
-import { ballValve, breakaway, checkValve, controlValve, flameArrestor, flowMeter, gateValve, join, pipeTap, put, reliefValve, rod, shutdownValve, transmitter } from '../parts';
-import type { ValveParts } from '../parts';
+import { breakaway, controlValve, flameArrestor, flowMeter, join, pipeTap, put, reliefValve, rod, shutdownValve, transmitter } from '../parts';
 import { tankSensor } from './fitted';
 import { Kit } from './kit';
 import type { BuildContext, MachineBuilder } from './types';
 
 /** Kit whose frame is turned so that x runs along the pipe (the way the flow goes) and the origin is on the pipe axis. */
-function onPipe(ctx: BuildContext): { k: Kit; dn: number } {
+export function onPipe(ctx: BuildContext): { k: Kit; dn: number } {
   const k = new Kit(ctx);
   const frame = new THREE.Group();
   const x = new THREE.Vector3(...(ctx.on?.dir ?? [1, 0, 0])).normalize();
@@ -18,15 +17,11 @@ function onPipe(ctx: BuildContext): { k: Kit; dn: number } {
   k.root = frame;
   return { k, dn: ctx.on?.dn ?? 100 };
 }
-const VALVES: Record<string, (dn: number) => ValveParts> = {
-  'valve-control': controlValve, 'valve-check': checkValve, 'valve-shutdown': shutdownValve,
-};
 
+/** Control and shutdown valves; the others are in lineValves.ts */
 export const valve: MachineBuilder = (ctx) => {
   const { k, dn } = onPipe(ctx);
-  const gas = !['slurry', 'digestate', 'recycle-liquid'].includes(ctx.on?.connection.medium ?? '');
-  const make = ctx.item.id === 'v-upgrading-inlet' ? shutdownValve : (VALVES[ctx.item.type] ?? (gas ? ballValve : gateValve));
-  const v = make(dn);
+  const v = (ctx.item.type === 'valve-shutdown' ? shutdownValve : controlValve)(dn);
   k.add('body', v.body);
   if (v.drive.getAttribute('position').count) { k.add('actuator', v.drive); k.explode('actuator', [0, 0.25, 0]); }
   const m = k.add('handwheel', v.moving, { role: 'moving' });

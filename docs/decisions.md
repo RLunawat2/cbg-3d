@@ -42,3 +42,10 @@
 | 39 | 4 | Agitator 3 works near the surface, the other two near the floor | Its text says it draws floating fibre down |
 | 40 | 4 | An alarm can name more items than one (`also`) | All three primary agitators stop together |
 | 41 | 4 | The critic's last must-fix (names of moving valve discs) was fixed and checked by the coordinator without a third round | One small fix, checked in the real app and by a unit test; saves the user's limit |
+| 42 | 5a | Cotton pretreatment moved from in front of the bunker to its east side (-44.6, 30) | It blocked two of the three bays, so trailers could not back up to them |
+| 43 | 5a | Inlets of the mixing tank raised to 5.1 m, tank to 5.5 m; conveyor and stone trap 0.5 m higher | The tank pauses at 4.9 m, above the old inlets (4.6 m and 3.6 m); the text says slurry cannot run back up a pipe |
+| 44 | 5a | Feed pump longer (3.2 m), 1 m further south, with its inlet on the side; level meter of the mixing tank moved to the north side | A straight shaft from motor to rotor needs the end of the pump free; the meter would have stood in the opening of the cutaway |
+| 45 | 5a | Tractor and wheel loader follow one timetable in real seconds; more feed shortens the pause between loads, not the pace | Calm at every time speed, and the two never meet; checked by a unit test |
+| 46 | 5a | One load is 8 t and the empty tractor with trailer 7 t (F-26, F-27) | Needed for the weighbridge display; assumed |
+| 47 | 5a | Rotor offset in the feed pump is drawn larger than real; every second pocket is darker | The travelling pockets can then be followed by eye |
+| 48 | 5a | The cutaway button shows for every item that can be opened, not only major ones | Valves and flow meters now have an inside to show |

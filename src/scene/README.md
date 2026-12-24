@@ -53,6 +53,11 @@ Match this for every major machine:
 - Faults show by themselves: things stop, turn grey, change colour, fill up or vent. Labels of items with an alarm, and of the item where a running fault sits, turn amber; that is built in.
 - Look at it closed, open, apart, from close by, in low quality and in each fault: `node tools/shots-scene.mjs <folder> dg` is the list to copy.
 
+## Things that drive, belts and valves
+- `roams: true` on a machine (the tractor): `update()` changes its `shapes` and `labelAnchor`; name, picking and the camera (when selected) follow. Its pieces have the role `always`. `haulage.ts` is the one timetable for tractor and loader.
+- `pieces.ts`: loose feed as one swarm that follows the recipe, and `runLamp()` for a switch box.
+- `lineValves.ts`: hand valves, non-return valves and magnetic meters. They hold their own piece of pipe (`holdsPipe`), so the line is drawn with a gap there and the inside can be seen.
+
 ## Budget
 Under 250 draw calls high, 150 low, at any named view (now about 20 to 60). Aim for about 15,000 triangles per major machine closed in high (the digester has 15,000 closed; opening it adds 19,000, half of it small instanced pieces) and a third of that in low: high quality also builds the low version for far away. `view.stats()` shows both.
 

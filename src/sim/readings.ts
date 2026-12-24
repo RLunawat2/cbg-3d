@@ -83,13 +83,13 @@ export function fillMachines(st: SimState, out: Record<string, MachineReading>):
     m.speed = clamp(speed, 0, 1.5);
     m.running = m.speed > 0.01;
   };
-  const feed = (r.feed + r.cotton) / DESIGN_FLOWS.feed.value;
+  const feed = r.feed / DESIGN_FLOWS.feed.value;
   const gasOn = r.rawGas / DESIGN_FLOWS.rawGas.value;
   const up = r.upgradingGas / P.upgrading;
   const stir = agitatorTarget(st);
   const primary = st.causes.primaryAgitatorsFailed ? 0 : stir;
-  put('shredder', r.feed / DESIGN_FLOWS.feed.value);
-  put('feed-conveyor', r.feed / DESIGN_FLOWS.feed.value);
+  put('shredder', feed);
+  put('feed-conveyor', feed);
   put('cotton-pretreatment', r.cotton / FLOW_SCALE.cotton);
   put('stone-metal-trap', feed);
   put('mixing-agitator', st.esd ? 0 : stir > 0 ? 1 : 0);

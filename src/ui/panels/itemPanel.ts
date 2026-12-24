@@ -56,12 +56,12 @@ export function itemPanel(app: App): Panel {
     return row;
   }
 
-  function viewButtons(id: string, major: boolean): HTMLElement {
+  function viewButtons(id: string): HTMLElement {
     const plant = app.plant();
     const box = h('div', { class: 'view-buttons' });
     box.append(button(app.store.state.view === 'plant' ? 'Fly to it' : plant ? 'See it in 3D' : 'Show on the diagram', () => app.flyTo(id), { class: 'btn' }, icon('fly')));
     const can = plant?.abilities(id);
-    if (!major || !can) return box;
+    if (!can?.cutaway) return box; // valves and meters without an inside to show
     const sliderId = newId('apart');
     const cut = button('Cutaway', () => { app.setOpened(id, { cutaway: !app.opened(id).cutaway }); sync(); }, { class: 'btn toggle', title: 'Opens one side, so you can look inside' }, icon('part'));
     const apart = h('input', { type: 'range', id: sliderId, min: 0, max: 100, step: 1 });
@@ -78,7 +78,7 @@ export function itemPanel(app: App): Panel {
       setAttr(apart, 'aria-valuetext', text);
     };
     sync();
-    if (can.cutaway) box.append(cut);
+    box.append(cut);
     if (can.exploded) box.append(h('div', { class: 'apart' }, h('label', { for: sliderId, text: 'Take apart' }), h('div', { class: 'range' }, apart), amount));
     return box;
   }
@@ -138,7 +138,7 @@ export function itemPanel(app: App): Panel {
     el.replaceChildren(
       h('div', { class: 'item-top' },
         topBar(it.name, words(it.tag, sectionName(it)), parent ? h('p', { class: 'sub' }, 'Part of ', link(app, parent.id)) : null),
-        viewButtons(id, it.major), jumpBar(jumps)),
+        viewButtons(id), jumpBar(jumps)),
       h('div', { class: 'scroll item-body', tabindex: '-1' }, ...[purpose, live, how, parts, inout, wrong, removed, more].filter((x) => x !== null)));
   }
 
@@ -158,7 +158,7 @@ export function itemPanel(app: App): Panel {
       h('li', { class: 'route-end' }, h('span', { text: 'To ' }), link(app, q.to.item)));
     el.replaceChildren(
       h('div', { class: 'item-top' }, topBar(q.name, words(KIND[q.kind], `${formatNumber(q.length, 'kg/day')} m long`, q.kind === 'pipe' || q.kind === 'hose' ? `${q.dn} mm wide` : false), null),
-        viewButtons(id, false)),
+        viewButtons(id)),
       h('div', { class: 'scroll item-body' },
         block('What flows here', 'purpose', h('p', { class: 'medium', style: `--c:${m.colour}` }, h('span', { class: 'pipe-mark', 'aria-hidden': 'true' }), h('strong', { text: m.name })), h('p', { class: 'lead', text: `${m.note}.` })),
         block('Flow now', 'live', flow, share),

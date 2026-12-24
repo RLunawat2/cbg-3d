@@ -67,6 +67,8 @@ This is inside the 11,000–12,000 Nm³/day the spec asks for. Nm³ means cubic 
 | F-23 | Mixing tank liquid depth | 4.5 | m | – | assumed | |
 | F-24 | Slurry density | 1.02 | t/m3 | – | assumed | Slightly heavier than water |
 | F-25 | Feed pump flow while running | 30 | m3/h | – | assumed | Runs about half the time |
+| F-26 | Feed in one trailer load | 8 | t | – | assumed | About 22 loads on a normal day |
+| F-27 | Tractor and trailer, empty | 7 | t | – | assumed | Shown on the weighbridge display together with F-26 |
 
 Cross-check with S8, which gives the feed needed per tonne of CBG when only one feed is used: press mud 25 t, animal dung 50 t. The yields above work out to 25.3 t and 46.5 t, so they agree well.
 

@@ -81,8 +81,8 @@ describe('machines', () => {
     });
   });
   it('stays close to its listed size', () => {
-    // Things that reach out on purpose: chimney, guy wires, aerial, display post, pipes into the parent, roof vents, side ladders and hoods, the roof beam of an agitator
-    const free = new Set(['boiler', 'offgas-stack', 'filling-point', 'digestate-loading', 'gas-holder', 'flare', 'weighbridge', 'control-room']);
+    // Things that reach out on purpose: chimney, guy wires, aerial, display post, pipes into the parent, roof vents, side ladders and hoods, the roof beam of an agitator, screws that end in the next machine
+    const free = new Set(['boiler', 'offgas-stack', 'filling-point', 'digestate-loading', 'gas-holder', 'flare', 'weighbridge', 'control-room', 'feed-tractor', 'stone-metal-trap']);
     const out: string[] = [];
     for (const i of EQUIPMENT) {
       if (free.has(i.id) || i.inline || i.type === 'agitator' || i.type === 'instrument' || i.type === 'pvrv' || i.type === 'valve-relief') continue;
@@ -139,7 +139,8 @@ describe('machines', () => {
   });
   it('has a 3D piece for every part the explanations name', () => {
     // Finished machines. Stage 5 adds its own until every item is here
-    const finished = ['primary-digester', 'agitator-p1', 'agitator-p2', 'agitator-p3', 'primary-heating-coils', 'pvrv-primary', 'tt-primary', 'ph-primary', 'lt-primary', 'pt-primary'];
+    const finished = ['primary-digester', 'agitator-p1', 'agitator-p2', 'agitator-p3', 'primary-heating-coils', 'pvrv-primary', 'tt-primary', 'ph-primary', 'lt-primary', 'pt-primary',
+      ...EQUIPMENT.filter((i) => i.section === 'feed' || i.type === 'valve-isolation' || i.type === 'valve-check' || i.id === 'ft-recycle').map((i) => i.id)];
     const text = { ...feed, ...digestion, ...cleaning, ...upgrading, ...dispatch, ...digestate, ...safety };
     const missing = EQUIPMENT.flatMap((i) => {
       const { parts } = machines.get(i.id)!;
@@ -148,7 +149,7 @@ describe('machines', () => {
     });
     expect(missing.filter((m) => finished.includes(m.id))).toEqual([]);
     // For the rest this only stops the list from growing
-    expect(missing.flatMap((m) => m.keys).length, missing.map((m) => `${m.id}: ${m.keys.join(', ')}`).join('\n')).toBeLessThanOrEqual(66);
+    expect(missing.flatMap((m) => m.keys).length, missing.map((m) => `${m.id}: ${m.keys.join(', ')}`).join('\n')).toBeLessThanOrEqual(46);
   });
   it('a cut can be turned, stands beside a sensor, and takes what is mounted there with it', () => {
     const m = machines.get('primary-digester')!;

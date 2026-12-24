@@ -3,11 +3,11 @@
  * `body` never moves; `moving` is posed with `pose(object, open)`, open = 0..1, so the learner sees the real position.
  */
 import type * as THREE from 'three';
-import { ball, box, casing, cyl, hoop, isHigh, join, prism, put, revolve, rod } from './geo';
+import { ball, box, casing, cyl, hoop, isHigh, join, put, revolve, rod } from './geo';
 import type { Geo } from './geo';
 import { mix } from './palette';
 import type { Paint } from './palette';
-import { alongX, flange, flangeRadius, flangeThickness, pipeRadius } from './pipe';
+import { alongX, flange, flangeThickness, pipeRadius } from './pipe';
 
 export interface ValveParts {
   readonly body: Geo;
@@ -31,35 +31,6 @@ function belly(dn: number, paint: Paint, fat = 1.35): Geo {
 export function handwheel(r: number, paint: Paint): Geo {
   const spokes = isHigh() ? [0, 1, 2].map((k) => { const a = (k * Math.PI * 2) / 3; return rod([0, r * 0.06, 0], [r * Math.cos(a), r * 0.06, r * Math.sin(a)], r * 0.05, paint, 6); }) : [rod([-r, r * 0.06, 0], [r, r * 0.06, 0], r * 0.05, paint, 5)];
   return join(hoop(r, r * 0.09, paint), ...spokes, put(cyl(r * 0.16, r * 0.16, paint), 0, 0, 0));
-}
-
-/** Slurry and gas isolation valve with a handwheel. The stem rises as it opens. */
-export function gateValve(dn: number, paint: Paint = 'machineDark', wheel: Paint = 'warnRed'): ValveParts {
-  const r = pipeRadius(dn);
-  const neck = flangeRadius(dn) + 0.04;
-  return {
-    body: join(ends(dn), belly(dn, paint), revolve([[r * 0.85, 0], [r * 0.85, neck], [0, neck]], paint)),
-    drive: join(
-      put(casing(r * 2.5, 0.03, r * 1.9, paint, 0.01), 0, neck),
-      put(box(0.022, 0.16, 0.03, paint), r * 0.7, neck + 0.03), put(box(0.022, 0.16, 0.03, paint), -r * 0.7, neck + 0.03),
-      put(box(r * 1.6, 0.025, 0.05, paint), 0, neck + 0.18),
-    ),
-    moving: join(rod([0, neck, 0], [0, neck + 0.24, 0], 0.012, 'stainless', 8), put(handwheel(0.09 + dn * 0.0004, wheel), 0, neck + 0.21)),
-    pose: (o, open) => { o.position.y = open * 0.07; o.rotation.y = open * 5; },
-  };
-}
-
-/** Quarter-turn ball valve with a lever: lever along the pipe = open. */
-export function ballValve(dn: number, paint: Paint = 'steelDark', lever: Paint = 'safety'): ValveParts {
-  const r = pipeRadius(dn);
-  const top = r * 1.35 + 0.05;
-  const l = 0.14 + dn * 0.0008;
-  return {
-    body: join(ends(dn), belly(dn, paint, 1.45), put(cyl(0.022, 0.06, paint), 0, r * 1.2)),
-    drive: join(),
-    moving: join(put(cyl(0.016, 0.05, 'stainless', 0.016, 8), 0, top - 0.03), put(box(l, 0.014, 0.034, lever), l / 2 - 0.03, top + 0.015)),
-    pose: (o, open) => { o.rotation.y = (1 - open) * (Math.PI / 2); },
-  };
 }
 
 /** Control valve: globe body with a mushroom-shaped air drive. The stem and pointer rise as it opens. */
@@ -95,21 +66,6 @@ export function shutdownValve(dn: number): ValveParts {
     ),
     moving: join(put(cyl(0.035, 0.03, 'steelDark'), 0, y + R * 1.3 + 0.07), put(box(0.13, 0.016, 0.024, 'safety'), 0, y + R * 1.3 + 0.1)),
     pose: (o, open) => { o.rotation.y = (1 - open) * (Math.PI / 2); },
-  };
-}
-
-/** Non-return valve. The flap arm on the side lifts with flow; the raised arrow shows the only way through (+x). */
-export function checkValve(dn: number, paint: Paint = 'machineDark'): ValveParts {
-  const r = pipeRadius(dn);
-  const a = r * 0.9 + 0.02;
-  return {
-    body: join(
-      ends(dn), belly(dn, paint, 1.4), put(cyl(r * 1.05, r * 1.6 + 0.05, paint), 0, 0), put(cyl(r * 1.3, 0.025, 'steel'), 0, r * 1.6 + 0.05),
-      put(prism([[-a, -a * 0.35], [a * 0.2, -a * 0.35], [a * 0.2, -a * 0.8], [a, 0], [a * 0.2, a * 0.8], [a * 0.2, a * 0.35], [-a, a * 0.35]], 0.012, 'safety'), 0, r * 1.6 + 0.082, 0, -Math.PI / 2),
-    ),
-    drive: join(),
-    moving: join(rod([0, 0, 0], [0, 0, 0.07], 0.012, 'stainless', 6), put(box(0.022, 0.15, 0.02, 'safety'), 0, -0.14, 0.07)),
-    pose: (o, open) => { o.position.set(-r * 0.7, r * 1.05, r * 1.35); o.rotation.z = open * 1.1; },
   };
 }
 

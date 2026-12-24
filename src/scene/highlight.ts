@@ -5,6 +5,8 @@ import type { Geo } from './parts';
 
 export const SELECT_COLOUR = '#2f5f86';
 export const HOVER_COLOUR = '#6d8ea6';
+/** Name of every outline mesh, so that nobody takes one for a piece of a machine */
+export const OUTLINE = 'outline';
 
 function outlineMaterial(colour: string, px: number, size: { value: THREE.Vector2 }): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
@@ -18,6 +20,7 @@ function outlineMaterial(colour: string, px: number, size: { value: THREE.Vector
         vec2 d = (projectionMatrix * vec4(n, 0.0)).xy;
         float l = length(d);
         if (l > 1e-5) p.xy += d / l * uPx * 2.0 / uSize * p.w;
+        p.z += 3e-4 * p.w; // just behind the surface, or thin open sheets would turn blue
         gl_Position = p;
       }`,
     fragmentShader: `
@@ -41,19 +44,27 @@ export function hull(g: Geo): Geo {
 }
 
 export class Outline {
-  private mesh: THREE.Mesh | null = null;
+  private meshes: THREE.Mesh[] = [];
   private readonly material: THREE.ShaderMaterial;
   constructor(private readonly scene: THREE.Object3D, colour: string, px: number, size: { value: THREE.Vector2 }) { this.material = outlineMaterial(colour, px, size); }
   /** `g` is in the frame given by `matrix`; the outline takes ownership of nothing */
   show(g: Geo | null, matrix?: THREE.Matrix4): void {
     this.clear();
     if (!g || !g.getAttribute('position').count) return;
-    this.mesh = new THREE.Mesh(hull(g), this.material);
-    this.mesh.matrixAutoUpdate = false;
-    if (matrix) this.mesh.matrix.copy(matrix);
-    this.mesh.renderOrder = 1;
-    this.scene.add(this.mesh);
+    const m = this.add(g, this.scene);
+    m.matrixAutoUpdate = false;
+    if (matrix) m.matrix.copy(matrix);
   }
-  clear(): void { if (this.mesh) { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh = null; } }
+  /** Outline moving pieces: each outline hangs on its own piece */
+  follow(pieces: readonly THREE.Mesh[]): void { this.clear(); for (const p of pieces) this.add(p.geometry as Geo, p); }
+  private add(g: Geo, to: THREE.Object3D): THREE.Mesh {
+    const m = new THREE.Mesh(hull(g), this.material);
+    m.name = OUTLINE;
+    m.renderOrder = 1;
+    to.add(m);
+    this.meshes.push(m);
+    return m;
+  }
+  clear(): void { for (const m of this.meshes) { m.removeFromParent(); m.geometry.dispose(); } this.meshes = []; }
   dispose(): void { this.clear(); this.material.dispose(); }
 }

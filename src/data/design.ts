@@ -39,6 +39,8 @@ export const DESIGN = {
   mixingTankLiquidDepth: c('F-23', 4.5, 'm'),
   slurryDensity: c('F-24', 1.02, 't/m3'),
   feedPumpFlow: c('F-25', 30, 'm3/h'),
+  trailerLoad: c('F-26', 8, 't'),
+  tractorEmpty: c('F-27', 7, 't'),
 
   // Digestion
   digesterTemp: c('D-01', 37, '°C'),

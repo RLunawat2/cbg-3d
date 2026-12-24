@@ -89,6 +89,11 @@ export class Rig {
     this.fly = { t: 0, from, to, a, b, ...(then ? { then } : {}) };
     this.updateEnabled();
   }
+  /** Move along with something that drives. A person on foot stays where they are */
+  shift(by: THREE.Vector3): void {
+    if (this.fly) this.fly.b.add(by);
+    else if (this.mode === 'orbit') { this.camera.position.add(by); this.controls.target.add(by); }
+  }
   goTo(v: Viewpoint): void { this.go(v.position, v.target); }
 
   setMode(mode: ViewMode): void {

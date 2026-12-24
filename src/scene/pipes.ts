@@ -1,6 +1,6 @@
 /** Every connection: pipes, belts, screws, hose, haul road and buried cables, with their pick shapes and highlight. */
 import * as THREE from 'three';
-import { CONNECTIONS, EQUIPMENT } from '../data/equipment';
+import { CONNECTIONS, EQUIPMENT, getItem, pointAlong } from '../data/equipment';
 import type { Connection, Vec3 } from '../data/equipment';
 import { MEDIA } from '../data/media';
 import type { MediumId } from '../data/media';
@@ -8,12 +8,32 @@ import { RoutePath, newSample, roundCorners, sag } from './core/route';
 import type { Pickable, Shape } from './core/shapes';
 import { findSupports } from './core/supports';
 import { SELECT_COLOUR } from './highlight';
-import { bar, box, beam, casing, column, cyl, flange, flangePair, isHigh, join, mix, motor, pipePost, pipeRadius, pipeRun, put, rod, tube, withDetail } from './parts';
+import { holdsPipe } from './machines/lineValves';
+import { bar, box, beam, casing, column, cyl, flange, flangePair, isHigh, join, mix, motor, pipePost, pipeRadius, pipeRun, put, revolve, rod, tube, withDetail } from './parts';
 import type { Detail, Geo, Paint } from './parts';
 
-/** Belts are open and carry lumps; screws are closed tubes. */
+/** Belts are open and carry lumps; long screws are closed tubes. */
 const BELTS = new Set(['bunker-to-shredder', 'shredder-to-conveyor', 'conveyor-to-trap', 'separator-solids']);
-export const isBelt = (c: Connection): boolean => BELTS.has(c.id);
+/** Short screws with an open trough; the spiral belongs to the machine that turns it */
+const TROUGHS = new Set(['trap-to-mixing', 'trap-rejects']);
+export const isBelt = (c: Connection): boolean => BELTS.has(c.id) || TROUGHS.has(c.id);
+/** Distance along the drawn, rounded path of the place `at` metres along the route. */
+export function onPath(c: Connection, path: RoutePath, at: number): number {
+  const s = newSample();
+  const p = pointAlong(c.route, at).pos;
+  let [best, found] = [Infinity, 0];
+  for (let d = Math.max(0, at - 4); d <= Math.min(path.length, at + 0.2); d += 0.02) { path.sample(d, s); const g = Math.hypot(s.x - p[0], s.y - p[1], s.z - p[2]); if (g < best) { best = g; found = d; } }
+  return found;
+}
+/** The pipe in pieces: it stops at every valve and meter that shows its own inside. */
+function pieces(c: Connection, path: RoutePath): Vec3[][] {
+  const gaps = c.inline.map(({ item, at }) => ({ at, half: holdsPipe(getItem(item), c.dn) })).filter((g) => g.half).map((g) => ({ at: onPath(c, path, g.at), half: g.half })).sort((a, b) => a.at - b.at);
+  const s = newSample();
+  const point = (d: number): Vec3 => { path.sample(d, s); return [s.x, s.y, s.z]; };
+  let run = 0;
+  const cum = path.points.map((p, i) => (run += i ? Math.hypot(p[0] - path.points[i - 1]![0], p[1] - path.points[i - 1]![1], p[2] - path.points[i - 1]![2]) : 0));
+  return [...gaps, null].map((g, i) => { const [from, to] = [i ? gaps[i - 1]!.at + gaps[i - 1]!.half : 0, g ? g.at - g.half : path.length]; return [point(from), ...path.points.filter((_, j) => cum[j]! > from + 0.001 && cum[j]! < to - 0.001), point(to)]; });
+}
 export const isBuried = (c: Connection): boolean => c.kind === 'cable' || c.route.some((p) => p[1] < -0.1);
 /** Height at which painted route marks lie on the ground */
 const MARK = 0.075;
@@ -57,6 +77,15 @@ function belt(c: Connection, paint: Paint): Geo {
   });
   return join(...out);
 }
+/** Half-round trough, open at the top so that the spiral can be seen at work */
+function trough(c: Connection): Geo {
+  const [a, b] = [c.route[0]!, c.route[1]!];
+  const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  const R = pipeRadius(c.dn);
+  const half = revolve([[R, 0], [R + 0.025, 0], [R + 0.025, l], [R, l], [R, 0]], 'galvanised', { from: 0, sweep: Math.PI, seg: isHigh() ? 14 : 7 });
+  const g = join(put(half, 0, 0, 0, Math.PI / 2), ...[-1, 1].map((s) => put(box(0.06, 0.03, l, 'galvanised'), s * (R + 0.03), -0.01, l / 2)), ...[0.25, 0.75].map((t) => put(box(2 * R + 0.14, 0.05, 0.05, 'steelDark'), 0, -R - 0.06, l * t)));
+  return put(g, a[0], a[1], a[2], 0, Math.atan2(b[0] - a[0], b[2] - a[2]), 0);
+}
 function screw(c: Connection, path: RoutePath, paint: Paint): Geo {
   const r = pipeRadius(c.dn);
   const end = c.route[c.route.length - 1]!;
@@ -85,18 +114,20 @@ function drawConnection(c: Connection, detail: Detail): Geo {
   const paint = MEDIA[c.medium].colour as Paint;
   const path = pathOf(c, detail);
   const r = pipeRadius(c.dn);
+  if (TROUGHS.has(c.id)) return withGrow(trough(c), null);
   if (isBelt(c)) return withGrow(belt(c, paint), null);
   if (c.kind === 'haul') {
-    // A painted lane on the delivery road
-    const s = c.route.slice(1).map((b, i) => { const a = c.route[i]!; return bar([a[0], MARK, a[2]], [b[0], MARK, b[2]], 0.5, 0.012, mix(paint, 'asphalt', 0.35)); });
-    return withGrow(join(...s), null);
+    // Arrows painted on the road; the tractor itself shows the traffic
+    const s = newSample();
+    const arrow = (): Geo => join(put(box(1.5, 0.012, 0.16, 'marking'), -0.4, 0), ...[-1, 1].map((t) => bar([0.62, 0.006, 0], [0.05, 0.006, t * 0.4], 0.16, 0.012, 'marking')));
+    return withGrow(join(...Array.from({ length: Math.floor(path.length / 7) }, (_, i) => { path.sample(3.5 + i * 7, s); return put(arrow(), s.x, 0.05, s.z, 0, Math.atan2(-s.dz, s.dx), 0); })), null);
   }
   if (c.kind === 'conveyor') return withGrow(screw(c, path, mix(paint, 'galvanised', 0.25)), null);
   if (c.kind === 'cable') return withGrow(join(groundMarks(c, mix(paint, 'lawn', 0.3)), ...[c.route[0]!, c.route[c.route.length - 1]!].map((p) => put(cyl(0.05, p[1] + 0.05, paint), p[0], 0, p[2]))), null);
   if (c.kind === 'hose') return withGrow(tube(path.points, r * 1.3, 'rubber'), r * 1.3);
   const buried = isBuried(c);
   // Only the part above ground is drawn for buried mains
-  const line = buried ? join(...c.route.slice(1).flatMap((b, i) => { const a = c.route[i]!; return Math.max(a[1], b[1]) > 0.05 ? [rod([a[0], Math.max(-0.1, a[1]), a[2]], [b[0], Math.max(-0.1, b[1]), b[2]], r, paint)] : []; })) : pipeRun(path.points, c.dn, paint);
+  const line = buried ? join(...c.route.slice(1).flatMap((b, i) => { const a = c.route[i]!; return Math.max(a[1], b[1]) > 0.05 ? [rod([a[0], Math.max(-0.1, a[1]), a[2]], [b[0], Math.max(-0.1, b[1]), b[2]], r, paint)] : []; })) : join(...pieces(c, path).map((p) => pipeRun(p, c.dn, paint)));
   const fixed: Geo[] = [];
   const aimX = (g: Geo, d: Vec3, p: Vec3) => { const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...d)); return g.applyQuaternion(q).translate(...p); };
   const unit = (a: Vec3, b: Vec3): Vec3 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]; };

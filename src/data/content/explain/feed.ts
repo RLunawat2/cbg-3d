@@ -38,8 +38,8 @@ export const feed: ExplanationSet = {
     purpose: 'Brings napier grass, cattle dung and press mud to the plant from farms and a sugar mill. Press mud is the damp cake left on the filters when cane juice is cleaned.',
     steps: [
       'It stops on the weighbridge while full, and staff look over the load.',
-      'It follows the site road to the feed bunker and tips its trailer into the right bay.',
-      'It is weighed again when empty and leaves for the next load.',
+      'It follows the site road to the feed bunker, backs up to the right bay and tips its trailer.',
+      `It is weighed again when empty and leaves for the next load. A normal day takes about ${n(BALANCE.feedTotal / d('trailerLoad'))} loads of ${n(d('trailerLoad'))} tonnes.`,
     ],
     parts: [
       { key: 'tractor', name: 'Tractor', does: 'Pulls the trailer between farm, mill and plant.' },
@@ -99,7 +99,7 @@ export const feed: ExplanationSet = {
       'The splinters drop into a soaking tank with water and a mild chemical.',
       'The chemical loosens lignin, the natural glue that makes wood stiff. A slow stirrer keeps every piece wet.',
       'A screw lifts the softened stalk out and lets spare liquid drain back into the tank.',
-      'A long raised conveyor carries the stalk over to the mixing tank.',
+      'A raised conveyor carries the stalk over to the mixing tank.',
     ],
     parts: [
       { key: 'hopper', name: 'Hopper', does: 'Takes in the dry stalk.' },
@@ -362,6 +362,7 @@ export const feed: ExplanationSet = {
       { key: 'inlet-housing', name: 'Inlet housing', does: 'Takes in slurry from the mixing tank.' },
       { key: 'rotor', name: 'Rotor', does: 'The steel screw that moves the pockets along.' },
       { key: 'stator', name: 'Stator', does: 'The rubber sleeve around the rotor. It is made to wear out and be replaced.' },
+      { key: 'cavities', name: 'Slurry pockets', does: 'Closed pockets between rotor and stator. They move towards the outlet as the rotor turns. Here every second one is drawn darker, so you can follow it.' },
       { key: 'joint-shaft', name: 'Joint shaft', does: 'Links the straight-running gearbox to the wobbling rotor.' },
       { key: 'shaft-seal', name: 'Shaft seal', does: 'Stops slurry from leaking out where the shaft enters.' },
       { key: 'gearbox', name: 'Gearbox', does: 'Slows the motor down and adds strength.' },

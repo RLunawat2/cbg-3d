@@ -8,7 +8,7 @@
 | 2 Simulation, app shell and readouts | done | `src/sim/`, `src/ui/`; shots in `docs/shots/stage2-*.png` |
 | 3 Whole plant, pipes, navigation | done | `src/scene/` (read its README.md); shots in `docs/shots/stage3-*.png`; 12-52 draw calls |
 | 4 Primary digester (quality standard) | done | passed an independent critic after two rounds; `machines/digester.ts`, `fitted.ts`; shots `stage4-*.png`; the bar is in `src/scene/README.md` |
-| 5a Feed | in progress | |
+| 5a Feed | built, not committed | `yard.ts`, `haulage.ts`, `feed.ts`, `feedPump.ts`, `lineValves.ts` (all hand and non-return valves, liquid flow meters); shots `stage5a-*.png` |
 | 5b Digestion rest + cleaning | – | |
 | 5c Upgrading + dispatch | – | |
 | 5d Digestate + safety | – | |
@@ -63,8 +63,9 @@ Never write to `sim.state`. `readings`, `flows`, `machines`, `valves` and `vesse
 - Layout: let-down gas and vacuum gas from the VPSA share one off-gas line; many real plants use two.
 - Layout: the CBG cascade has a hand shut-off valve but no automatic shutdown valve on its outlet, and it fills trucks as if by a single bank. The explanation text says so.
 - Layout: the scrubber's fresh water and used liquid pipes are left out; the text says so.
-- 3D: the feed delivery route looks like a brown pipe on the road; draw it as a road marking in stage 5a. Vehicles do not move.
-- 3D: only the primary digester and what is on it are at final quality. Leaks and faults of other machines have no visuals yet. 66 explanation part keys have no 3D piece yet; the test "has a 3D piece for every part" lists them.
+- 3D: only the feed tractor and loader drive; the gas truck stands still. Vehicles have a plain dark patch as shadow. With reduced motion the camera does not follow the tractor.
+- 3D: the bunker heaps show the recipe, not a stock: the engine has none. Water tank and soaking tank levels are fixed for the same reason.
+- 3D: only the primary digester with what is on it and the feed section are at final quality. Leaks and faults of other machines have no visuals yet. 46 explanation part keys have no 3D piece yet; the test "has a 3D piece for every part" lists them.
 - 3D: the secondary digester already shares the new builder, but its relief valve and sensors still stand in the middle of the roof, and some of its part names point at pieces the usual cut removes (stage 5b).
 - 3D: measured on an Intel Arc 140V only; no touch walking.
 - App: the guided tour has a marked place beside Help but is not built (stage 6).

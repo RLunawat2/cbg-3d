@@ -55,6 +55,8 @@ export interface Machine {
   /** 0 = assembled, 1 = fully apart. The view animates the value */
   setExploded?(t: number): void;
   update?(ctx: FrameContext): void;
+  /** A vehicle that leaves its place: update() moves its pieces, `shapes` and `labelAnchor`, and the view reads those every frame. Give its pieces the role 'always' */
+  roams?: boolean;
   /** Rough solid shapes, local, used for picking, for hiding labels and for finding a clear camera side. Default: the item's box or cylinder */
   readonly shapes?: readonly Shape[];
   /** True when the item sits inside its closed parent: hidden and not pickable until the parent opens */

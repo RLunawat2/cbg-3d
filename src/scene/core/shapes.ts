@@ -131,7 +131,7 @@ export function shapeBounds(s: Shape, b: Bounds = emptyBounds()): Bounds {
 export interface Pickable {
   readonly id: string;
   readonly kind: 'item' | 'connection';
-  readonly shapes: readonly Shape[];
+  shapes: readonly Shape[];
   /** Metres of advantage over things in front of it: small parts sit inside the rough shape of their parent */
   readonly bonus: number;
   /** Reach added for thin things */
