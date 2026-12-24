@@ -34,7 +34,7 @@ export const gasDryer: MachineBuilder = (ctx) => {
     k.add('bead-bed', put(cyl(r - 0.035, y1 - y0, mix('beads', 'steelDark', 0.2)), x, y0, z), { role: 'inside', shell: true });
     k.add('bead-bed', join(put(cyl(r - 0.03, 0.03, 'steel'), x, y0 - 0.04, z), put(cyl(r - 0.03, 0.03, 'steel'), x, y1, z)), { role: 'inside' });
     k.add('bead-bed', put(sheet([[-r + 0.03, y0], [r - 0.03, y0], [r - 0.03, y1], [-r + 0.03, y1]], mix('beads', 'steelDark', 0.35)), x, 0, z + 0.004), { role: 'inside', material: MAT.shell });
-    k.explode(key, [i ? 0.7 : -0.7, 0, 0.9]);
+    k.explode(key, [0, 2.75, 0]);
     return beadFace(k, 'bead-bed', x - r + 0.03, x + r - 0.03, y0, y1, ['beads', wet], { z: z + 0.016 });
   });
   // ---- pipes: one along the bottom brings damp gas, one along the top takes dry gas away; four valves choose the tower
@@ -263,7 +263,9 @@ export const fillingPoint: MachineBuilder = (ctx) => {
     k.add('earthing-clamp', ground([[-0.5, 1, 0.08], [-0.62, 0.6, 0.3], [-0.7, 0.2, 0.7], [-0.72, 0.05, 1.3], [-0.72, 0.05, 3.6], [-0.7, 0.25, 4.3], [-0.7, 0.56, 4.72]]), { role: 'moving' }),
     k.add('earthing-clamp', ground([[-0.5, 1, 0.08], [-0.58, 0.7, 0.14], [-0.6, 0.35, 0.16], [-0.56, 0.3, 0.1], [-0.53, 0.6, 0.06], [-0.52, 0.8, 0.05]]), { role: 'moving' }),
   ];
-  k.explode('shut-off-valve', [0, 0, 0.8]); k.explode('pressure-gauge', [0.2, 0.5, 0.6]); k.explode('crash-barrier', [0, 0, 0.0]); k.explode('vent-pipe', [0.5, 0, -0.3]);
+  // These reach as far as the truck; without a size of their own they do not push the camera back when the cabinet is taken apart
+  for (const m of [nozzle, clamps[0]!]) m.geometry.boundingBox = new THREE.Box3();
+  k.explode('shut-off-valve', [-0.75, 0, 0.3]); k.explode('pressure-gauge', [0.7, 0.1, 0.4]); k.explode('vent-pipe', [0.5, 0, -0.3]);
   k.label('cabinet', [0.4, 1.8, 0.18]); k.label('shut-off-valve', [-0.25, 0.9, 0.24]); k.label('pressure-gauge', [0.26, 1.72, 0.21]); k.label('hose', [0, 1.24, 1.2]); k.label('nozzle', [0, 0.05, 0], nozzle); k.label('earthing-clamp', [-0.5, 1.05, 0.08]); k.label('vent-pipe', [0.35, 2.7, -0.25]); k.label('crash-barrier', [0.95, 1.09, 0.6]);
   const move = streams(k, 'cabinet', [{ points: inner, dn: 20, paint: CBG }], 0.24);
   const [open, bar] = [follower(3), follower(2)];

@@ -38,6 +38,9 @@ Options of `k.add`:
 ## Parts
 Shapes stand on y = 0 (`box casing cyl revolve dome`), move with `put`, point with `aim`, merge with `join` (which uses up its inputs). Pipe pieces and valves lie along x. `revolve` takes a profile listed bottom to top. Detail follows quality by itself through `around(r)` and `isHigh()`.
 
+## Gas and displays
+`machines/gas.ts` shows gas the same way everywhere: `METHANE` and `CARBON_DIOXIDE` are the only two dot colours, `streams()` runs collars along pipes inside a machine (none where nothing flows), `beadFace()` draws beads on a cut face. `screen(w, h)` in `parts/` is a display with live text; give it a mesh with `role: 'moving'` and dispose it. An item that drives about gives `finish({ carrier })`: its name and outline follow that group.
+
 ## Materials and colour
 One matte Lambert material for everything; the colour is in the geometry, chosen from `PALETTE` or from `MEDIA[...].colour` for anything that carries a medium. `MAT.glass` for see-through pieces. A private material costs a draw call and must be freed in `dispose`. `fading(to)` gives a material whose `amount.value` slides every colour towards `to` (cooling pipes, sour slurry). No shiny, glowing or pure white/black surfaces.
 

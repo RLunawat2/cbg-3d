@@ -52,7 +52,7 @@ export const safetyValve: MachineBuilder = (ctx) => {
     add('seal-and-tag', join(tube([[0.05, 0.55, 0.0], [0.075, 0.51, 0.05], [0.09, 0.44, 0.075]], 0.003, 'steel', { seg: 4 }), put(box(0.07, 0.09, 0.006, 'white'), 0.095, 0.35, 0.09, -0.12, 0.5), ...[0, 1, 2].map((i) => put(box(0.045, 0.006, 0.003, 'steelDark'), 0.098, 0.38 + 0.02 * i, 0.096, -0.12, 0.5)), put(cyl(0.011, 0.012, 'lampRed'), 0.072, 0.505, 0.05)));
     k.explode('seal-and-tag', [0.1, 0, 0.35]); k.label('seal-and-tag', [0.1 * s, 0.42 * s, 0.1 * s]);
   }
-  k.explode(vent, [0.3 * s, 0, 0]); k.explode('disc', [0, 0.18 * s, 0.3 * s]); k.explode('spring', [0, 0.32 * s, 0.3 * s]); k.explode('body', [0, 0, 0]); k.explode('seat', [0, 0.06 * s, 0.3 * s]);
+  k.explode(vent, [0.3 * s, 0, 0]); k.explode('disc', [0, 0.18 * s, 0.3 * s]); k.explode('spring', [0, 0.32 * s, 0.3 * s]); k.explode('seat', [0, 0.06 * s, 0.3 * s]);
   k.label('spring', [0.03 * s, 0.1 * s, 0.045 * s], spring); k.label('disc', [-0.03 * s, 0.012 * s, (bore + 0.02) * s], plug); k.label('seat', [bore * s, 0.205 * s, (bore + 0.01) * s]); k.label(vent, [0.24 * s, high * 0.8 * s, 0.036 * s]);
   return k.finish({
     cutFacing: PI / 2, cutAngle: 3.1, labelAnchor: [0, size[1] + 0.5, 0], shapes: [{ kind: 'box', x: 0.1 * s, y: size[1] * 0.6, z: 0, hx: 0.2 * s, hy: size[1] * 0.6, hz: 0.1 * s }],

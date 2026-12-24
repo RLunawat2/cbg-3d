@@ -238,7 +238,7 @@ export const bufferTank: MachineBuilder = (ctx) => {
   for (const o of [dialled, needle]) { o.rotation.order = 'YXZ'; o.rotation.y = PI / 2 - 0.45; }
   k.add('pressure-gauge', rod(polar(0.12, r - 0.05, 2.1), polar(0.12, r + 0.1, 2.1), 0.014, 'brass', 6));
   k.add('drain', join(rod([0, 0.26, 0], [0, 0.55, 0], 0.03, 'steel'), put(cyl(0.05, 0.09, 'brass'), 0, 0.36), put(box(0.18, 0.016, 0.03, 'safety'), 0.07, 0.41, 0.05)));
-  k.explode('inlet-nozzle', [0.8, 0, 0]); k.explode('outlet-nozzle', [-0.8, 0, 0]); k.explode('shell', [0, 1.6, 0]); k.explode('manhole', polar(2.95, 1.0, 1.6)); k.explode('pressure-gauge', polar(0.12, 0.7, 0)); k.explode('drain', [0, -0.12, 0.5]);
+  k.explode('inlet-nozzle', [0.8, 0, 0]); k.explode('outlet-nozzle', [-0.8, 0, 0]); k.explode('manhole', polar(2.95, 1.0, 1.6)); k.explode('pressure-gauge', polar(0.12, 0.7, 0)); k.explode('drain', [0, -0.12, 0.5]);
   k.label('shell', [r - 0.02, 2.9, 0], k.edges('shell')[1]); k.label('shell', [0, 3.2, r]); k.label('inlet-nozzle', [0.42, 3.24, 0]); k.label('inlet-nozzle', ctx.item.ports.in!.pos); k.label('outlet-nozzle', [-0.4, 0.95, 0.03]); k.label('outlet-nozzle', ctx.item.ports.out!.pos);
   k.label('manhole', polar(2.95, r + 0.14, 1.75)); k.label('drain', [0.12, 0.42, 0.06]); k.label('support-legs', [0.42, 0.4, 0.5]);
 

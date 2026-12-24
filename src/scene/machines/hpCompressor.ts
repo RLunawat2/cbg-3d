@@ -112,7 +112,8 @@ export const hpCompressor: MachineBuilder = (ctx) => {
       hot.amount.value = heat(state.hpTemp);
       back.amount.value = heat(cooled(f.sim));
       const on = f.speed > 0.01;
-      show.show([...STAGES.map((i) => `${i + 1}:  ${Math.round(state.stagePressure[i]!)} bar   ${Math.round(state.stageTemp[i]!)} °C`), state.hpTripped ? 'STOPPED: too hot' : state.hpUnloaded ? 'WAITING: storage full' : on ? 'RUNNING' : 'STOPPED'], state.hpTripped ? 'lampRed' : on ? 'lampGreen' : 'lampAmber');
+      const tooHot = state.hpTemp > d('hpTempAlarm');
+      show.show([...STAGES.map((i) => `${i + 1}:  ${Math.round(state.stagePressure[i]!)} bar   ${Math.round(state.stageTemp[i]!)} °C`), state.hpTripped ? 'STOPPED: too hot' : state.hpUnloaded ? 'WAITING: storage full' : !on ? 'STOPPED' : tooHot ? 'RUNNING HOT' : 'RUNNING'], state.hpTripped ? 'lampRed' : on && !tooHot ? 'lampGreen' : 'lampAmber');
       turn += f.dt * f.speed * SPIN.medium;
       wheel.rotation.x = turn;
       move(() => f.speed, f.dt);
@@ -175,7 +176,7 @@ export const hpIntercoolers: MachineBuilder = (ctx) => {
   const blades = k.add('fan', fan.blades, { role: 'moving', at: [0, deck + 0.36, 0] });
   k.add('fan-motor', join(put(cyl(0.17, 0.26, 'motor'), 0, deck + 0.03), put(box(2.2, 0.06, 0.12, 'steelDark'), 0, deck - 0.02)));
   k.add('temperature-sensors', join(...tiers.map((y, i) => put(transmitter(0.2, 'safety'), -end, y + PIPE[i]!, -0.98))));
-  k.explode('fan-guard', [0, 1.1, 0]); k.explode('fan', [0, 0.7, 0]); k.explode('fan-motor', [0, 0.4, 0]); k.explode('fins', [0, 0, 1.6]); k.explode('temperature-sensors', [0, 0, -0.5]); k.explode('housing', [0, 0, 2.6]); 
+  k.explode('fan-guard', [0, 1.1, 0]); k.explode('fan', [0, 0.7, 0]); k.explode('fan-motor', [0, 0.4, 0]); k.explode('fins', [2.5, 0, 0]); k.explode('temperature-sensors', [0, 0, -0.5]); k.explode('housing', [0, 0, 1.3]);
   k.label('tube-bundles', [0.3, tiers[1]!, 1.0]); k.label('fins', [0.94, 1.4, 0.95]); k.label('fan', [0.45, deck + 0.38, 0]); k.label('fan-motor', [0.05, deck + 0.2, 0.17]); k.label('fan-guard', [0.9, deck + 0.4, -0.4]); k.label('headers', [end, tiers[0]!, 0.98]); k.label('temperature-sensors', [-end, tiers[3]! + 0.18, -0.95]); k.label('temperature-sensors', [-end, tiers[0]! + 0.18, -0.95]);
   const N = isHigh() ? 40 : 20;
   const air = k.add('fan', drop(mix(medium('air') as Paint, 'white', 0.35)), { role: 'inside', count: N, to: k.part('air') }) as THREE.InstancedMesh;

@@ -21,7 +21,7 @@ const vacuumSwell = Math.round(1 / d('vpsaVacuum'));
 
 /** The visible pieces are the same in all four vessels, so the 3D model can share them. */
 const vesselParts = (bed: string, bottom: string, top: string, gauge: string) => [
-  { key: 'shell', name: 'Steel vessel', does: 'A round, strong wall that withstands both high pressure and vacuum, many times a day.' },
+  { key: 'shell', name: 'Steel vessel', does: 'A round, strong wall that withstands both high pressure and vacuum, many times a day. The coloured strip on it is only there in this model: purple shows how high the beads are full.' },
   { key: 'bed', name: 'Bed of beads', does: bed },
   { key: 'support-grid', name: 'Support grid', does: 'Carries the beads and spreads the gas that comes in from below.' },
   { key: 'top-screen', name: 'Top screen', does: 'Presses on the bed so that the beads cannot jump and rub against each other.' },

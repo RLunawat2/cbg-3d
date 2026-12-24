@@ -171,7 +171,10 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
   const { ports } = ctx.item;
   const xs = ['a', 'b', 'c', 'd'].map((b) => ports[`${b}Bottom`]!.pos[0]);
   const [clean, off, good] = [medium('clean-biogas'), medium('off-gas'), medium('biomethane')];
-  const run = (key: string, points: readonly Vec3[], dn: number, paint: Paint) => k.add(key, pipeRun(roundCorners(points, pipeRadius(dn) * 2.4, 5), dn, paint), { shell: true });
+  // Collected per part and joined at the end, or the open skid would cost a hundred draw calls
+  const pieces: Record<string, Geo[]> = {};
+  const piece = (key: string, g: Geo) => (pieces[key] ??= []).push(g);
+  const run = (key: string, points: readonly Vec3[], dn: number, paint: Paint) => piece(key, pipeRun(roundCorners(points, pipeRadius(dn) * 2.4, 5), dn, paint));
 
   const posts = [-4.65, -2.5, 0, 2.5, 4.65];
   k.add('frame', join(plinth(9.7, 0.08, 1.5), repeat(box(0.1, 3.7, 0.1, 'galvanised'), posts.flatMap((x): Vec3[] => [[x, 0.08, 0.62], [x, 0.08, -0.62]])),
@@ -206,12 +209,12 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
     for (const v of VALVES) {
       const [bottom, top] = v.which === 'feed' ? [Y.low, Y.feed] : v.which === 'product' ? [Y.high, Y.product] : v.which === 'repressurise' ? [Y.build, Y.high] : [Y.gas, Y.low];
       run(v.key, [[x + v.dx, bottom, 0], [x + v.dx, top, 0]], v.dn, v.which === 'feed' ? clean : v.which === 'product' || v.which === 'repressurise' ? good : off);
-      k.add(v.key, upright(valveBody(v.dn), x + v.dx, v.y), { shell: true });
+      piece(v.key, upright(valveBody(v.dn), x + v.dx, v.y));
       // Air cylinder across the front, and the dark plate of the position mark
       const neck = pipeRadius(v.dn) * 1.5 + 0.05;
-      k.add('actuators', join(put(cyl(0.055, 0.26, 'tankBand'), x + v.dx - 0.13, v.y, neck + 0.05, 0, 0, -Math.PI / 2), ...[-0.13, 0.11].map((o) => put(cyl(0.062, 0.02, 'steelDark'), x + v.dx + o, v.y, neck + 0.05, 0, 0, -Math.PI / 2)), rod([x + v.dx, v.y, neck], [x + v.dx, v.y, 0.3], 0.022, 'steel'),
-        rod([x + v.dx + 0.09, v.y, neck + 0.04], [x + v.dx + 0.09, v.y, -0.26], 0.009, medium('air'), 5)), { shell: true });
-      k.add('position-switches', put(cyl(0.085, 0.03, 'steelDark'), x + v.dx, v.y, 0.3, Math.PI / 2), { shell: true });
+      piece('actuators', join(put(cyl(0.055, 0.26, 'tankBand'), x + v.dx - 0.13, v.y, neck + 0.05, 0, 0, -Math.PI / 2), ...[-0.13, 0.11].map((o) => put(cyl(0.062, 0.02, 'steelDark'), x + v.dx + o, v.y, neck + 0.05, 0, 0, -Math.PI / 2)), rod([x + v.dx, v.y, neck], [x + v.dx, v.y, 0.3], 0.022, 'steel'),
+        rod([x + v.dx + 0.09, v.y, neck + 0.04], [x + v.dx + 0.09, v.y, -0.26], 0.009, medium('air'), 5)));
+      piece('position-switches', put(cyl(0.085, 0.03, 'steelDark'), x + v.dx, v.y, 0.3, Math.PI / 2));
       which.push([bed, v.which]);
       const [vx, header] = [x + v.dx, { feed: Y.feed, product: Y.product, vacuum: Y.gas, blowdown: Y.gas, repressurise: Y.build }[v.which]];
       const mid: Vec3[] = [[vx, v.which === 'product' || v.which === 'repressurise' ? Y.high : Y.low, 0], [vx, header, 0]];
@@ -228,6 +231,8 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
   k.lead('actuators', 'air', [[4.55, 2.4, 0.4], [4.55, 2.4, -0.26], [xs[3]! - 0.3, 2.4, -0.26]], medium('air'));
   k.add('actuators', join(...xs.map((x) => join(rod([x + 0.09, 1.65, -0.26], [x + 0.09, 2.4, -0.26], 0.009, medium('air'), 5), rod([x - 0.33, 1.08, -0.26], [x + 0.51, 1.08, -0.26], 0.009, medium('air'), 5), rod([x + 0.09, 1.08, -0.26], [x + 0.09, 1.65, -0.26], 0.009, medium('air'), 5),
     rod([x - 0.16, 2.4, -0.26], [x - 0.16, 3.05, -0.26], 0.009, medium('air'), 5), rod([x + 0.41, 2.4, -0.26], [x + 0.41, 2.5, -0.26], 0.009, medium('air'), 5)))));
+
+  for (const [key, list] of Object.entries(pieces)) k.add(key, join(...list), { shell: true });
 
   // ---- what moves: position marks in front, and the discs inside that open and close the pipes
   const spots = xs.flatMap((x) => VALVES.map((v) => ({ x: x + v.dx, y: v.y, r: pipeRadius(v.dn), now: follower(5) })));
