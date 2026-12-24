@@ -8,6 +8,7 @@ import {
   place, platform, plinth, polar, portAngle, prism, put, repeat, revolve, rod, runner, shade, sheet, sign, tube, volute, voluteExit, wallRing, wrap,
 } from '../parts';
 import type { Geo, Paint } from '../parts';
+import type { Sim } from '../../sim';
 import { Kit, SPIN } from './kit';
 import type { MachineBuilder } from './types';
 import { wheel } from './vehicles';
@@ -153,6 +154,8 @@ export const separator: MachineBuilder = (ctx) => {
   });
 };
 
+/** At a day per second a visit lasts a blink, and a vehicle coming and going like that would flicker: leave it out then. */
+const calmEnough = (s: Sim): boolean => s.controls.timeSpeed < 40_000;
 /** Something that stands here only now and then: it fades in and out calmly. Drawn as a swarm of one, so outlines and sizes ignore it. */
 function visitor(k: Kit, key: string, g: Geo, at: Vec3, turn: number): { show: (here: boolean, dt: number) => void; dispose: () => void } {
   const material = MAT.solid.clone();
@@ -205,7 +208,7 @@ export const solidsStore: MachineBuilder = (ctx) => {
       const level = full(Math.min(1, f.sim.readings.solidsStoreLevel / 100), f.dt);
       pile.scale.set(0.72 + 0.28 * level, 0.25 + 2.5 * level, 0.72 + 0.28 * level);
       top = 0.1 + (0.25 + 2.5 * level) * 0.5;
-      lorry.show(f.sim.state.solidsLoading, f.dt);
+      lorry.show(f.sim.state.solidsLoading && calmEnough(f.sim), f.dt);
       const flow = coming(f.sim.flows.separatedSolids.fraction, f.dt);
       if (f.inside) falling(f.dt * 0.5 * flow, flow * 2);
     },
@@ -291,7 +294,7 @@ export const recyclePump: MachineBuilder = (ctx) => {
   k.lead('pump-housing', 'out', [[-0.4, y, 0]], LIQUID);
   k.lead('pump-housing', 'in', [[0.55, y, 0], [0.55, 0.26, 0], [0.55, 0.26, z], [0, 0.26, z], [0, y - 0.09, z]], LIQUID);
   const w = k.add('impeller', put(runner(0.14, 0.09, 3, 'stainless'), 0, 0, 0, Math.PI / 2), { role: 'inside', at: [0, y, z], explode: [0, 0.14, 0.42] });
-  k.label('impeller', [0, 0.03, 0.13], w);
+  for (const a of [0, 2.1, 4.2]) k.label('impeller', polar(a, 0.1, 0.068), w); // it turns: one of them is always in sight
   k.add('shaft-seal', join(put(cyl(0.055, 0.05, 'brass'), 0, y + 0.17, z), put(cyl(0.08, 0.025, 'steel'), 0, y + 0.215, z)));
   k.label('shaft-seal', [0.05, y + 0.2, z + 0.02]);
   k.add('motor', join(put(motor(0.16, 0.42, 0.16).body, 0, y + 0.42, z, 0, 0, -Math.PI / 2), rod([0, y + 0.16, z], [0, y + 0.44, z], 0.02, 'stainless'), put(cyl(0.17, 0.025, 'machineDark'), 0, y + 0.4, z), ...[0.785, 2.356, 3.927, 5.498].map((a) => rod([0.13 * Math.cos(a), y + 0.09, z + 0.13 * Math.sin(a)], [0.13 * Math.cos(a), y + 0.4, z + 0.13 * Math.sin(a)], 0.014, 'steelDark', 6))));
@@ -331,6 +334,6 @@ export const digestateLoading: MachineBuilder = (ctx) => {
   const open = follower(2);
   return k.finish({
     labelAnchor: [0, 3.3, 0], shapes: [{ kind: 'box', x: 0.2, y: 1.45, z: 0, hx: 0.75, hy: 1.45, hz: 0.4 }], dispose: truck.dispose,
-    update: (f) => { const here = f.sim.state.liquidLoading; truck.show(here, f.dt); lever.rotation.z = (1 - open(here ? 1 : 0, f.dt)) * (Math.PI / 2); },
+    update: (f) => { const here = f.sim.state.liquidLoading && calmEnough(f.sim); truck.show(here, f.dt); lever.rotation.z = (1 - open(here ? 1 : 0, f.dt)) * (Math.PI / 2); },
   });
 };

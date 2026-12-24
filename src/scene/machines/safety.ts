@@ -144,7 +144,8 @@ export const controlRoom: MachineBuilder = (ctx) => {
   const front = -1.1; // everything south of this line is taken off when the room is opened
   k.add('building', join(box(w + 0.6, 0.1, dp + 0.6, 'plinth'), put(box(w - 0.36, 0.02, dp - 0.36, mix('concrete', 'timber', 0.3)), 0, 0.1)));
   // Narrow windows above the screens look north over the plant
-  k.add('building', join(put(walls(w, h - 0.35, dp), 0, 0.05), ...[-3.2, 0.2, 3.2].map((x) => windowAt(x, 2.2, -dp / 2, 2.6, 0.7, Math.PI)), windowAt(-w / 2, 1.0, 0.8, 1.8, 1.2, -Math.PI / 2), windowAt(1.6, 1.0, dp / 2, 2.4, 1.2), door(-3.2, dp / 2), door(w / 2, 0.6, Math.PI / 2)), { shell: true });
+  k.add('building', join(put(walls(w, h - 0.35, dp), 0, 0.05), ...[-3.2, 0.2, 3.2].map((x) => windowAt(x, 2.2, -dp / 2, 2.6, 0.7, Math.PI)), windowAt(-w / 2, 1.0, 0.8, 1.8, 1.2, -Math.PI / 2), windowAt(1.6, 1.0, dp / 2, 2.4, 1.2), door(-3.2, dp / 2), door(w / 2, 0.6, Math.PI / 2),
+    put(sign(ctx.item.tag ?? '', 0.34, 'machineDark'), -0.9, 1.5, dp / 2 + 0.01), ...[-1, 1].map((s) => rod([(s * w) / 2 - s * 0.12, 0.1, dp / 2 + 0.06], [(s * w) / 2 - s * 0.12, h - 0.3, dp / 2 + 0.06], 0.045, 'trim', 8))), { shell: true });
   k.add('building', join(put(box(w + 0.7, 0.16, dp + 0.7, 'roof'), 0, h - 0.3), put(box(w + 0.5, 0.08, dp + 0.5, 'claddingDark'), 0, h - 0.14)), { shell: true, explode: [0, 3, 0] });
   k.add('building', join(put(casing(1.1, 0.7, 0.5, 'cladding', 0.03), 3.4, h - 0.06, -2.1), rod([-4, h - 0.06, -2], [-4, h + 1.6, -2], 0.03, 'steel')), { explode: [0, 3, 0] });
   k.add('building', join(...[-3.2, 0.2, 3.2].map((x) => put(box(2.6, 0.7, 0.02, mix('window', 'white', 0.45)), x, 2.26, -dp / 2 + 0.2)), cutEdges(w, h - 0.35, h - 0.3, front)), { role: 'inside' });
@@ -165,11 +166,11 @@ export const controlRoom: MachineBuilder = (ctx) => {
     g.fillStyle = '#6f8a76'; g.fillRect(0.25, 0.3, 0.7, 0.22); g.beginPath(); g.ellipse(0.6, 0.3, 0.35, 0.13, 0, Math.PI, 0); g.fill();
     g.fillStyle = '#b3a273'; g.beginPath(); g.ellipse(1.8, 0.52, 0.35, 0.36, 0, Math.PI, 0); g.fill();
     g.fillStyle = '#5f9a80'; for (let i = 0; i < 4; i++) g.fillRect(2.74 + i * 0.15, 0.2, 0.11, 0.32);
-    ['Digester', 'Gas holder', 'CBG made'].forEach((name, i) => { write(g, name, 0.6 + i * 1.2, 0.7, 0.18, SOFT, 1.12); write(g, lines[i]!, 0.6 + i * 1.2, 0.94, 0.25, INK, 1.14); });
+    ['Digester', 'Gas holder', 'CBG made'].forEach((name, i) => { write(g, name, 0.6 + i * 1.2, 0.7, 0.2, SOFT, 1.14); write(g, lines[i]!, 0.6 + i * 1.2, 0.94, 0.25, INK, 1.14); });
   });
-  const alarms = board(k, 'alarm-list', 2.1, sh, [2.6, sy, sz], (g, lines) => lines.forEach((t, i) => write(g, t, 0.1, 0.22 + i * 0.23, i ? 0.18 : 0.21, i ? AMBER : lines.length > 1 ? INK : GREEN, 1.9, 'left')));
+  const alarms = board(k, 'alarm-list', 2.1, sh, [2.6, sy, sz], (g, lines) => lines.forEach((t, i) => write(g, t, 0.1, 0.22 + i * 0.23, i ? 0.2 : 0.22, i ? AMBER : lines.length > 1 ? INK : GREEN, 1.9, 'left')));
   const room = k.finish({
-    cutFacing: Math.PI / 2, cutAngle: 3.06, cutCentre: [0, 0, front], labelAnchor: [0, h + 0.8, 0], focus: { kind: 'box', x: 0, y: 1.6, z: -1.9, hx: w / 2, hy: 1.5, hz: 1 }, dispose: () => { plant.dispose(); alarms.dispose(); },
+    cutFacing: Math.PI / 2, cutAngle: 3.06, cutCentre: [0, 0, front], labelAnchor: [0, h + 0.8, 0], focus: { kind: 'box', x: 0.9, y: 1.5, z: -1.9, hx: 3.2, hy: 1.3, hz: 0.6 }, dispose: () => { plant.dispose(); alarms.dispose(); },
     update: (f) => {
       if (!f.inside) return;
       const { readings, state } = f.sim;
@@ -250,7 +251,10 @@ export const electricalPanel: MachineBuilder = (ctx) => {
   const head = 0.32;
   const strip = board(k, 'motor-starters', cw * 8, head, [0, y1 - head, z1], (g, lines) => lines.forEach((t, i) => {
     write(g, i ? CIRCUITS[i - 1]!.name : 'Main', (i + 0.5) * cw, 0.14, 0.145, INK, cw - 0.06);
-    write(g, t, (i + 0.5) * cw, 0.29, 0.14, t === 'Tripped' ? AMBER : t === 'Off' || t === 'Ready' ? SOFT : GREEN, cw - 0.06);
+    // The state is also a coloured field, so it reads from further away than the word
+    g.fillStyle = t === 'Tripped' ? AMBER : t === 'Off' || t === 'Ready' ? '#4c5a57' : '#47705a';
+    g.fillRect(i * cw + 0.03, 0.165, cw - 0.06, 0.145);
+    write(g, t, (i + 0.5) * cw, 0.287, 0.14, t === 'Tripped' ? '#2b2f2d' : INK, cw - 0.1);
     if (i) { g.fillStyle = SOFT; g.fillRect(i * cw, 0.02, 0.008, head - 0.04); }
   }));
   for (const [key, by] of Object.entries({ ventilation: [0, 0.9, -0.3], 'feeder-breakers': [0, 0, 1.4], 'main-breaker': [0, 0, 1.9], 'overload-relays': [0, 0, 0.9], busbars: [0, 1.35, 0.4], 'earth-bar': [0, -0.12, 0.6] } as const)) k.explode(key, by);
