@@ -65,6 +65,8 @@ export interface Machine {
   readonly enclosed?: boolean;
   /** True when the item goes through the wall or roof of its parent: selecting it opens the parent right beside it */
   readonly through?: boolean;
+  /** For an item all round the inside of its parent: the angle the parent's opening should reach to when this is selected, if not the usual one */
+  readonly side?: number;
   /** Free private materials and textures. The view frees all geometry */
   dispose?(): void;
 }

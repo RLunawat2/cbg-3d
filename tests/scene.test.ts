@@ -22,6 +22,7 @@ import type { Footprint } from '../src/scene/core/walk';
 import { markerStep } from '../src/scene/flow';
 import { bake, sortMeshes } from '../src/scene/batch';
 import { buildMachine, builderFor } from '../src/scene/machines';
+import { domeHeight } from '../src/scene/machines/digestion';
 import { pipeRadius } from '../src/scene/parts';
 import { pathOf } from '../src/scene/pipes';
 import { siteShapes, walkSolids } from '../src/scene/view';
@@ -137,10 +138,17 @@ describe('machines', () => {
   it('names of the relief valve discs move with the discs', () => {
     for (const key of ['pressure-disc', 'disc-weights', 'vacuum-disc']) expect(machines.get('pvrv-primary')!.partLabels[key]![0]!.parent, key).toBeInstanceOf(THREE.Mesh);
   });
+  it('the inner sheet of the gas holder rises by volume: flat when empty, at the top when full', () => {
+    const volume = (h: number) => h * (3 * 8 * 8 + h * h);
+    expect(domeHeight(0, 8, 12)).toBeLessThan(0.01);
+    expect(domeHeight(1, 8, 12)).toBeCloseTo(12, 2);
+    expect(volume(domeHeight(0.5, 8, 12)) / volume(12)).toBeCloseTo(0.5, 3);
+  });
   it('has a 3D piece for every part the explanations name', () => {
     // Finished machines. Stage 5 adds its own until every item is here
     const finished = ['primary-digester', 'agitator-p1', 'agitator-p2', 'agitator-p3', 'primary-heating-coils', 'pvrv-primary', 'tt-primary', 'ph-primary', 'lt-primary', 'pt-primary',
-      ...EQUIPMENT.filter((i) => i.section === 'feed' || i.type === 'valve-isolation' || i.type === 'valve-check' || i.id === 'ft-recycle').map((i) => i.id)];
+      ...EQUIPMENT.filter((i) => i.section === 'feed' || i.type === 'valve-isolation' || i.type === 'valve-check' || i.id === 'ft-recycle').map((i) => i.id),
+      'secondary-digester', 'agitator-s1', 'agitator-s2', 'secondary-heating-coils', 'pvrv-secondary', 'pvrv-holder', 'tt-secondary', 'lt-secondary', 'lt-holder', 'pt-holder', 'air-dosing-blower', 'boiler', 'hot-water-pump', 'gas-holder', 'condensate-trap', 'biogas-blower', 'h2s-scrubber', 'scrubber-pump', 'gas-cooler', 'chiller', 'carbon-filter', 'condensate-pit', 'tcv-primary', 'tcv-secondary', 'v-boiler-gas', 'xv-gas-main', 'xv-product', 'v-upgrading-inlet', 'pcv-product', 'v-offspec', 'pcv-fill', 'xv-flare', 'v-recycle', 'ft-raw-gas', 'pt-blower', 'pt-cascade', 'at-h2s'];
     finished.push(...EQUIPMENT.filter((i) => ['digestate', 'safety'].includes(i.section) && !i.type.startsWith('valve-') && i.type !== 'instrument').map((i) => i.id)); // stage 5d
     const text = { ...feed, ...digestion, ...cleaning, ...upgrading, ...dispatch, ...digestate, ...safety };
     const missing = EQUIPMENT.flatMap((i) => {

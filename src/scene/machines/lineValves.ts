@@ -1,10 +1,10 @@
 /** Valves worked by hand or by the flow itself, and magnetic flow meters. All sit in a pipe and can be opened along it. */
 import * as THREE from 'three';
 import { MEDIA } from '../../data/media';
-import { MAT, alongX, bar, boltCircle, box, casing, chance, cyl, drop, flange, flangeThickness, handwheel, hoop, isHigh, join, mix, pipeRadius, place, prism, put, revolve, rod, sheet, shutdownValve, transmitter, tube, valveHalf } from '../parts';
+import { MAT, alongX, bar, boltCircle, box, casing, chance, cyl, drop, flange, flangeThickness, handwheel, hoop, isHigh, join, mix, pipeRadius, place, prism, put, revolve, rod, sheet, transmitter, tube, valveHalf } from '../parts';
 import type { Geo, Paint } from '../parts';
 import { markerStep } from '../flow';
-import { onPipe } from './inline';
+import { hasClearBody, onPipe, shutdown } from './inline';
 import type { Kit } from './kit';
 import { clamp } from './pieces';
 import type { FrameContext, Machine, MachineBuilder } from './types';
@@ -111,36 +111,8 @@ const butterfly: MachineBuilder = (ctx) => {
   return finish(k, ctx, top, (now, f) => { disc.rotation.y = now * (Math.PI / 2); lever.rotation.y = (1 - now) * (Math.PI / 2); flow(f); });
 };
 
-/** Compressed gas: a ball with a hole, turned by an air drive that a spring closes. */
-const ballWithDrive: MachineBuilder = (ctx) => {
-  const { k, dn } = onPipe(ctx);
-  const [r, half] = [pipeRadius(dn), valveHalf(dn)];
-  const [ri, R] = [r * 0.8, r * 1.4];
-  const c = Math.sqrt(R * R - ri * ri);
-  k.add('body', ends(dn, half), { shell: true });
-  ring(k, 'body', [[ri, -half], [r, -half], [r, -c * 1.5], [R * 1.35, -c], [R * 1.35, c], [r, c * 1.5], [r, half], [ri, half], [ri, c * 1.25], [R * 1.06, c * 0.95], [R * 1.06, -c * 0.95], [ri, -c * 1.25]], 'steelDark');
-  k.label('body', [half * 0.7, r, 0]);
-  const arc = Array.from({ length: 11 }, (_, i) => { const x = -c + (2 * c * i) / 10; return [Math.sqrt(R * R - x * x), x] as const; });
-  const ball = new THREE.Group();
-  k.part('ball').add(ball);
-  k.add('ball', alongX(revolve([...arc, arc[0]!], 'stainless', { crease: 0.9 })), { role: 'inside', shell: true, to: ball });
-  // The cut goes through the middle of the ball, so its metal is shown on the cut plane in the open position
-  const metal = k.add('ball', join(...[1, -1].map((s) => sheet(arc.map(([q, x]) => [x, q * s] as const), pale('stainless')))), { role: 'inside', material: MAT.shell });
-  k.label('ball', [0, R * 0.85, 0.005]);
-  k.add('seat-rings', join(...[-1, 1].map((s) => put(alongX(revolve([[ri, 0], [r * 1.12, 0], [r * 1.12, 0.012], [ri, 0.012], [ri, 0]], 'brass')), s * c * 1.03 - 0.006))), { role: 'inside' });
-  k.label('seat-rings', [c * 1.05, r * 1.05, 0.02]);
-  const drive = shutdownValve(dn);
-  drive.body.dispose();
-  k.add('actuator', join(drive.drive, rod([0, R, 0], [0, r * 1.45 + 0.1, 0], 0.028, 'steel')));
-  k.label('actuator', [0.05, r * 1.45 + 0.09 + 2 * (0.055 + dn * 0.00022), 0]);
-  const pointer = k.add('actuator', drive.moving, { role: 'moving' });
-  k.explode('actuator', [0, 0.3, 0]); k.explode('ball', [0, 0, 0.35]); k.explode('seat-rings', [0, 0, 0.35]);
-  const flow = stream(k, ctx, 'body', half, ri);
-  return finish(k, ctx, 0.4, (now, f) => { ball.rotation.y = (1 - now) * (Math.PI / 2); metal.visible = now > 0.95; drive.pose(pointer, now); flow(f); });
-};
-
 export const isolationValve: MachineBuilder = (ctx) =>
-  (ctx.item.id === 'v-upgrading-inlet' ? ballWithDrive : ['slurry', 'digestate'].includes(ctx.on?.connection.medium ?? '') ? knifeGate : butterfly)(ctx);
+  (ctx.item.id === 'v-upgrading-inlet' ? shutdown : ['slurry', 'digestate'].includes(ctx.on?.connection.medium ?? '') ? knifeGate : butterfly)(ctx);
 
 /** Raised arrow on the body: the only way through */
 const arrow = (a: number): Geo => put(prism([[-a, -a * 0.3], [a * 0.2, -a * 0.3], [a * 0.2, -a * 0.75], [a, 0], [a * 0.2, a * 0.75], [a * 0.2, a * 0.3], [-a, a * 0.3]], 0.012, 'safety'), 0, 0, 0, -Math.PI / 2);
@@ -223,5 +195,5 @@ export const magneticMeter: MachineBuilder = (ctx) => {
 };
 /** These hold their own piece of the pipe, so the line is drawn with a gap there: half its length, or 0 */
 export const holdsPipe = (item: { readonly id: string; readonly type: string }, dn: number): number =>
-  item.type === 'valve-isolation' || item.type === 'valve-check' ? valveHalf(dn) : item.type === 'flame-arrestor' ? 0.3 : METERS.has(item.id) ? METER_HALF : 0;
+  item.type === 'valve-isolation' || item.type === 'valve-check' ? valveHalf(dn) : hasClearBody(item) ? valveHalf(dn) : item.type === 'flame-arrestor' ? 0.3 : METERS.has(item.id) ? METER_HALF : 0;
 const METERS = new Set(['ft-feed', 'ft-recycle']);

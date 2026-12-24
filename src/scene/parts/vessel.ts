@@ -15,6 +15,17 @@ export function dishedEnd(r: number, y: number, up: boolean, steps = isHigh() ? 
 /** Closed pressure vessel body with dished ends. `h` is the total height; it stands on its lowest point at y = 0. */
 export const dishedVessel = (r: number, h: number, paint: Paint): Geo =>
   revolve([...dishedEnd(r, r / 2, false), ...dishedEnd(r, h - r / 2, true)], paint, { crease: 0.9 });
+/** Outer profile of a dishedVessel whose lowest point is at height `y`, or only the piece between two heights. */
+export const dishedPiece = (r: number, h: number, y: number, from = -Infinity, to = Infinity): Array<[number, number]> => [
+  ...(from > y ? [[r, from] as [number, number]] : []), ...[...dishedEnd(r, y + r / 2, false), ...dishedEnd(r, y + h - r / 2, true)].filter((p) => p[1] > from && p[1] < to), ...(to < y + h ? [[r, to] as [number, number]] : []),
+];
+/** Outline of its cut wall, `t` thick, for Kit.section. */
+export const vesselWall = (r: number, h: number, t: number, y: number, from = -Infinity, to = Infinity): Array<[number, number]> =>
+  [...dishedPiece(r, h, y, from, to), ...dishedPiece(r - t, h - 2 * t, y + t, from, to).reverse()];
+/** Ring that joins two halves of a vessel of radius r. */
+export const girth = (r: number, y: number, out = 0.06, h = 0.03, paint: Paint = 'steel'): Geo => put(revolve([[r, 0], [r + out, 0], [r + out, h], [r, h]], paint), 0, y);
+/** Outline of what lies in the dished bottom of that vessel, up to height `top`. */
+export const vesselFill = (r: number, top: number, y = 0): Array<[number, number]> => [...dishedEnd(r, y + r / 2, false).filter((q) => q[1] < top - 0.005), [r, top], [0, top]];
 /** The same lying down along x, centred on the origin. */
 export const lyingVessel = (r: number, length: number, paint: Paint): Geo => put(dishedVessel(r, length, paint), length / 2, 0, 0, 0, 0, Math.PI / 2);
 
@@ -26,7 +37,7 @@ export const legs = (r: number, h: number, n: 3 | 4, paint: Paint, w = 0.08): Ge
   repeat(join(box(w * 2.2, 0.02, w * 2.2, 'steel'), box(w, h, w, paint)), Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n + Math.PI / 4; return [r * Math.cos(a), 0, r * Math.sin(a), -a] as const; }));
 /** Saddle for a lying vessel of radius r whose axis is at height `axis`. */
 export const saddle = (r: number, axis: number, paint: Paint = 'steelDark'): Geo =>
-  join(box(0.16, 0.03, r * 1.9, paint), box(0.03, axis - r * 0.72, r * 1.6, paint), put(revolve([[r * 1.0, -0.07], [r * 1.04, -0.07], [r * 1.04, 0.07], [r * 1.0, 0.07]], paint, { from: 0.25, sweep: Math.PI - 0.5 }), 0, axis, 0, Math.PI / 2, 0, 0).rotateY(0));
+  join(box(0.16, 0.03, r * 1.9, paint), box(0.03, axis - r * 0.72, r * 1.6, paint), put(revolve([[r * 1.0, -0.07], [r * 1.04, -0.07], [r * 1.04, 0.07], [r * 1.0, 0.07]], paint, { from: 0.25, sweep: Math.PI - 0.5 }).rotateX(Math.PI / 2).rotateY(Math.PI / 2), 0, axis));
 
 /** Upright round tank with flat bottom: wall with thickness, floor and stiffening rings. Open at the top. */
 export function flatTank(r: number, h: number, paint: Paint, o: { thick?: number; rings?: number; band?: Paint } = {}): Geo {

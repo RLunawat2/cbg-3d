@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import { getItem } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
-import { MAT, ball, boltCircle, box, casing, chance, cyl, follower, gauge, hoop, isHigh, join, mix, place, put, revolve, rod, sheet, transmitter, tube } from '../parts';
+import { MAT, ball, boltCircle, box, casing, cyl, follower, gauge, hoop, join, lay, mix, polar, put, revolve, rod, sheet, transmitter, tube } from '../parts';
 import type { Geo, Paint } from '../parts';
+import { bagHeight } from './digestion';
 import { Kit } from './kit';
+import { puffs } from './stream';
 import type { MachineBuilder } from './types';
 
 type Outline = ReadonlyArray<readonly [number, number]>;
@@ -50,33 +52,18 @@ export const breather: MachineBuilder = (ctx) => {
   k.label('pressure-disc', [0.08 * s, 0.011 * s, 0.2 * s], disc); k.label('disc-weights', [-0.05 * s, 0.111 * s, 0.14 * s], weights); k.label('vacuum-disc', [0, 0.011 * s, 0.13 * s], inlet);
   for (const [key, x, y, z] of [['housing', -0.29, 0.5, 0], ['seats', -0.12, 0.655, 0.15], ['vent-outlet', 0.21, 0.85, 0.21], ['rain-cap', 0.1, 1.05, 0.3], ['roof-flange', 0.2, 0.04, 0.2]] as const) k.label(key, [x * s, y * s, z * s]);
 
-  // Escaping gas: slow pale puffs that spread and thin out
-  const N = isHigh() ? 22 : 12;
-  const gas = MAT.glass.clone();
-  gas.opacity = 0.3;
-  const puffs = k.add('vent-outlet', ball(1, mix(MEDIA['raw-biogas'].colour as Paint, 'white', 0.35), 14), { role: 'always', count: N, material: gas }) as THREE.InstancedMesh;
-  puffs.visible = false;
+  const vent = puffs(k, 'vent-outlet', [0, 0.9 * s, 0], { count: 22, paint: mix(MEDIA['raw-biogas'].colour as Paint, 'white', 0.35), from: 0.36 * s, out: 0.9 * s, rise: 3.4 * s, size: [0.08 * s, 0.26 * s] });
   const [lift, suck] = [follower(2), follower(2)];
-  let gone = 0;
   return k.finish({
     // Nearly half is cut away, along the line through both discs
-    cutFacing: 1.52, cutAngle: 3.04, shapes: [{ kind: 'box', x: 0.19 * s, y: 0.58 * s, z: 0, hx: 0.61 * s, hy: 0.58 * s, hz: 0.42 * s }], labelAnchor: [0, 1.55 * s, 0], dispose: () => gas.dispose(),
+    cutFacing: 1.52, cutAngle: 3.04, shapes: [{ kind: 'box', x: 0.19 * s, y: 0.58 * s, z: 0, hx: 0.61 * s, hy: 0.58 * s, hz: 0.42 * s }], labelAnchor: [0, 1.55 * s, 0], dispose: () => vent.material.dispose(),
     update: (f) => {
       const { state } = f.sim;
       const pressure = ctx.item.id === 'pvrv-holder' ? state.holderPressure : ctx.item.id === 'pvrv-primary' ? state.d1.pressure : state.d2.pressure;
       const up = lift(f.open, f.dt);
       disc.position.y = weights.position.y = (0.669 + 0.075 * up) * s;
       inlet.position.y = (0.389 + 0.05 * suck(pressure < -2.9 ? 1 : 0, f.dt)) * s;
-      puffs.visible = up > 0.02;
-      if (!puffs.visible) return;
-      gone += f.dt * 0.24;
-      for (let i = 0; i < N; i++) {
-        const u = (i / N + gone) % 1;
-        const a = chance(i, 1) * 6.28;
-        const r = 0.36 + 0.9 * u;
-        place(puffs, i, r * Math.cos(a) * s, (0.9 + 3.4 * u) * s, r * Math.sin(a) * s, up * (0.08 + 0.26 * u * (0.6 + 0.8 * chance(i, 2))) * Math.min(1, u * 8, (1 - u) * 3.5));
-      }
-      puffs.instanceMatrix.needsUpdate = true;
+      vent.update(f.open, f);
     },
   });
 };
@@ -123,10 +110,13 @@ const roofSensor: MachineBuilder = (ctx) => {
   const r = w > 0.35 ? 0.15 : 0.11;
   const top = h * 0.3;
   const nozzle = join(put(cyl(r, top + 0.3, 'steel'), 0, -0.3), put(cyl(r * 1.55, 0.04, 'steelDark'), 0, top), put(boltCircle(r * 1.3, top + 0.04, 6, 0.014)));
+  let needle: THREE.Mesh | undefined;
+  const slow = follower(2);
   if (item.id.startsWith('pt-')) {
     k.add('connecting-tube', join(nozzle, rod([0, -0.75, 0], [0, -0.25, 0], 0.03, 'stainless'), rod([0, top, 0], [0, top + 0.1, 0], 0.03, 'stainless')));
     k.add('sensing-disc', join(put(cyl(0.1, 0.018, 'brass'), 0, top + 0.115), ...[0.1, 0.133].map((y) => put(cyl(0.12, 0.015, 'stainless'), 0, top + y))));
     k.add('meter-body', join(put(transmitter(Math.max(0.24, h * 0.7), 'machine'), 0, top + 0.14), item.id !== 'pt-vpsa' && put(gauge(0.08, 0.02).body, 0.15, top + 0.2, 0.05)));
+    if (item.id !== 'pt-vpsa') needle = k.add('meter-body', gauge(0.08, 0.02).needle, { role: 'moving', at: [0.15, top + 0.2, 0.05] });
     k.alias('connecting-tube', 'dome-mount', 'mounting-flange', 'pressure-tap', 'roof-nozzle');
     k.alias('meter-body', 'sensor-head', 'display');
     if (item.id === 'pt-holder') {
@@ -150,7 +140,27 @@ const roofSensor: MachineBuilder = (ctx) => {
     k.alias('sensor-head', 'meter-body', 'display');
     k.label('antenna', [0, -0.68, 0]); k.label('roof-nozzle', [-r, 0.08, 0]);
   }
-  return k.finish({ through: tank.type === 'digester', labelAnchor: [0, h + 0.3, 0] });
+  if (item.id !== 'lt-holder') return k.finish({
+    through: tank.type === 'digester', labelAnchor: [0, h + 0.3, 0],
+    // Dial from 0 to 40 mbar
+    ...(needle ? { update: (f) => { needle!.rotation.z = 1.2 - 2.4 * Math.min(1, Math.max(0, slow(f.sim.readings[item.id === 'pt-holder' ? 'holderPressure' : 'primaryPressure'], f.dt) / 40)); } } : {}),
+  });
+  // Cable down the outside of the dome, and sound pulses that run to the inner sheet and back
+  const R = tank.size[0] / 2 + 0.03;
+  k.add('cable', tube(Array.from({ length: 15 }, (_, i) => { const a = 0.03 + i * 0.129; return polar(-0.9, R * Math.sin(a), R * Math.cos(a) - R); }), 0.035, 'rubber', { seg: 6 }));
+  k.label('cable', polar(-0.9, R * Math.sin(0.4), R * Math.cos(0.4) - R));
+  const pulse = k.add('antenna', hoop(1, 0.12, mix('brass', 'white', 0.4), { seg: 20 }), { role: 'inside', count: 4 }) as THREE.InstancedMesh;
+  let gone = 0;
+  return k.finish({
+    labelAnchor: [0, h + 0.3, 0],
+    update: (f) => {
+      if (!f.inside) return;
+      const deep = Math.max(0.1, item.position[1] - 0.98 - bagHeight(f.sim.readings.holderLevel / 100) - 0.95);
+      gone = (gone + (f.dt * 1.6) / (2 * deep)) % 1;
+      for (let i = 0; i < 4; i++) { const u = (i / 4 + gone) % 1; const way = 1 - Math.abs(2 * u - 1); const w = (0.1 + 0.16 * way) * Math.min(1, deep); lay(pulse, i, 0, -0.85 - deep * way, 0, w, w, 0); }
+      pulse.instanceMatrix.needsUpdate = true;
+    },
+  });
 };
 
 export const tankSensor: MachineBuilder = (ctx) => (/^(tt|ph)-/.test(ctx.item.id) ? wallSensor : roofSensor)(ctx);

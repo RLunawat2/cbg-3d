@@ -11,6 +11,7 @@ import {
 import type { Geo, Paint } from '../parts';
 import { markerStep } from '../flow';
 import { Kit, SPIN } from './kit';
+import { stream, tone } from './stream';
 import type { MachineBuilder } from './types';
 
 const clamp = (x: number, lo = 0, hi = 1): number => Math.min(hi, Math.max(lo, x));
@@ -49,10 +50,10 @@ export const digester: MachineBuilder = (ctx) => {
   const atRim = upHigh.length > onRoof.length;
   const rise = roofRise(item, onRoof, wall);
   const roofAt = (r: number): number => wall + rise * (1 - (r / R) ** 2);
-  // Cut faces pass right through pipes, so it is easy to see where they enter: the gas outlet above the slurry, feed and overflow below. The secondary opens wider, to show its heating pipes too
-  const [cutFrom, cutTo] = primary ? [portAngle(ports.overflow!), portAngle(ports.feed!)] : [0.35, Math.PI];
+  // Cut faces pass right through pipes, so it is easy to see where they enter: the gas outlet above the slurry, feed and overflow below. The secondary opens wider, on the north side: through its inlet, with the outlet near the floor standing free
+  const [cutFrom, cutTo] = primary ? [portAngle(ports.overflow!), portAngle(ports.feed!)] : [portAngle(ports.inlet!), Math.PI * 2 - 0.6];
   const cutMid = (cutFrom + cutTo) / 2;
-  const service = primary ? 2.234 : -2.11;
+  const service = primary ? 2.234 : 2;
   const [left, right] = [1, 0] as const; // cut faces as seen by the camera
 
   // ---- ground and floor
@@ -132,7 +133,7 @@ export const digester: MachineBuilder = (ctx) => {
     k.add('sight-glass', aim(join(cyl(0.29, 0.07, 'steel'), put(cyl(0.2, 0.05, 'window'), 0, 0.05), put(boltCircle(0.245, 0.07, 10, 0.018), 0, 0), put(bar([-0.26, 0.09, 0], [-0.26, 0.09, 0.02], 0.05, 0.05, 'steelDark'), 0, 0)), polar(a, 1, 0), polar(a, R - 0.04, wall + 0.4)), { shell: true });
     k.explode('sight-glass', polar(a, 0.9, 0), 0.4);
   }
-  const door = primary ? 2.085 : 1.22;
+  const door = primary ? 2.085 : cutTo; // in the secondary the cut runs through the door
   k.add('manhole', manhole(0.6, polar(door, R - 0.02, 1.45), polar(door, 1, 0)), { shell: true });
   k.explode('manhole', polar(door, 1.8, 0), 0.4);
   const probes = fitted.filter((p) => p.y < wall && p.r > R - 1);
@@ -166,6 +167,9 @@ export const digester: MachineBuilder = (ctx) => {
     k.add('overflow-pipe', join(put(wallBox(1.1, 1.7, 1.2), R + 0.57, 7.6), put(box(1.24, 0.07, 1.34, 'steelDark'), R + 0.57, 9.3), bar([R, 6.9, 0], [R + 0.9, 7.6, 0], 0.1, 0.1, 'galvanised')), { shell: true });
   }
   k.label('gas-outlet', mouths.gas!);
+  if (ports.inlet) k.label('inlet-pipe', [mouths.inlet![0], ports.inlet.pos[1] + 0.1, 0]);
+  if (ports.out) k.label('outlet-pipe', mouths.out!);
+  if (!primary) { k.label('manhole', [R + 0.05, 1.7, 0], k.edges('manhole')[left]); k.label('gas-outlet', polar(portAngle(ports.gas!), RC - 1.1, wall - 0.35)); }
   const plug = k.add('gas-outlet', join(...[[0, 0, 0, 0.4], [0.35, -0.15, 0.1, 0.3], [-0.32, -0.12, -0.05, 0.33], [0.05, -0.3, -0.3, 0.3], [-0.1, 0.22, 0.2, 0.26]].map(([x, y, z, r]) => put(ball(r!, 'foam', 12), x, y, z))), { role: 'inside', at: mouths.gas! });
 
   // ---- slurry with foam, floating fibre and crust
@@ -198,6 +202,11 @@ export const digester: MachineBuilder = (ctx) => {
   const strands = (['grass', 'straw', 'fibre'] as const).map((p) => colourOf(mix(p, 'slurryTop', 0.35)));
   for (const m of drift) for (let i = 0; i < BUBBLES + STREAKS + GOING; i++) m.setColorAt(i, i < BUBBLES ? bubble : i < BUBBLES + STREAKS ? strands[i % 3]! : fresh);
   const [toLevel, toFoam, toCrust, toSour, toCO2, toPressure, toGas, toStir, toFeed, toOver, toClog] = Array.from({ length: 11 }, () => follower(1.2));
+  // Second tank: slurry from the first one sinks away from the inlet, and digestate is drawn off near the floor
+  const passing = primary ? [] : ([
+    ['transfer', stream(k, 'inlet-pipe', [mouths.inlet!, polar(Math.PI, RC - 1.2, 5.4), polar(Math.PI + 0.25, RC - 6, 3.6)], { count: 26, size: 0.17, from: mix('slurryTop', 'white', 0.3), to: 'slurryTop', spread: 0.7, bend: 1.5, speed: 0.6 })],
+    ['digestate', stream(k, 'outlet-pipe', [polar(-1.35, RC - 7, 1.9), polar(-Math.PI / 2, RC - 3, 1.05), mouths.out!], { count: 26, size: 0.15, from: 'slurryTop', to: tone('digestate', 0.3), spread: 0.8, bend: 1, speed: 0.6 })],
+  ] as const);
   const travel = { rise: 0, stir: 0, feed: 0, over: 0 };
 
   /** Is this cut face the one that passes through the pipe at angle a? */
@@ -223,6 +232,7 @@ export const digester: MachineBuilder = (ctx) => {
       for (const m of roofCut) m.scale.y = roof.scale.y;
       if (!f.inside) return;
 
+      for (const [flow, run] of passing) run(flows[flow].fraction, f);
       slurry(level, f);
       // The usual thin film of bubbles is not worth showing: foam appears once there is clearly more of it
       foamTop.position.y = level + foam - 0.14 - 0.45 * clamp(1.6 - foam * 4);
@@ -250,7 +260,7 @@ export const digester: MachineBuilder = (ctx) => {
       fibre.instanceMatrix.needsUpdate = true;
       drift.forEach((m, e) => {
         const front = (e ? -1 : 1) * 0.07;
-        const active = BUBBLES * Math.min(1.25, gas * gas);
+        const active = BUBBLES * Math.min(1.25, gas * gas) * (primary ? 1 : 0.4); // most of the gas is made in the first tank
         for (let i = 0; i < BUBBLES; i++) {
           const s = i + e * 100;
           const r = 0.9 + (RC - 1.8) * chance(s, 1);
@@ -395,7 +405,7 @@ export const heatingCoil: MachineBuilder = (ctx) => {
   const [a, b] = [ctx.item.ports.in!.pos, ctx.item.ports.out!.pos];
   const m: Vec3 = [(a[0] + b[0]) / 2, 1.2, (a[2] + b[2]) / 2];
   return k.finish({
-    through: true, labelAnchor: polar(from + way * 0.3, r, 3.2), shapes: [{ kind: 'box', x: m[0], y: 1.6, z: m[2], hx: 1.5, hy: 1.2, hz: 1.5 }],
+    through: true, ...(ctx.item.parentId === 'secondary-digester' ? { side: Math.max(from, to) + 0.2 } : {}), labelAnchor: polar(from + way * 0.3, r, 3.2), shapes: [{ kind: 'box', x: m[0], y: 1.6, z: m[2], hx: 1.5, hy: 1.2, hz: 1.5 }],
     dispose: () => warm.material.dispose(),
     update: (f) => {
       const flow = f.sim.flows[ctx.lines.in!.connection.flowKey].fraction;

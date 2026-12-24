@@ -23,6 +23,7 @@ import { Rig } from './nav';
 import { MAT } from './parts';
 import type { Geo } from './parts';
 import { isBuried, PipeSet } from './pipes';
+import { findSupports } from './core/supports';
 import { buildSite, INNER_TREES, SKY } from './site';
 import type { Site } from './site';
 
@@ -220,7 +221,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const open = u.live;
     // The outline stands still, so turning pieces are left out; a soft roof only shifts a little
     const still = u.meshes.moving.filter((m) => m.material === MAT.shell);
-    const list = [...(u.meshes.statics.length ? u.meshes.statics : u.meshes.moving), ...still, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter(solidPiece);
+    const list = [...(u.meshes.statics.length ? u.meshes.statics : u.meshes.moving), ...still, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter((m) => solidPiece(m) && m.material !== MAT.glass); // a pane must stay clear
     // A cut or exploded machine is outlined by its present pieces, except the sliced shells, which would draw over the opening
     const use = u.cut > 0 ? list.filter((m) => m.material === MAT.solid && !u.meshes.inside.includes(m)) : list;
     const baked = bake(g, use);
@@ -310,7 +311,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     if (!parent?.machine.setCutaway || !(want || parent.cutTo)) return;
     // Open the side where the hidden item sits. For anything else, turn back, or the item may be on the piece that was cut away
     const [dx, dz] = [u!.item.position[0] - parent.item.position[0], u!.item.position[2] - parent.item.position[2]];
-    parent.machine.turnCut?.(want && Math.hypot(dx, dz) > 2 ? Math.atan2(dz, dx) : undefined, u!.machine.through);
+    parent.machine.turnCut?.(want && Math.hypot(dx, dz) > 2 ? Math.atan2(dz, dx) : want && u!.machine.side, u!.machine.through);
     parent.cut = Math.min(parent.cut, 0.999);
     if (parent.cutTo === 0) { parent.autoOpen = true; parent.cutTo = 1; }
   }
@@ -352,6 +353,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   const cameraAngle = (): number => Math.atan2(rig.camera.position.z - rig.target.z, rig.camera.position.x - rig.target.x);
   function leaveWalk(): void { if (rig.leaveWalk()) options.onMode?.('orbit'); }
 
+  const supports = findSupports(EQUIPMENT, CONNECTIONS);
   function flyTo(id: string): void {
     const u = units.get(id);
     const focus = u && (u.cutTo > 0 || u.apartTo > 0) ? u.machine.focus : undefined;
@@ -372,6 +374,8 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const family = new Set([id, u?.item.parentId, ...(u ? (children.get(id) ?? []).map((c) => c.id) : [])]);
     const blockers = [...units.values()].filter((o) => !family.has(o.item.id) && !o.machine.enclosed && o.radius > 0.5).flatMap((o) => o.shapes);
     for (const [x, z] of INNER_TREES) blockers.push({ kind: 'cyl', x, y: 0, z, r: 2.6, h: 8 });
+    for (const p of supports.portals) for (const z of [p.z0, p.z1]) blockers.push({ kind: 'cyl', x: p.x, y: 0, z, r: 0.3, h: p.beams[p.beams.length - 1]! });
+    for (const p of supports.posts) if (p.top > 2) blockers.push({ kind: 'cyl', x: p.x, y: 0, z: p.z, r: 0.2, h: p.top });
     // A part on a big machine must not be hidden by that machine
     const parent = u?.item.parentId ? units.get(u.item.parentId) : undefined;
     const opened = u && u.cutTo > 0 ? u : parent && (parent.cutTo > 0 || u!.machine.enclosed) ? parent : undefined;
@@ -655,7 +659,11 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       dirty = true;
     },
     setLabels(o) { labels.equipment = o.equipment ?? labels.equipment; labels.pipes = o.pipes ?? labels.pipes; labelPass(true); dirty = true; },
-    setCutaway(id, on) { const u = units.get(id); if (u?.machine.setCutaway) { if (on && u.cutTo === 0) u.machine.turnCut?.(); u.cutTo = on ? 1 : 0; u.autoOpen = false; dirty = true; } },
+    setCutaway(id, on) { const u = units.get(id); if (u?.machine.setCutaway) { if (on && u.cutTo === 0) u.machine.turnCut?.(); u.cutTo = on ? 1 : 0; u.autoOpen = false; dirty = true;
+      // An opening on the far side would show nothing: go round to it
+      const off = cameraAngle() - (u.machine.cutFacing ?? cameraAngle());
+      if (on && rig.mode !== 'walk' && Math.cos(off) < 0.7) flyTo(id);
+    } },
     setExploded(id, amount) { const u = units.get(id); if (u?.machine.setExploded) { u.apartTo = Math.min(1, Math.max(0, amount)); dirty = true; } },
     abilities(id) { const m = units.get(id)?.machine; return { cutaway: !!m?.setCutaway, exploded: !!m?.setExploded, parts: m ? Object.keys(m.parts) : [] }; },
     setFlowFilter(media) { filter = media ? new Set(media) : null; pipes.setFilter(filter); flow.setFilter(filter); refreshGhosts(); dirty = true; },
