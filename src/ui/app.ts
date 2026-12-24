@@ -82,8 +82,8 @@ export function startApp(root: HTMLElement): App {
       if (store.state.view !== 'plant') app.flyTo(id);
       if (patch.cutaway !== undefined) plant?.setCutaway(id, next.cutaway);
       if (patch.exploded !== undefined) plant?.setExploded(id, next.exploded);
-      // The pieces need more room than the machine: step back once, when they start to move
-      if (next.exploded && !before.exploded) plant?.flyTo(id);
+      // Go round to the side that opens; and the pieces need more room than the machine: step back once, when they start to move
+      if ((next.cutaway && !before.cutaway) || (next.exploded && !before.exploded)) plant?.flyTo(id);
     },
     setSpeed(simPerReal) {
       sim.setControl('timeSpeed', simPerReal);

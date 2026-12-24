@@ -31,16 +31,16 @@ export interface Stream { readonly points: readonly Vec3[]; readonly dn: number;
  * Collars on the pipes of a machine, one draw call, like those on the lines outside. The returned function moves them: `flow(i)` is the share of
  * normal flow in pipe i, and a pipe without flow has no collars. `inner` draws them inside the pipe, for pipes that are cut open.
  */
-export function streams(k: Kit, key: string, list: readonly Stream[], every = 0.45): (flow: (i: number) => number, dt: number, inner?: boolean) => void {
+export function streams(k: Kit, key: string, list: readonly Stream[], every = 0.6): (flow: (i: number) => number, dt: number, inner?: boolean) => void {
   let count = 0;
   const tracks = list.map((s) => {
     const path = new RoutePath(roundCorners(s.points, pipeRadius(s.dn) * 2.4, 5));
-    const n = Math.max(1, Math.round(path.length / every));
+    const n = Math.max(1, Math.round(path.length / (isHigh() ? every : every * 1.7)));
     const t = { path, n, first: count, gap: path.length / n, r: pipeRadius(s.dn), shift: 0, size: follower(5) };
     count += n;
     return t;
   });
-  const m = k.add(key, revolve([[0, -0.5], [1, -0.5], [1, -0.38], [0.66, 0.5], [0, 0.5]], 'white', { seg: 10 }), { role: 'moving', count }) as THREE.InstancedMesh;
+  const m = k.add(key, revolve([[0, -0.5], [1, -0.5], [1, -0.38], [0.66, 0.5], [0, 0.5]], 'white', { seg: isHigh() ? 9 : 6 }), { role: 'moving', count }) as THREE.InstancedMesh;
   m.visible = false; // or the version for far away would hold one collar at full size
   tracks.forEach((t, j) => { for (let i = 0; i < t.n; i++) m.setColorAt(t.first + i, colourOf(mix(list[j]!.paint, 'white', 0.68))); });
   const s = newSample();

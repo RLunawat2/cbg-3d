@@ -50,18 +50,24 @@ export const truckAxle = (w: number): Geo => join(...[-0.92, 0.92].map((z) => jo
 const TRIP = 12; // real seconds for one way
 const CALM = (d('truckSwapTime') * 3600) / (2 * TRIP); // highest time speed at which both ways fit into the swap
 export const truckDocked = (sim: Sim): boolean => sim.state.truckHere || (sim.controls.timeSpeed > CALM && sim.controls.truckAvailable);
+/** What the displays at the filling point show. `filling` follows the averaged flow, so it does not flicker; from an hour per second on, a count for one truck would be a blur, so the flow is shown instead. */
+export function fillingNow(sim: Sim): { filling: boolean; amount: string; share: number } {
+  const { value, fraction } = sim.flows.fillGas;
+  const fast = sim.controls.timeSpeed >= 3600;
+  return { filling: fraction > 0.1, amount: fast ? `${Math.round(value / 10) * 10} Nm³/h` : `${Math.round(sim.state.truckKg / 5) * 5} kg`, share: fast ? 0.5 : sim.readings.truckFill / 100 };
+}
 const DOCK: Vec3 = [62, 0, 43.4];
 const road = (points: ReadonlyArray<readonly [number, number]>) => new RoutePath(roundCorners(points.map(([x, z]): Vec3 => [x - DOCK[0], 0, z - DOCK[2]]), 5.5, 8));
 /** Out: past the bay, along the road, through the gate and away. Back: through the gate, along the road and into the bay from behind. Left-hand traffic */
 const WAYS = { out: road([[62, 43.4], [45, 43.4], [45, 53.7], [18.2, 53.7], [18.2, 82], [-30, 82]]), back: road([[90, 78], [21.8, 78], [21.8, 50.3], [74, 50.3], [74, 43.4], [62, 43.4]]) };
-/** Which way it is driving and how far along, in metres; null = out of sight. `path` is undefined while it stands at the filling point */
-export function truckTrip(sim: Sim): { path?: RoutePath; at: number } | null {
-  if (truckDocked(sim)) return { at: 0 };
+/** Which way it is driving, how far along in metres, and how full it is, 0 to 1; null = out of sight. `path` is undefined while it stands at the filling point */
+export function truckTrip(sim: Sim): { path?: RoutePath; at: number; load: number } | null {
+  if (truckDocked(sim)) return { at: 0, load: sim.readings.truckFill / 100 };
   const hours = (TRIP * sim.controls.timeSpeed) / 3600;
   const [gone, left] = [d('truckSwapTime') - sim.state.truckTimer, sim.state.truckTimer];
   const soft = (u: number) => u * u * (3 - 2 * u);
-  if (gone < hours) return { path: WAYS.out, at: WAYS.out.length * soft(gone / hours) };
-  if (left < hours) return { path: WAYS.back, at: WAYS.back.length * soft(1 - left / hours) };
+  if (gone < hours) return { path: WAYS.out, at: WAYS.out.length * soft(gone / hours), load: 1 };
+  if (left < hours) return { path: WAYS.back, at: WAYS.back.length * soft(1 - left / hours), load: 0 };
   return null;
 }
 

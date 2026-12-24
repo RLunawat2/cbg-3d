@@ -6,7 +6,7 @@ import { held } from '../../sim/vpsaCycle';
 import type { Sim, VesselReading } from '../../sim';
 import { roundCorners } from '../core/route';
 import {
-  MAT, box, chance, colourOf, controlValve, cyl, disc, dishedCut, dishedVessel, drop, follower, gauge, isHigh, join, manhole, mix, pipeRadius, pipeRun, place, plinth, polar, put, repeat, revolve, rod, sheet, sign, transmitter, wrap,
+  MAT, box, chance, colourOf, cyl, disc, dishedCut, dishedVessel, drop, flangeRadius, follower, gauge, isHigh, join, manhole, mix, pipeRadius, pipeRun, place, plinth, polar, put, repeat, revolve, rod, sheet, sign, transmitter, valveHalf, wrap,
 } from '../parts';
 import type { Geo, Paint } from '../parts';
 import { ATM, beadFace, CARBON_DIOXIDE, clamp, dialAngle, medium, METHANE, pressureDial, spread, streams } from './gas';
@@ -160,6 +160,12 @@ const VALVES: ReadonlyArray<{ which: Which; key: string; dn: number; dx: number;
 /** Heights: off-gas pipe, bottom branch, feed pipe, build-up pipe, top branch, product pipe */
 const Y = { gas: 0.8, low: 1.35, feed: 1.95, build: 2.25, high: 2.75, product: 3.35 } as const;
 
+/** Body with its two flanges and the neck for the drive, in few faces, because there are twenty of them. Pipe along x, neck along y. */
+const valveBody = (dn: number): Geo => {
+  const [r, h, f] = [pipeRadius(dn), valveHalf(dn), flangeRadius(dn)];
+  return join(put(revolve([[r, -h], [f, -h], [f, -h + 0.03], [r * 1.05, -h + 0.03], [r * 1.5, -h * 0.3], [r * 1.5, h * 0.3], [r * 1.05, h - 0.03], [f, h - 0.03], [f, h], [r, h]], 'machine', { seg: isHigh() ? 14 : 7 }), 0, 0, 0, 0, 0, -Math.PI / 2), cyl(r * 0.8 + 0.01, r * 1.5 + 0.05, 'machine'));
+};
+
 export const vpsaValveSkid: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
   const { ports } = ctx.item;
@@ -200,7 +206,7 @@ export const vpsaValveSkid: MachineBuilder = (ctx) => {
     for (const v of VALVES) {
       const [bottom, top] = v.which === 'feed' ? [Y.low, Y.feed] : v.which === 'product' ? [Y.high, Y.product] : v.which === 'repressurise' ? [Y.build, Y.high] : [Y.gas, Y.low];
       run(v.key, [[x + v.dx, bottom, 0], [x + v.dx, top, 0]], v.dn, v.which === 'feed' ? clean : v.which === 'product' || v.which === 'repressurise' ? good : off);
-      k.add(v.key, upright(controlValve(v.dn, 'machine').body, x + v.dx, v.y), { shell: true });
+      k.add(v.key, upright(valveBody(v.dn), x + v.dx, v.y), { shell: true });
       // Air cylinder across the front, and the dark plate of the position mark
       const neck = pipeRadius(v.dn) * 1.5 + 0.05;
       k.add('actuators', join(put(cyl(0.055, 0.26, 'tankBand'), x + v.dx - 0.13, v.y, neck + 0.05, 0, 0, -Math.PI / 2), ...[-0.13, 0.11].map((o) => put(cyl(0.062, 0.02, 'steelDark'), x + v.dx + o, v.y, neck + 0.05, 0, 0, -Math.PI / 2)), rod([x + v.dx, v.y, neck], [x + v.dx, v.y, 0.3], 0.022, 'steel'),

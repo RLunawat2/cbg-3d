@@ -10,7 +10,7 @@ import type { Geo, Paint } from '../parts';
 import { beadFace, CARBON_DIOXIDE, clamp, medium, METHANE, streams } from './gas';
 import { Kit } from './kit';
 import type { MachineBuilder } from './types';
-import { bottle, cylinderRack, cylinderTruck, TRUCK_AXLES, TRUCK_WHEEL, truckAxle, truckDocked, truckTrip } from './vehicles';
+import { bottle, cylinderRack, cylinderTruck, fillingNow, TRUCK_AXLES, TRUCK_WHEEL, truckAxle, truckDocked, truckTrip } from './vehicles';
 
 const PI = Math.PI;
 const CBG = medium('biomethane');
@@ -270,16 +270,17 @@ export const fillingPoint: MachineBuilder = (ctx) => {
   return k.finish({
     cutFacing: 1.2, cutAngle: 2.5, cutCentre: [0, 0, -0.1], labelAnchor: [0, 3.0, 0], shapes: [{ kind: 'box', x: 0, y: 1, z: -0.1, hx: 0.6, hy: 1, hz: 0.45 }, { kind: 'box', x: 0, y: 0.4, z: 0.55, hx: 1.05, hy: 0.45, hz: 0.12 }], dispose: () => show.dispose(),
     update: (f) => {
-      const { state, readings } = f.sim;
+      const { filling, amount, share } = fillingNow(f.sim);
       const here = truckDocked(f.sim);
       nozzle.position.set(...(here ? locked : parked));
       nozzle.rotation.x = here ? 0 : -PI / 2;
       hung.visible = clamps[1]!.visible = !here;
       clamps[0]!.visible = here;
       // Along the pipe = open
-      lever.rotation.z = (PI / 2) * (1 - open(state.filling ? 1 : 0, f.dt));
-      needle.rotation.z = highNeedle(bar(state.filling ? readings.cascadePressure * (0.35 + 0.65 * (readings.truckFill / 100)) : 0, f.dt));
-      show.show(['This truck', `${Math.round(state.truckKg / 5) * 5} kg`, state.filling ? 'FILLING' : 'WAITING'], state.filling ? 'lampGreen' : 'lampAmber');
+      lever.rotation.z = (PI / 2) * (1 - open(filling ? 1 : 0, f.dt));
+      // The hose gets the pressure of the truck, which climbs as it fills
+      needle.rotation.z = highNeedle(bar(filling ? f.sim.readings.cascadePressure * (0.1 + 0.9 * share) : 0, f.dt));
+      show.show(['This truck', amount, filling ? 'FILLING' : 'WAITING'], filling ? 'lampGreen' : 'lampAmber');
       move(() => f.sim.flows.fillGas.fraction, f.dt, f.inside);
     },
   });
@@ -312,8 +313,8 @@ export const cascadeTruck: MachineBuilder = (ctx) => {
     update: (f) => {
       const trip = truckTrip(f.sim);
       truck.visible = !!trip;
-      tint.amount.value = clamp(load(f.sim.readings.truckFill / 100, f.dt));
       if (!trip) return;
+      tint.amount.value = clamp(load(trip.load, f.dt));
       if (trip.path) {
         // The two axles follow the road, and the truck points from one to the other
         const [half, path, at] = [2.2, trip.path, trip.at] as const;

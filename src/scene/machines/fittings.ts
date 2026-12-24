@@ -9,6 +9,7 @@ import { CARBON_DIOXIDE, clamp, medium } from './gas';
 import { onPipe } from './inline';
 import { Kit } from './kit';
 import type { BuildContext, MachineBuilder } from './types';
+import { fillingNow } from './vehicles';
 
 const PI = Math.PI;
 type Outline = ReadonlyArray<readonly [number, number]>;
@@ -148,7 +149,8 @@ export const massMeter: MachineBuilder = (ctx) => {
   return k.finish({
     cutFacing: PI / 2, cutAngle: 3.1, cutCentre: [0, 0, -0.05], labelAnchor: [0, ctx.item.size[1] + 0.25, 0], dispose: () => show.dispose(),
     update: (f) => {
-      show.show([`${Math.round(f.sim.state.truckKg / 5) * 5} kg`, f.sim.state.filling ? 'FILLING' : 'WAITING'], f.sim.state.filling ? 'lampGreen' : 'lampAmber');
+      const { filling, amount } = fillingNow(f.sim);
+      show.show([amount, filling ? 'FILLING' : 'WAITING'], filling ? 'lampGreen' : 'lampAmber');
       if (!f.inside) return;
       shake += f.dt * 4;
       const twist = 0.09 * flow(f.sim.flows.fillGas.fraction, f.dt);

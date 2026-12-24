@@ -1,4 +1,4 @@
-/** Small display with live words and numbers, facing +z and centred on the origin. One draw call; redrawn only when its text changes. */
+/** Small display with live words and numbers, facing +z and centred on the origin. One draw call; redrawn only when its text changes, and calmly at any time speed. */
 import * as THREE from 'three';
 import { colourOf, PALETTE } from './palette';
 import type { PaintName } from './palette';
@@ -13,11 +13,14 @@ export function screen(w: number, h: number): Screen {
   const geo = adopt(new THREE.PlaneGeometry(w, h), 'window');
   let map: THREE.CanvasTexture | null = null;
   let now = '';
+  let drawnAt = -Infinity;
   return {
     geo, material,
     show(lines, tone = 'machineDark') {
       const next = lines.join('\n') + tone;
       if (next === now || typeof document === 'undefined') return; // unit tests have no page
+      if (performance.now() - drawnAt < 400) return;
+      drawnAt = performance.now();
       now = next;
       if (!map) {
         const c = document.createElement('canvas');
