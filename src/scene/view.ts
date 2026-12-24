@@ -337,8 +337,8 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       const size = Math.max(...i.size);
       const g = u.machine.labelAnchor.clone().applyMatrix4(u.machine.group.matrixWorld);
       const ground = !i.parentId && !i.inline && i.type !== 'hydrant';
-      const range = i.major && !i.parentId ? Math.max(210, size * 16) : ground ? Math.max(80, size * 16) : i.type === 'hydrant' ? 40 : i.parentId ? 26 : 20;
-      specs.push({ id: i.id, kind: 'item', text: i.name, anchor: g, priority: (i.major && !i.parentId ? 62 : ground ? 42 : 18) + Math.min(24, size), range: size > 13 && ground ? 480 : range });
+      const range = i.major && !i.parentId ? 480 : ground ? Math.max(80, size * 16) : i.type === 'hydrant' ? 40 : i.parentId ? 26 : 20;
+      specs.push({ id: i.id, kind: 'item', text: i.name, anchor: g, priority: (i.major && !i.parentId ? 62 : ground ? 42 : 18) + Math.min(64, 2 * size), range: size > 13 && ground ? 480 : range });
     }
     for (const c of CONNECTIONS) {
       const path = pipes.paths.get(c.id)!;
@@ -447,11 +447,12 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     labels.update(rig.camera, width, height, solids, (id) => pickOf.get(id)?.exposed ?? false, (id) => units.get(id)?.inside ?? false, force);
   }
   function frame(now: number): void {
-    const real = Math.min(0.1, Math.max(0, (now - last) / 1000));
+    const passed = Math.max(0, (now - last) / 1000);
+    const real = Math.min(0.1, passed);
     last = now;
     const t0 = performance.now();
     options.onFrame?.(real);
-    const moved = rig.update(real);
+    const moved = rig.update(rig.flying ? passed : real); // a glide takes 1.2 s on a slow computer too
     if (pointer && !rig.flying && (moved || dirty)) setHover(pickAt(pointer.x, pointer.y));
     const opening = openUnits(real);
     const dt = paused ? 0 : real;

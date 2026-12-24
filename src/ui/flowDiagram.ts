@@ -1,10 +1,12 @@
 /** 2D flow diagram, drawn as SVG from the equipment data. `mountFlowDiagram` fills a container; call `dispose` to remove it. */
-import { DESIGN_FLOWS } from '../data/balance';
 import { CONNECTIONS, connectionsOf, getConnection, getItem, SECTIONS } from '../data/equipment';
 import type { Connection, EquipmentItem } from '../data/equipment';
 import { ROLES } from '../data/content/roles';
 import { MEDIA } from '../data/media';
+import type { Flows } from '../sim';
 import { BANDS, DIAGRAM, EDGES, NODE_H, NODE_W, NODES, SYMBOLS } from './flowLayout';
+import { flowText } from './logic/format';
+import { isConnection } from './store';
 import './flowDiagram.css';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -70,6 +72,9 @@ export function wrapName(name: string, maxChars: number): string[] {
   return best;
 }
 
+/** Length of one dash and gap, and how long it takes to pass on a normal day. Matches stroke-dasharray in the CSS */
+const [DASH, DASH_MS] = [22, 1100];
+
 function el<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string | number>, parent?: Element): SVGElementTagNameMap[K] {
   const node = document.createElementNS(NS, tag);
   for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
@@ -85,10 +90,23 @@ const SYMBOL_PATHS: Record<SymbolKind, string> = {
   arrestor: 'M-5,-5 h2 v10 h-2 Z M-1,-5 h2 v10 h-2 Z M3,-5 h2 v10 h-2 Z',
 };
 
-export interface FlowDiagram { dispose(): void; select(id: string | null): void }
-export interface FlowDiagramOptions { /** Called when the reader clicks an item, so other views can follow */ onSelect?: (itemId: string | null) => void }
+export interface FlowDiagram {
+  dispose(): void;
+  select(id: string | null): void;
+  /** Follow the simulation: dash speed and the flow in words */
+  update(): void;
+  /** Stops the moving dashes */
+  setPaused(paused: boolean): void;
+}
+export interface FlowDiagramOptions {
+  readonly flows: Flows;
+  /** Called when the reader clicks an item or a line, so other views can follow */
+  readonly onSelect: (id: string | null) => void;
+  /** The reader wants the full explanation of what is selected */
+  readonly onOpen: () => void;
+}
 
-export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOptions = {}): FlowDiagram {
+export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOptions): FlowDiagram {
   const stop = new AbortController();
   const listen = { signal: stop.signal };
   const root = document.createElement('div');
@@ -114,6 +132,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
 
   // Lines
   const lineEls = new Map<string, SVGGElement>();
+  const dashes = new Map<string, { path: SVGPathElement; run: Animation }>();
   const lineLayer = el('g', {}, world);
   for (const q of CONNECTIONS) {
     if (!EDGES[q.id]) continue;
@@ -128,6 +147,9 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
     // Stop the line just short of the arrow tip so the point stays sharp
     const shaft = [...pts.slice(0, -1), [end[0] - dx * 7, end[1] - dy * 7] as const].map((v, i) => `${i ? 'L' : 'M'}${v[0]},${v[1]}`).join(' ');
     el('path', { class: 'stroke', d: shaft, stroke: colour }, g);
+    const dash = el('path', { class: 'dash', d: shaft }, g);
+    const run = dash.animate({ strokeDashoffset: [0, -DASH] }, { duration: DASH_MS, iterations: Infinity });
+    dashes.set(q.id, { path: dash, run });
     el('path', { class: 'arrow', fill: colour, d: `M${end[0]},${end[1]} l${-dx * 10 - dy * 6},${-dy * 10 - dx * 6} l${dy * 12},${dx * 12} Z` }, g);
     el('path', { class: 'hit', d: path }, g);
     lineEls.set(q.id, g);
@@ -183,53 +205,68 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
   // Details panel and highlighting
   let selected: string | null = null;
   const sectionName = (it: EquipmentItem) => SECTIONS.find((s) => s.id === it.section)!.name;
-  const flowText = (q: Connection) => {
-    const flow = DESIGN_FLOWS[q.flowKey];
-    if (flow.unit === 'on') return '';
-    return flow.value === 0 ? 'not in use on a normal day' : `about ${flow.value >= 10 ? Math.round(flow.value) : flow.value.toFixed(1)} ${flow.unit.replace('m3', 'm³')} on a normal day`;
-  };
   const paragraph = (cls: string, text: string) => {
     const n = document.createElement('p');
     n.className = cls;
     n.textContent = text;
     return n;
   };
+  let shownLine: Connection | null = null;
+  const live = document.createElement('span');
+  live.className = 'fd-live';
+  const more = document.createElement('button');
+  more.type = 'button';
+  more.className = 'fd-more';
+  more.textContent = 'Full explanation';
+  more.addEventListener('click', () => options.onOpen(), listen);
   function show(id: string | null): void {
-    const line = id !== null && lineEls.has(id) ? getConnection(id) : null;
+    const line = isConnection(id) ? getConnection(id) : null;
     const lines = line ? [line] : id ? connectionsOf(id) : [];
+    const box = id && !line ? drawnItem(id) : id;
     const litLines = new Set(lines.map((q) => q.id));
     const litItems = new Set(lines.flatMap((q) => [drawnItem(q.from.item), drawnItem(q.to.item), ...q.inline.map((n) => n.item)]));
-    world.classList.toggle('has-focus', id !== null);
+    // Something that is not on the drawing, such as a hydrant, dims nothing
+    world.classList.toggle('has-focus', box !== null && (itemEls.has(box) || lineEls.has(box)));
     for (const [key, g] of lineEls) g.classList.toggle('is-lit', litLines.has(key));
     for (const [key, g] of itemEls) {
       g.classList.toggle('is-lit', litItems.has(key));
-      g.classList.toggle('is-active', key === id);
+      g.classList.toggle('is-active', key === box);
     }
+    shownLine = line;
     const title = document.createElement('strong');
+    const head = document.createElement('div');
+    head.append(title);
     if (!id) {
       title.textContent = 'Follow the flow from left to right';
-      panel.replaceChildren(title, paragraph('', 'Point at any box, symbol or line to see what it does and what it connects to. Click to keep it selected. Drag to move, scroll to zoom.'));
-    } else if (line) {
+      head.append(paragraph('', 'Point at any box, symbol or line to see what it does. Click to keep it selected. Drag to move, scroll to zoom.'));
+      panel.replaceChildren(head);
+      return;
+    }
+    if (line) {
       title.textContent = line.name;
-      const flow = flowText(line);
-      panel.replaceChildren(title, paragraph('', `Carries ${MEDIA[line.medium].name.toLowerCase().replace('cbg', 'CBG')}${flow ? `, ${flow}` : ''}. ${MEDIA[line.medium].note}.`),
-        paragraph('fd-links', `From ${getItem(line.from.item).name} to ${getItem(line.to.item).name}.`));
+      head.append(live, paragraph('', `${MEDIA[line.medium].name}. ${MEDIA[line.medium].note}.`));
+      panel.replaceChildren(head, paragraph('fd-links', `From ${getItem(line.from.item).name} to ${getItem(line.to.item).name}.`));
     } else {
       const it = getItem(id);
       title.textContent = it.name;
-      const parts = [`${it.tag ? ` · ${it.tag}` : ''} · ${sectionName(it)}`];
-            const names = (pick: (q: Connection) => string, keep: (q: Connection) => boolean) => [...new Set(lines.filter(keep).map((q) => getItem(drawnItem(pick(q))).name))].join(', ');
+      head.append(`${it.tag ? `, ${it.tag}` : ''}, ${sectionName(it)}`, paragraph('', ROLES[id] ?? ''));
+      const names = (pick: (q: Connection) => string, keep: (q: Connection) => boolean) => [...new Set(lines.filter(keep).map((q) => getItem(drawnItem(pick(q))).name))].join(', ');
       const into = names((q) => q.from.item, (q) => drawnItem(q.to.item) === id);
       const outOf = names((q) => q.to.item, (q) => drawnItem(q.from.item) === id);
       const on = it.inline ? `Sits on: ${getConnection(it.inline.connectionId).name}.` : it.parentId ? `Part of: ${getItem(it.parentId).name}.` : '';
-      const links = [into && `Comes from: ${into}.`, outOf && `Goes to: ${outOf}.`, on].filter(Boolean).join('  ');
-      panel.replaceChildren(title, ...parts, paragraph('', ROLES[id] ?? ''), paragraph('fd-links', links));
+      panel.replaceChildren(head, paragraph('fd-links', [into && `Comes from: ${into}.`, outOf && `Goes to: ${outOf}.`, on].filter(Boolean).join('  ')));
     }
+    if (id === selected) panel.append(more);
     panel.scrollTop = 0;
+    showFlow();
   }
+  const showFlow = () => {
+    if (shownLine) live.textContent = flowText(options.flows[shownLine.flowKey]);
+  };
   function select(id: string | null): void {
     selected = id;
     show(id);
+    if (!touched) fit();
   }
   const targetId = (ev: Event): string | null => {
     const hit = (ev.target as Element).closest<SVGGElement>('[data-item],[data-line]');
@@ -246,6 +283,9 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
     if (!w || !h) return;
     scale = Math.max(minScale, Math.min(w / DIAGRAM.width, h / DIAGRAM.height, 1.8));
     tx = Math.max(0, (w - DIAGRAM.width * scale) / 2);
+    // Too narrow for the whole drawing: keep the selected box in view
+    const lit = selected && !isConnection(selected) ? NODES[drawnItem(selected)] : undefined;
+    if (lit) tx = Math.min(tx, Math.max(w - DIAGRAM.width * scale, w / 2 - lit[0] * scale));
     ty = Math.max(0, (h - DIAGRAM.height * scale) / 2);
     apply();
   }
@@ -295,7 +335,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
     if (!wasClick) return;
     const id = targetId(ev);
     select(id);
-    options.onSelect?.(id && itemEls.has(id) ? id : null);
+    options.onSelect(id);
   }, listen);
   window.addEventListener('pointercancel', endDrag, listen);
   svg.addEventListener('pointerover', (ev) => !drag && show(targetId(ev) ?? selected), listen);
@@ -308,7 +348,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
     ev.preventDefault();
     const id = targetId(ev);
     select(id);
-    options.onSelect?.(id);
+    options.onSelect(id);
   }, listen);
   view.addEventListener('wheel', (ev) => {
     ev.preventDefault();
@@ -320,8 +360,21 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
 
   show(null);
   fit();
+  let paused = false;
   return {
     select,
+    update() {
+      for (const [id, { path, run }] of dashes) {
+        const { fraction } = options.flows[getConnection(id).flowKey];
+        path.classList.toggle('is-idle', fraction < 0.01);
+        run.updatePlaybackRate(paused ? 0 : fraction);
+      }
+      showFlow();
+    },
+    setPaused(on) {
+      paused = on;
+      this.update();
+    },
     dispose() {
       stop.abort();
       resize.disconnect();

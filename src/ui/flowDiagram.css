@@ -1,7 +1,12 @@
 .fd { --ink: #27302c; --muted: #4c5852; --paper: #eceee9; --band: #dfe4dd; --node: #f7f8f5; --edge-node: #8b978f; --focus: #2f5f7d;
   display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--paper); color: var(--ink); font: 16px/1.35 'Segoe UI', system-ui, sans-serif; }
+.fd { container-type: inline-size; }
 .fd-top { flex: none; display: flex; align-items: flex-start; background: #f7f8f5; border-bottom: 1px solid #c5ccc5; }
-.fd-panel { flex: 1; min-width: 0; height: 82px; overflow-y: auto; padding: 6px 16px; box-sizing: border-box; }
+.fd-panel { flex: 1; min-width: 0; height: 64px; overflow-y: auto; padding: 6px 0 6px 16px; display: flex; align-items: flex-start; gap: 24px; }
+.fd-panel > div { flex: 1.2; }
+.fd-panel > .fd-links { flex: 1; }
+.fd-live { margin-left: 12px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.fd-more { flex: none; height: 36px; margin-top: 2px; padding: 0 12px; font: inherit; color: #f7f8f5; background: var(--focus); border: 0; border-radius: 6px; cursor: pointer; }
 .fd-panel strong { font-size: 18px; }
 .fd-panel p { margin: 2px 0 0; }
 .fd-panel .fd-links { color: var(--muted); }
@@ -26,9 +31,18 @@
 .fd-line { cursor: pointer; }
 .fd-line .casing { stroke: var(--band); stroke-width: 9; fill: none; }
 .fd-line .stroke { stroke-width: 4; fill: none; stroke-linejoin: round; }
+.fd-line .dash { stroke: #f7f8f5; stroke-width: 2; stroke-dasharray: 8 14; fill: none; opacity: .8; }
+.fd-line .dash.is-idle { opacity: 0; }
 .fd-line .hit { stroke: transparent; stroke-width: 14; fill: none; }
 .fd-line.is-lit .stroke { stroke-width: 6.5; }
 .has-focus .fd-line:not(.is-lit) .stroke, .has-focus .fd-line:not(.is-lit) .arrow { opacity: 0.3; }
 .has-focus .fd-item:not(.is-lit):not(.is-active) { opacity: 0.45; }
 .fd :focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
 .fd-item:focus-visible { outline: none; }
+/* Beside an open details panel there is less room and no need to repeat the links */
+@container (max-width: 1130px) {
+  .fd-panel { height: 82px; }
+  .fd-panel > .fd-links { display: none; }
+}
+.work:has(> .side-right:not(.is-closed)) .fd-more { display: none; }
+

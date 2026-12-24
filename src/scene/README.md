@@ -41,4 +41,4 @@ One matte Lambert material for everything; the colour is in the geometry, chosen
 Under 250 draw calls high, 150 low, at any named view (now about 20 to 60). Aim for under 15,000 triangles per major machine in high and a third of that in low: high quality also builds the low version for far away. `view.stats()` shows both.
 
 ## Checks
-`npx vitest run tests/scene.test.ts` and `npx playwright test scene` (`SCENE_URL` for another server). Pictures: `node tools/shots-scene.mjs <folder> item boiler cut:boiler apart:boiler`, then look at them.
+`npx vitest run tests/scene.test.ts` and `npx playwright test scene`. Pictures: `node tools/shots-scene.mjs <folder> item boiler cut:boiler apart:boiler`, then look at them.

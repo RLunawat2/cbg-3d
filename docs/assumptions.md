@@ -278,3 +278,4 @@ These make the live model in `src/sim/` behave sensibly. Almost all are assumed:
 - All biogas mass is taken from the dry solids. In reality some water also reacts.
 - The oxygen in dosing air that reacts with H₂S is counted as leaving in the digestate.
 - S18 (search result only) gives 875 Nm³/h of raw gas for a 5 t/day unit; this model needs 482 Nm³/h. At 55% methane, 875 Nm³/h would make about 9 t/day, so the two do not match. We follow the methane balance.
+- **Shading on the trend charts** is assumed: 10% either side of a normal day for methane and CBG, and pH 7 to 7.5 (S5's best range, see D-06). It helps reading and is not a plant limit.

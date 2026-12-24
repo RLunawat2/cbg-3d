@@ -2,8 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { CONNECTIONS, EQUIPMENT } from '../src/data/equipment';
 
-// The 3D view on its own test page. SCENE_URL picks another server than the usual one.
-const BASE = process.env.SCENE_URL ?? 'http://localhost:5180';
+// The 3D view on its own test page
 const errors = new WeakMap<Page, string[]>();
 
 async function open(page: Page, query: string): Promise<void> {
@@ -11,7 +10,7 @@ async function open(page: Page, query: string): Promise<void> {
   errors.set(page, list);
   page.on('pageerror', (e) => list.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error' || /THREE|WebGL/.test(m.text())) list.push(m.text()); });
-  await page.goto(`${BASE}/dev-scene.html?${query}`);
+  await page.goto(`/dev-scene.html?${query}`);
   await page.waitForFunction(() => window.__ready);
 }
 test.afterEach(({ page }) => { expect(errors.get(page) ?? []).toEqual([]); });

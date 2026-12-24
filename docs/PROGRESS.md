@@ -1,11 +1,11 @@
 # Progress
-**Now:** app shell and readouts (src/ui), connecting the 3D view. **Next:** Stage 4, primary digester. One subagent at a time.
+**Now:** Stage 4, primary digester at final quality, then a separate critic. **Next:** Stage 5a. One subagent at a time; working style ponytail full (least new code, nothing in the spec cut).
 
 | Stage | Status | Commit / notes |
 |---|---|---|
 | 0 Setup | done | tooling, spec, rules |
 | 1 Assumptions, data, flow diagram | done | 127 items, 73 connections, balance closes; shots in `docs/shots/stage1-*.png` |
-| 2 Simulation | engine done and committed; readouts in progress | `src/sim/`, tests in `tests/sim/` |
+| 2 Simulation, app shell and readouts | done | `src/sim/`, `src/ui/`; shots in `docs/shots/stage2-*.png` |
 | 3 Whole plant, pipes, navigation | done | `src/scene/` (read its README.md); shots in `docs/shots/stage3-*.png`; 12-52 draw calls |
 | 4 Primary digester (quality standard) | – | |
 | 5a Feed | – | |
@@ -24,7 +24,7 @@
 - **`src/data/media.ts`** holds the shared colours; **`src/data/content/roles.ts`** has one sentence per item.
 - **`src/data/validate.ts`** checks everything, including pipes against equipment and pipes against pipes. Run it after any layout change.
 - **`src/ui/flowDiagram.ts`**: `mountFlowDiagram(container, { onSelect })` returns `{ select, dispose }`. Box positions are in `flowLayout.ts`. New connections must be drawn or added to `LEFT_OUT` in `tests/flowLayout.test.ts`.
-- Screenshots: `node tools/shots-stage1.mjs`.
+- Screenshots of the app: `node tools/shots-app.mjs [folder] [names]`.
 
 ## How to use the engine (`src/sim/index.ts`)
 ```ts
@@ -66,3 +66,6 @@ Never write to `sim.state`. `readings`, `flows`, `machines`, `valves` and `vesse
 - 3D: the feed delivery route looks like a brown pipe on the road; draw it as a road marking in stage 5a. Vehicles do not move.
 - 3D: foam, crust, leaks and most faults have no visuals yet (stages 4 to 6). Some explanation part keys have no 3D piece yet.
 - 3D: measured on an Intel Arc 140V only; no touch walking.
+- App: the guided tour has a marked place beside Help but is not built (stage 6).
+- App: power cables only say "Power on"; the engine has one total for the gas machines.
+- App: below about 1,410 px wide, or with a side panel open, the flow diagram must be dragged to see all of it.

@@ -72,7 +72,7 @@ export class Labels {
       const hot = l.spec.id === this.hot || l.spec.id === this.hover;
       const on = l.spec.kind === 'item' ? this.equipment : this.pipes;
       l.wanted = this.v.z < 1 && (hot || (on && l.dist < l.spec.range)) && (hot || exposed(l.spec.id));
-      l.priority = hot ? 1000 : l.spec.priority - l.dist * 0.25;
+      l.priority = hot ? 1000 : l.spec.priority - l.dist * 0.15;
       // Behind a machine: selected ones fade, the others make room
       l.hidden = l.wanted && !opened(l.spec.id) && blocked(solids, c.x, c.y, c.z, a.x, a.y + 0.15, a.z, this.ray);
       if (l.hidden && !hot) l.wanted = false;

@@ -32,3 +32,4 @@
 | 29 | 2 | From stage 2 on, subagents run in parallel where their files do not overlap | The user asked for ultracode (many agents at once); each agent owns named folders and only the coordinator commits |
 | 30 | 2 | Explanation part keys (`parts[].key`) are the contract between text and 3D pieces | Lets a panel highlight the piece it describes without mixing text and 3D code |
 | 31 | 2 | Row 29 ended on 24 Dec 2026: back to one subagent at a time | The user turned ultracode off. The app shell agent was paused partway; resume it after the 3D plant is finished |
+| 32 | 2 | Browser tests run on a fresh build (port 5181), not the dev server | One test failed because its page restarted mid-test; the dev server's reload script is the likely cause, not proven |

@@ -7,13 +7,13 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3, // several 3D pages at once is fine; more would crowd the graphics card
   use: {
-    baseURL: 'http://localhost:5180',
+    baseURL: 'http://localhost:5181',
     channel: 'msedge',
     viewport: { width: 1440, height: 900 },
   },
   webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5180',
-    reuseExistingServer: true,
+    // The finished build, because the dev server can reload a page in the middle of a test
+    command: 'npx vite build && npx vite preview',
+    url: 'http://localhost:5181',
   },
 });
