@@ -645,7 +645,11 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       dirty = true;
     },
     setLabels(o) { labels.equipment = o.equipment ?? labels.equipment; labels.pipes = o.pipes ?? labels.pipes; labelPass(true); dirty = true; },
-    setCutaway(id, on) { const u = units.get(id); if (u?.machine.setCutaway) { if (on && u.cutTo === 0) u.machine.turnCut?.(); u.cutTo = on ? 1 : 0; u.autoOpen = false; dirty = true; } },
+    setCutaway(id, on) { const u = units.get(id); if (u?.machine.setCutaway) { if (on && u.cutTo === 0) u.machine.turnCut?.(); u.cutTo = on ? 1 : 0; u.autoOpen = false; dirty = true;
+      // An opening on the far side would show nothing: go round to it
+      const off = cameraAngle() - (u.machine.cutFacing ?? cameraAngle());
+      if (on && rig.mode !== 'walk' && Math.cos(off) < 0.7) flyTo(id);
+    } },
     setExploded(id, amount) { const u = units.get(id); if (u?.machine.setExploded) { u.apartTo = Math.min(1, Math.max(0, amount)); dirty = true; } },
     abilities(id) { const m = units.get(id)?.machine; return { cutaway: !!m?.setCutaway, exploded: !!m?.setExploded, parts: m ? Object.keys(m.parts) : [] }; },
     setFlowFilter(media) { filter = media ? new Set(media) : null; pipes.setFilter(filter); flow.setFilter(filter); refreshGhosts(); dirty = true; },
