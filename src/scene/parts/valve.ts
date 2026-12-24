@@ -3,9 +3,8 @@
  * `body` never moves; `moving` is posed with `pose(object, open)`, open = 0..1, so the learner sees the real position.
  */
 import type * as THREE from 'three';
-import { ball, box, casing, cyl, hoop, isHigh, join, put, revolve, rod } from './geo';
+import { ball, box, casing, cyl, hoop, isHigh, join, prism, put, revolve, rod } from './geo';
 import type { Geo } from './geo';
-import { mix } from './palette';
 import type { Paint } from './palette';
 import { alongX, flange, flangeThickness, pipeRadius } from './pipe';
 
@@ -69,6 +68,20 @@ export function shutdownValve(dn: number): ValveParts {
   };
 }
 
+export function checkValve(dn: number, paint: Paint = 'machineDark'): ValveParts {
+  const r = pipeRadius(dn);
+  const a = r * 0.9 + 0.02;
+  return {
+    body: join(
+      ends(dn), belly(dn, paint, 1.4), put(cyl(r * 1.05, r * 1.6 + 0.05, paint), 0, 0), put(cyl(r * 1.3, 0.025, 'steel'), 0, r * 1.6 + 0.05),
+      put(prism([[-a, -a * 0.35], [a * 0.2, -a * 0.35], [a * 0.2, -a * 0.8], [a, 0], [a * 0.2, a * 0.8], [a * 0.2, a * 0.35], [-a, a * 0.35]], 0.012, 'safety'), 0, r * 1.6 + 0.082, 0, -Math.PI / 2),
+    ),
+    drive: join(),
+    moving: join(rod([0, 0, 0], [0, 0, 0.07], 0.012, 'stainless', 6), put(box(0.022, 0.15, 0.02, 'safety'), 0, -0.14, 0.07)),
+    pose: (o, open) => { o.position.set(-r * 0.7, r * 1.05, r * 1.35); o.rotation.z = open * 1.1; },
+  };
+}
+
 /** Spring safety valve, standing on its inlet at y = 0, about `h` tall, blowing out along +x. */
 export function reliefValve(h: number, paint: Paint = 'fire'): Geo {
   const r = h * 0.14;
@@ -87,16 +100,5 @@ export function breakaway(dn: number): Geo {
   return join(front, back, alongX(revolve([[r * 1.5, -0.02], [r * 1.5, 0.02]], 'warnRed')));
 }
 
-/** Flame arrestor: a wide housing full of thin metal strips, between two cones. */
-export function flameArrestor(dn: number, length: number): Geo {
-  const [r, h] = [pipeRadius(dn), length / 2];
-  const R = Math.min(h * 0.95, r * 2.6 + 0.06);
-  return join(
-    ends(dn, h),
-    alongX(revolve([[r, -h], [r, -h * 0.75], [R * 0.92, -h * 0.35], [R * 0.92, h * 0.35], [r, h * 0.75], [r, h]], mix('machine', 'steel', 0.4))),
-    ...[-1, 1].map((s) => put(alongX(cyl(R * 1.08, 0.03, 'steelDark')), s * h * 0.35 - 0.015)),
-    ...(isHigh() ? Array.from({ length: 6 }, (_, i) => { const a = (i * Math.PI) / 3; return rod([-h * 0.42, R * Math.cos(a), R * Math.sin(a)], [h * 0.42, R * Math.cos(a), R * Math.sin(a)], 0.012, 'galvanised', 6); }) : []),
-  );
-}
 /** Round knob, for doors and drains. */
 export const knob = (r: number, paint: Paint = 'steelDark'): Geo => ball(r, paint);

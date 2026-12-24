@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import type { Vec3 } from '../../data/equipment';
 import { roundCorners } from '../core/route';
-import { MAT, WedgeCut, join, mix, nozzle, pipeRadius, pipeRun, pond, ripple, shade, sheet } from '../parts';
+import { MAT, WedgeCut, chance, isHigh, join, mix, nozzle, pipeRadius, pipeRun, place, pond, ripple, shade, sheet } from '../parts';
 import type { Geo, Paint } from '../parts';
 import type { BuildContext, FrameContext, Machine, Role } from './types';
 
@@ -30,6 +30,7 @@ export interface FinishOptions {
   update?: (ctx: FrameContext) => void;
   labelAnchor?: Vec3;
   shapes?: Machine['shapes'];
+  focus?: Machine['focus'];
   enclosed?: boolean;
   through?: boolean;
   dispose?: () => void;
@@ -136,6 +137,28 @@ export class Kit {
     };
   }
 
+  /**
+   * Drops or lumps that travel through the open machine. path(u, i, at) writes where piece i is at u = 0 (start) to 1 (end).
+   * Returns run(step, amount): how far to move them on, as a share of the path, and how much there is, 0..1.
+   */
+  swarm(key: string, geo: Geo, count: number, size: number, path: (u: number, i: number, at: [number, number, number]) => void, o: AddOptions = {}): (step: number, amount: number) => void {
+    const n = isHigh() ? count : Math.ceil(count / 2);
+    const m = this.add(key, geo, { role: 'inside', ...o, count: n }) as THREE.InstancedMesh;
+    const at: [number, number, number] = [0, 0, 0];
+    let gone = 0;
+    return (step, amount) => {
+      m.visible = amount > 0.01;
+      if (!m.visible) return;
+      gone = (gone + step) % 1;
+      for (let i = 0; i < n; i++) {
+        const u = ((i + 0.8 * chance(i, 21)) / n + gone) % 1;
+        path(u, i, at);
+        place(m, i, at[0], at[1], at[2], size * (0.7 + 0.6 * chance(i, 22)) * Math.min(1, amount) * Math.min(1, u * 12, (1 - u) * 12));
+      }
+      m.instanceMatrix.needsUpdate = true;
+    };
+  }
+
   /** Default way apart for machines that list no travel of their own: every part moves out from the middle and up. */
   private spread(): void {
     const c = new THREE.Vector3();
@@ -185,6 +208,7 @@ export class Kit {
       ...(this.moves.length ? { setExploded: (t: number) => { for (const m of this.moves) m.o.position.copy(m.home).addScaledVector(m.by, Math.max(0, t - m.after) / (1 - m.after)); } } : {}),
       ...(o.update ? { update: o.update } : {}),
       ...(o.shapes ? { shapes: o.shapes } : {}),
+      ...(o.focus ? { focus: o.focus } : {}),
       ...(o.enclosed ? { enclosed: true } : {}),
       ...(o.through ? { through: true } : {}),
       dispose: () => { cut?.dispose(); o.dispose?.(); },

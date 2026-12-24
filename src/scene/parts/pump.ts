@@ -1,5 +1,5 @@
 /** Pumps with their motor and base. Each stands on y = 0, centred in x and z. */
-import { box, casing, cyl, isHigh, join, put, repeat, revolve } from './geo';
+import { box, casing, cyl, faces, isHigh, join, prism, put, repeat, revolve } from './geo';
 import type { Geo } from './geo';
 import type { Paint } from './palette';
 import { alongX } from './pipe';
@@ -32,3 +32,42 @@ export function finnedCylinder(r: number, h: number, paint: Paint): Geo {
   return join(cyl(r * 0.8, h, paint), ...Array.from({ length: n }, (_, i) => put(cyl(r, h * 0.05, paint), 0, h * (0.12 + (0.7 * i) / (n - 1)))), put(casing(r * 1.7, h * 0.14, r * 1.7, paint, 0.01), 0, h * 0.9));
 }
 export const gaugeBoard = (w: number, h: number): Geo => join(casing(w, h, 0.04, 'claddingDark', 0.01), repeat(put(cyl(h * 0.24, 0.02, 'white'), 0, 0, 0, Math.PI / 2), [[-w * 0.28, h * 0.5, 0.02], [w * 0.28, h * 0.5, 0.02]]));
+
+type Outline = ReadonlyArray<readonly [number, number]>;
+/** Closed outline in the x-y plane, listed anticlockwise, moved inward by d. */
+function inset(line: Outline, d: number): Array<[number, number]> {
+  const left = (a: readonly [number, number], b: readonly [number, number]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(a[1] - b[1]) / l, (b[0] - a[0]) / l] as const; };
+  return line.map((p, i) => {
+    const [u, v] = [left(line[(i + line.length - 1) % line.length]!, p), left(p, line[(i + 1) % line.length]!)];
+    const k = d / Math.max(0.3, 1 + u[0] * v[0] + u[1] * v[1]);
+    return [p[0] + (u[0] + v[0]) * k, p[1] + (u[1] + v[1]) * k];
+  });
+}
+/** Hollow housing with this outline and a wall t thick, from z0 to z1, open at both ends. `rim` paints the ends, which show once a cover is off. */
+export function hollow(line: Outline, t: number, z0: number, z1: number, paint: Paint, rim: Paint = paint): Geo {
+  const inner = inset(line, t);
+  const ring = line.map((_, i) => [i, (i + 1) % line.length] as const);
+  const at = (p: readonly [number, number], z: number) => [p[0], p[1], z] as const;
+  return join(
+    faces(ring.flatMap(([a, b]) => [[at(line[a]!, z0), at(line[b]!, z0), at(line[b]!, z1), at(line[a]!, z1)] as const, [at(inner[b]!, z0), at(inner[a]!, z0), at(inner[a]!, z1), at(inner[b]!, z1)] as const]), paint),
+    faces(ring.flatMap(([a, b]) => [[at(line[a]!, z1), at(line[b]!, z1), at(inner[b]!, z1), at(inner[a]!, z1)] as const, [at(line[b]!, z0), at(line[a]!, z0), at(inner[a]!, z0), at(inner[b]!, z0)] as const]), rim),
+  );
+}
+/**
+ * Snail-shaped pump casing round the z axis, seen from +z: it widens anticlockwise from r0 by `grow` and leaves at the bottom towards +x.
+ * The middle of the outlet is voluteExit() below the axis.
+ */
+export function volute(r0: number, grow: number, out: number, t: number): Outline {
+  const n = isHigh() ? 32 : 16;
+  const start = 0.35; // blunt tongue between the wheel and the outlet
+  const round = Array.from({ length: n + 1 }, (_, i): [number, number] => { const a = start + ((Math.PI * 2 - start) * i) / n; const r = r0 + (grow * i) / n; return [r * Math.sin(a), -r * Math.cos(a)]; });
+  return [...round, [out, -r0 - grow], [out, -r0 - 2 * t], [r0 * Math.sin(start), -r0 - 2 * t]];
+}
+export const voluteExit = (r0: number, grow: number, t: number): number => r0 + grow / 2 + t;
+/** Pump wheel round the z axis: back plate at -z and curved blades that trail when it turns anticlockwise. Its open side faces +z. */
+export function runner(r: number, w: number, blades: number, paint: Paint): Geo {
+  const n = isHigh() ? 7 : 3;
+  const edge = (side: number) => Array.from({ length: n + 1 }, (_, i): [number, number] => { const [q, a] = [r * (0.3 + (0.7 * i) / n), (-1.1 * i) / n]; return [q * Math.cos(a) - side * r * 0.035 * Math.sin(a), q * Math.sin(a) + side * r * 0.035 * Math.cos(a)]; });
+  const blade = prism([...edge(-1), ...edge(1).reverse()], w, paint);
+  return join(put(cyl(r, w * 0.16, paint), 0, 0, -w * 0.66, Math.PI / 2), put(cyl(r * 0.24, w * 0.9, 'steelDark', r * 0.14), 0, 0, -w * 0.5, Math.PI / 2), ...Array.from({ length: blades }, (_, i) => put(blade.clone(), 0, 0, 0, 0, 0, (2 * Math.PI * i) / blades)));
+}

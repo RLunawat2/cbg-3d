@@ -61,7 +61,7 @@ export function itemPanel(app: App): Panel {
     const box = h('div', { class: 'view-buttons' });
     box.append(button(app.store.state.view === 'plant' ? 'Fly to it' : plant ? 'See it in 3D' : 'Show on the diagram', () => app.flyTo(id), { class: 'btn' }, icon('fly')));
     const can = plant?.abilities(id);
-    if (!can?.cutaway) return box; // valves and meters without an inside to show
+    if (!can?.cutaway && !can?.exploded) return box; // valves and meters without an inside to show
     const sliderId = newId('apart');
     const cut = button('Cutaway', () => { app.setOpened(id, { cutaway: !app.opened(id).cutaway }); sync(); }, { class: 'btn toggle', title: 'Opens one side, so you can look inside' }, icon('part'));
     const apart = h('input', { type: 'range', id: sliderId, min: 0, max: 100, step: 1 });
@@ -78,7 +78,7 @@ export function itemPanel(app: App): Panel {
       setAttr(apart, 'aria-valuetext', text);
     };
     sync();
-    box.append(cut);
+    if (can.cutaway) box.append(cut);
     if (can.exploded) box.append(h('div', { class: 'apart' }, h('label', { for: sliderId, text: 'Take apart' }), h('div', { class: 'range' }, apart), amount));
     return box;
   }

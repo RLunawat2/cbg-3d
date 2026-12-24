@@ -29,11 +29,14 @@ Options of `k.add`:
 - `k.liquid(key, R, paint)` returns `setLevel(y, frame)`: surface plus cut faces for a round tank; pass the frame and the surface moves.
 - `k.section(key, sheet([[r, y], ...], paint))`: a flat piece on both cut faces, to show wall layers or thickness. `k.edges(key)` gives the two frames themselves (x outward, y up), for anything that moves on a cut face.
 - `count`: many copies in one draw call. Set them each frame with `place()` (or `lay()` for flat pieces), then `instanceMatrix.needsUpdate = true`.
+- `k.swarm(key, geo, count, size, path)`: drops or lumps along a path; call what it returns in `update` with a step taken from the engine.
 - `k.label(key, at, on)`: where the name of the part points. Put it on the side that faces the opening: a name only shows while the camera can really see its point. Give several points and the first one in sight is used. Names come from the explanation, and stand by themselves in a column on each side of the open machine.
 
 `finish({ through: true })`: for sensors and pipes that go through the wall or roof of their parent. Selecting them opens the parent with a cut face right beside them. Items mounted on a sector that is cut away disappear with it.
 
 `finish({ shapes })`: rough boxes and cylinders for picking, label hiding and camera choice. The default is the item's full box, which is wrong for open frames.
+
+`finish({ focus })`: the box that fly-to frames once the machine is open, for a small press on a tall frame. Hollow items on a pipe (`HOLLOW` in `pipes.ts`) get a gap in the pipe, so their inside shows.
 
 ## Parts
 Shapes stand on y = 0 (`box casing cyl revolve dome`), move with `put`, point with `aim`, merge with `join` (which uses up its inputs). Pipe pieces and valves lie along x. `revolve` takes a profile listed bottom to top. Detail follows quality by itself through `around(r)` and `isHigh()`.

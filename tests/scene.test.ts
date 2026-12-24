@@ -141,6 +141,7 @@ describe('machines', () => {
     // Finished machines. Stage 5 adds its own until every item is here
     const finished = ['primary-digester', 'agitator-p1', 'agitator-p2', 'agitator-p3', 'primary-heating-coils', 'pvrv-primary', 'tt-primary', 'ph-primary', 'lt-primary', 'pt-primary',
       ...EQUIPMENT.filter((i) => i.section === 'feed' || i.type === 'valve-isolation' || i.type === 'valve-check' || i.id === 'ft-recycle').map((i) => i.id)];
+    finished.push(...EQUIPMENT.filter((i) => ['digestate', 'safety'].includes(i.section) && !i.type.startsWith('valve-') && i.type !== 'instrument').map((i) => i.id)); // stage 5d
     const text = { ...feed, ...digestion, ...cleaning, ...upgrading, ...dispatch, ...digestate, ...safety };
     const missing = EQUIPMENT.flatMap((i) => {
       const { parts } = machines.get(i.id)!;

@@ -168,7 +168,7 @@ const ITEMS: Readonly<Record<string, Maker>> = {
     return [v('Active alarms', n, '', n ? 'warn' : 'ok'), v('CBG output', w.readings.cbgRate, 'kg/day'), v('Electricity', w.readings.power, 'kW')];
   },
   'esd-panel': (w) => [v('State', w.state.esd ? 'Shutdown active' : 'Ready', '', w.state.esd ? 'alarm' : 'ok'), ...(w.state.esd ? [v('Started by', w.state.esdCause === 'gas' ? 'Gas detector' : 'Operator')] : [])],
-  'electrical-panel': (w) => [v('Electricity used', w.readings.power, 'kW')],
+  'electrical-panel': (w) => [v('Electricity used', w.readings.power, 'kW'), ...(w.state.causes.primaryAgitatorsFailed ? [v('Switched off by its breaker', 'Primary digester agitators', '', 'alarm')] : [])],
   'fire-water-tank': () => [v('Water in reserve', d('fireWaterVolume'), 'm³')],
   'fire-pump': () => [v('State', 'Ready, not running')],
   'ft-raw-gas': (w) => [flow(w, 'rawGas', 'Raw biogas')],

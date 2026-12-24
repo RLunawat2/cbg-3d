@@ -267,7 +267,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const [dx, dz] = parent ? [u.item.position[0] - parent.item.position[0], u.item.position[2] - parent.item.position[2]] : [0, 0];
     const inGap = !!parent && Math.hypot(dx, dz) > 2 && !!parent.machine.removes?.(dx, dz);
     const hidden = u.machine.enclosed ? !(parent && isOpen(parent)) : inGap && u.item.id !== selected;
-    u.covered = !!u.machine.enclosed && !!parent && parent.cut > 0.5 && !inGap && Math.hypot(dx, dz) > 2;
+    u.covered = !!u.machine.enclosed && parent?.item.shape === 'cyl' && parent.cut > 0.5 && !inGap && Math.hypot(dx, dz) > 2;
     if (u.covered && !u.ghost.length) makeGhost(u, parent!);
     u.live = live;
     u.inside = inside;
@@ -353,10 +353,11 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   function leaveWalk(): void { if (rig.leaveWalk()) options.onMode?.('orbit'); }
 
   function flyTo(id: string): void {
-    const b = boundsOf(id);
+    const u = units.get(id);
+    const focus = u && (u.cutTo > 0 || u.apartTo > 0) ? u.machine.focus : undefined;
+    const b = focus ? shapeBounds(siteShapes(u!.item, { ...u!.machine, shapes: [focus] })[0]!, emptyBounds()) : boundsOf(id);
     if (!b) return;
     leaveWalk();
-    const u = units.get(id);
     if (u && (u.apartTo > 0 || u.machine.through)) {
       // Make room for the pieces where they will be, or for what reaches into the tank
       u.machine.setExploded?.(ease(u.apartTo));
@@ -365,7 +366,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       // Of something very long, like pipes all round a tank, the part near its connections is enough
       const near = u.apartTo > 0 ? Infinity : 4;
       const { minX, minY, minZ, maxX, maxY, maxZ } = b;
-      growBounds(b, Math.max(real.min.x, minX - near), Math.max(real.min.y, minY - near), Math.max(real.min.z, minZ - near));
+      growBounds(b, Math.max(real.min.x, minX - near), Math.max(real.min.y, minY - (focus ? 0 : near)), Math.max(real.min.z, minZ - near));
       growBounds(b, Math.min(real.max.x, maxX + near), Math.min(real.max.y, maxY + near), Math.min(real.max.z, maxZ + near));
     }
     const family = new Set([id, u?.item.parentId, ...(u ? (children.get(id) ?? []).map((c) => c.id) : [])]);
@@ -560,7 +561,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       const { statics, moving, inside } = u.meshes;
       const shown = (m: THREE.Mesh): boolean => { for (let n: THREE.Object3D | null = m; n && n !== plant; n = n.parent) if (!n.visible) return false; return solidPiece(m); };
       return ![...statics, ...moving, ...inside].some((m) => shown(m) && between(m))
-        && ![...units.values()].some((o) => o !== u && o !== own && !o.item.parentId && !o.item.inline && o.radius > 1.4 && blocked(o.shapes, from.x, from.y, from.z, at.x, at.y, at.z, ray));
+        && ![...units.values()].some((o) => o !== u && o !== own && o.item.id !== own.item.parentId && !o.item.parentId && !o.item.inline && o.radius > 1.4 && blocked(o.shapes, from.x, from.y, from.z, at.x, at.y, at.z, ray));
     },
   };
   /** Does the camera look into the opening of this machine? */

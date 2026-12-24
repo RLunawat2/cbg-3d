@@ -261,7 +261,7 @@ item('dispatch', 'cascade-truck', 'Cylinder delivery truck', 'vehicle', [62, 0, 
 
 // ---- Digestate (north, at the back)
 item('digestate', 'digestate-pump', 'Digestate pump', 'pump', [16, 0, -31.5], [1, 1, 2], { tag: 'P-601', ports: { in: p(0, 0.6, 1, S), out: p(0, 0.6, -1, N), power: p(-0.5, 0.3, 0, W) } });
-item('digestate', 'separator', 'Digestate separator', 'separator', [22, 0, -38], [3, 9, 2.4], { tag: 'SP-601', major: true, ports: { in: p(0, 8.2, 1.2, S), solids: p(-1.5, 6.4, 0, W), liquid: p(1.5, 6, 0, E) } });
+item('digestate', 'separator', 'Digestate separator', 'separator', [22, 0, -38], [3, 9, 2.4], { tag: 'SP-601', major: true, ports: { in: p(0.55, 8.2, -1.2, N), solids: p(-1.5, 6.4, 0, W), liquid: p(1.5, 6, 0, E) } });
 item('digestate', 'solids-store', 'Digestate solids store', 'store', [8, 0, -40], [14, 5, 10], { tag: 'BK-601', ports: { in: p(7, 3.4, 2, E) } });
 item('digestate', 'liquid-tank', 'Digestate liquid tank', 'tank', [40, 0, -39], [2 * RL, 6.5, 2 * RL], {
   tag: 'TK-601', shape: 'cyl', major: true,
@@ -275,7 +275,7 @@ item('safety', 'flare', 'Emergency flare', 'flare', [72, 0, -42], [1.6, 8, 1.6],
 item('safety', 'control-room', 'Control room', 'building', [-20, 0, 40], [10, 3.6, 6], {
   tag: 'CR-701', ports: { gasOut: p(0, 0.2, -3, N), gasIn: p(0, 0.2, 3, S), esdOut: p(2, 0.2, -3, N), esdIn: p(2, 0.2, 3, S), power: p(5, 0.2, 0, E) },
 });
-item('safety', 'esd-panel', 'Emergency shutdown panel', 'panel', [-20, 0, 41.5], [1.6, 2, 0.6], { tag: 'ESD-700', parentId: 'control-room', major: true });
+item('safety', 'esd-panel', 'Emergency shutdown panel', 'panel', [-23.9, 0, 37.55], [1.6, 2, 0.6], { tag: 'ESD-700', parentId: 'control-room', major: true });
 item('safety', 'electrical-panel', 'Electrical panel room', 'panel', [-6, 0, 40], [8, 3.5, 5], {
   tag: 'MCC-701', major: true,
   ports: { control: p(-4, 0.2, 0, W), feed: p(-3, 0.2, -2.5, N), digester: p(-1, 0.2, -2.5, N), upgrading: p(1, 0.2, -2.5, N), digestate: p(2, 0.2, -2.5, N), dispatch: p(3, 0.2, -2.5, N), fire: p(4, 0.2, 0, E) },
@@ -470,7 +470,7 @@ line('cascade-to-filling', 'CBG to filling point', 'cbg-cascade.out', 'filling-p
 line('filling-hose', 'Filling hose', 'filling-point.hose', 'cascade-truck.fill', 'biomethane', 15, 'fillGas', { on: [['breakaway-coupling', 1]], kind: 'hose' });
 // Digestate
 line('digestate-outlet', 'Digestate to pump', 'secondary-digester.out', 'digestate-pump.in', 'digestate', 200, 'digestate', { path: 'z-29.4 y0.6', on: [['v-digestate', 0.7]] });
-line('digestate-to-separator', 'Digestate to separator', 'digestate-pump.out', 'separator.in', 'digestate', 150, 'digestate', { path: 'z-34 x22 y8.2' });
+line('digestate-to-separator', 'Digestate to separator', 'digestate-pump.out', 'separator.in', 'digestate', 150, 'digestate', { path: 'z-34 x24.3 y8.2 z-40.4 x22.55' });
 line('separator-solids', 'Separated solids to store', 'separator.solids', 'solids-store.in', 'digestate-solids', 400, 'separatedSolids', { path: 'x17 y3.4', kind: 'conveyor' });
 line('separator-liquid', 'Separated liquid to tank', 'separator.liquid', 'liquid-tank.in', 'digestate', 200, 'separatedLiquid', { path: 'x25 y2.6 z-39' });
 line('recycle-suction', 'Liquid to recycle pump', 'liquid-tank.recycle', 'recycle-pump.in', 'recycle-liquid', 150, 'recycle');

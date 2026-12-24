@@ -223,5 +223,5 @@ export const magneticMeter: MachineBuilder = (ctx) => {
 };
 /** These hold their own piece of the pipe, so the line is drawn with a gap there: half its length, or 0 */
 export const holdsPipe = (item: { readonly id: string; readonly type: string }, dn: number): number =>
-  item.type === 'valve-isolation' || item.type === 'valve-check' ? valveHalf(dn) : METERS.has(item.id) ? METER_HALF : 0;
+  item.type === 'valve-isolation' || item.type === 'valve-check' ? valveHalf(dn) : item.type === 'flame-arrestor' ? 0.3 : METERS.has(item.id) ? METER_HALF : 0;
 const METERS = new Set(['ft-feed', 'ft-recycle']);
