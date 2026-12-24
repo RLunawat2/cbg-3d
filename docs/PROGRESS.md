@@ -1,12 +1,12 @@
 # Progress
-**Now:** running in parallel: app shell and readouts (src/ui), 3D plant (src/scene), explanations (src/data/content/explain). **Next:** Stage 4.
+**Now:** app shell and readouts (src/ui), connecting the 3D view. **Next:** Stage 4, primary digester. One subagent at a time.
 
 | Stage | Status | Commit / notes |
 |---|---|---|
 | 0 Setup | done | tooling, spec, rules |
 | 1 Assumptions, data, flow diagram | done | 127 items, 73 connections, balance closes; shots in `docs/shots/stage1-*.png` |
 | 2 Simulation | engine done and committed; readouts in progress | `src/sim/`, tests in `tests/sim/` |
-| 3 Whole plant, pipes, navigation | in progress | |
+| 3 Whole plant, pipes, navigation | done | `src/scene/` (read its README.md); shots in `docs/shots/stage3-*.png`; 12-52 draw calls |
 | 4 Primary digester (quality standard) | – | |
 | 5a Feed | – | |
 | 5b Digestion rest + cleaning | – | |
@@ -63,3 +63,6 @@ Never write to `sim.state`. `readings`, `flows`, `machines`, `valves` and `vesse
 - Layout: let-down gas and vacuum gas from the VPSA share one off-gas line; many real plants use two.
 - Layout: the CBG cascade has a hand shut-off valve but no automatic shutdown valve on its outlet, and it fills trucks as if by a single bank. The explanation text says so.
 - Layout: the scrubber's fresh water and used liquid pipes are left out; the text says so.
+- 3D: the feed delivery route looks like a brown pipe on the road; draw it as a road marking in stage 5a. Vehicles do not move.
+- 3D: foam, crust, leaks and most faults have no visuals yet (stages 4 to 6). Some explanation part keys have no 3D piece yet.
+- 3D: measured on an Intel Arc 140V only; no touch walking.

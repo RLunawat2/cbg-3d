@@ -1,0 +1,44 @@
+# 3D view: how it works and how to add a machine
+
+`createPlantView(container, options)` in `index.ts` is the only thing the app uses; its types are in `api.ts`. The view reads the simulation and never steps or changes it: do `sim.step()` in `onFrame`. Try things on `/dev-scene.html` (`?view=cleaning ?select=boiler ?cut=boiler&apart ?quality=low ?paused ?reduced`).
+
+| Folder / file | What |
+|---|---|
+| `core/` | pure numbers, unit-tested: routes, picking shapes, camera side, walking, labels, pipe posts |
+| `parts/` | shared pieces: every function returns one painted geometry (or a few, when something turns) |
+| `machines/` | one builder per machine, `index.ts` is the registry, `kit.ts` the helper, `types.ts` the contract |
+| `pipes.ts` `flow.ts` | all connections, and the moving markers |
+| `batch.ts` | merges still pieces so the whole plant costs about 20 draw calls |
+| `site.ts` `nav.ts` `labels.ts` `highlight.ts` | surroundings, camera, names, outlines |
+
+## Units and axes
+Metres. x = east, y = up, z = south. A builder works in the item's own frame: origin at the centre of its base. Never position or turn `group`: the view does that. Items on a pipe use `onPipe()` in `inline.ts`: there x runs along the flow and the origin is on the pipe axis.
+
+## Adding or replacing a machine
+1. Write `export const myMachine: MachineBuilder = (ctx) => { const k = new Kit(ctx); ...; return k.finish({...}); }` in the section file, and change its line in `machines/index.ts` (an id wins over a type).
+2. `k.add('part-key', geometry, options)`. Keys must be the `parts[].key` of `src/data/content/explain`; the panel uses them for `highlightPart`. `k.alias(have, ...names)` gives a piece more names.
+3. `k.lead(part, port, points)` makes a flange exactly at the port with pipework into the body. **Every pipe port needs one**; a test checks it.
+4. Read sizes and ports from `ctx.item`, pipe sizes from `ctx.lines[port].dn`, never type them again.
+
+Options of `k.add`:
+- `role`: *(none)* = never moves by itself, merged. `'moving'` = turns; own draw call when near, merged at rest when far. `'always'` = own draw call at any distance (levels, flames): use sparingly. `'inside'` = only drawn while the machine is open, exploded, or its parent is open; free otherwise.
+- `shell: true`: outer piece that the cutaway slices. Set `cutFacing` (0 = east, PI/2 = south), `cutAngle`, `cutCentre` in `finish`. Children of an open machine (agitators, coils) show by themselves; the view can turn the cut toward a child.
+- `explode: [x, y, z]`: travel when taken apart. `k.explode(key, by)` moves a whole part; use this for pieces that `update` also positions. A major machine with no travel at all gets a rough default.
+- `k.liquid(key, R, paint)` returns `setLevel(y)`: surface plus cut faces for a round tank.
+
+`finish({ shapes })`: rough boxes and cylinders for picking, label hiding and camera choice. The default is the item's full box, which is wrong for open frames.
+
+## Parts
+Shapes stand on y = 0 (`box casing cyl revolve dome`), move with `put`, point with `aim`, merge with `join` (which uses up its inputs). Pipe pieces and valves lie along x. `revolve` takes a profile listed bottom to top. Detail follows quality by itself through `around(r)` and `isHigh()`.
+
+## Materials and colour
+One matte Lambert material for everything; the colour is in the geometry, chosen from `PALETTE` or from `MEDIA[...].colour` for anything that carries a medium. `MAT.glass` for see-through pieces. A private material costs a draw call and must be freed in `dispose`. No shiny, glowing or pure white/black surfaces.
+
+## Animation
+`update({ dt, time, sim, speed, open })` runs every frame that is not paused; `dt` is 0 when paused, so multiply everything by it. Turn shafts at `speed * SPIN.slow|medium|fast`, never at true rpm. Ease towards new values, never jump or flash. Do not create objects in `update`.
+
+## Budget
+Under 250 draw calls high, 150 low, at any named view (now about 20 to 60). Aim for under 15,000 triangles per major machine in high and a third of that in low: high quality also builds the low version for far away. `view.stats()` shows both.
+
+## Checks
+`npx vitest run tests/scene.test.ts` and `npx playwright test scene` (`SCENE_URL` for another server). Pictures: `node tools/shots-scene.mjs <folder> item boiler cut:boiler apart:boiler`, then look at them.

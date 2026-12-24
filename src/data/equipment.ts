@@ -208,9 +208,9 @@ item('digestion', 'gas-holder', 'Gas holder', 'gas-holder', [48, 0, -18], [2 * R
   tag: 'GH-201', shape: 'cyl', major: true,
   ports: { in1: wallEW(RH, -2, 0.6, W), in2: wallEW(RH, 2, 0.6, W), out: wallNS(RH, 0, 0.6, S), return: wallNS(RH, 5, 0.6, S), flare: wallEW(RH, 0, 0.6, E) },
 });
-item('digestion', 'pvrv-holder', 'Gas holder relief valve', 'pvrv', [43, 0.5, -11.5], [0.8, 1.4, 0.8], { tag: 'PVRV-203', parentId: 'gas-holder' });
+item('digestion', 'pvrv-holder', 'Gas holder relief valve', 'pvrv', [42, 0.5, -10.2], [0.8, 1.4, 0.8], { tag: 'PVRV-203', parentId: 'gas-holder' });
 item('digestion', 'lt-holder', 'Gas holder level meter', 'instrument', [48, 13.2, -18], [0.4, 0.3, 0.4], { tag: 'LT-203', parentId: 'gas-holder' });
-item('digestion', 'pt-holder', 'Gas holder pressure meter', 'instrument', [54.5, 0.6, -13], [0.3, 0.5, 0.3], { tag: 'PT-203', parentId: 'gas-holder' });
+item('digestion', 'pt-holder', 'Gas holder pressure meter', 'instrument', [55.4, 0.6, -12.3], [0.3, 0.5, 0.3], { tag: 'PT-203', parentId: 'gas-holder' });
 
 // ---- Gas cleaning (row along z = 3, east of the digesters)
 item('cleaning', 'condensate-trap', 'Condensate trap', 'trap', [37, 0, 3], [1.2, 1.8, 1.2], { tag: 'KO-301', shape: 'cyl', major: true, ports: { in: wallNS(0.6, 0, 0.6, N), out: wallEW(0.6, 0, 1.4, E), drain: wallNS(0.6, 0, 0.25, S) } });
