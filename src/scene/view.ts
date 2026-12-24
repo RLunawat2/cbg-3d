@@ -352,10 +352,11 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   function leaveWalk(): void { if (rig.leaveWalk()) options.onMode?.('orbit'); }
 
   function flyTo(id: string): void {
-    const b = boundsOf(id);
+    const u = units.get(id);
+    const focus = u && (u.cutTo > 0 || u.apartTo > 0) ? u.machine.focus : undefined;
+    const b = focus ? shapeBounds(siteShapes(u!.item, { ...u!.machine, shapes: [focus] })[0]!, emptyBounds()) : boundsOf(id);
     if (!b) return;
     leaveWalk();
-    const u = units.get(id);
     if (u && (u.apartTo > 0 || u.machine.through)) {
       // Make room for the pieces where they will be, or for what reaches into the tank
       u.machine.setExploded?.(ease(u.apartTo));
@@ -364,7 +365,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       // Of something very long, like pipes all round a tank, the part near its connections is enough
       const near = u.apartTo > 0 ? Infinity : 4;
       const { minX, minY, minZ, maxX, maxY, maxZ } = b;
-      growBounds(b, Math.max(real.min.x, minX - near), Math.max(real.min.y, minY - near), Math.max(real.min.z, minZ - near));
+      growBounds(b, Math.max(real.min.x, minX - near), Math.max(real.min.y, minY - (focus ? 0 : near)), Math.max(real.min.z, minZ - near));
       growBounds(b, Math.min(real.max.x, maxX + near), Math.min(real.max.y, maxY + near), Math.min(real.max.z, maxZ + near));
     }
     const family = new Set([id, u?.item.parentId, ...(u ? (children.get(id) ?? []).map((c) => c.id) : [])]);

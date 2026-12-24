@@ -57,6 +57,8 @@ export interface Machine {
   update?(ctx: FrameContext): void;
   /** Rough solid shapes, local, used for picking, for hiding labels and for finding a clear camera side. Default: the item's box or cylinder */
   readonly shapes?: readonly Shape[];
+  /** The part of a tall machine worth looking at once it is open; fly-to frames this instead of the whole */
+  readonly focus?: Shape;
   /** True when the item sits inside its closed parent: hidden and not pickable until the parent opens */
   readonly enclosed?: boolean;
   /** True when the item goes through the wall or roof of its parent: selecting it opens the parent right beside it */
