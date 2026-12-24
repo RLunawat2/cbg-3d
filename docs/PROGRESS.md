@@ -60,3 +60,6 @@ Never write to `sim.state`. `readings`, `flows`, `machines`, `valves` and `vesse
 - Equipment sizes not listed in `assumptions.md` are assumed typical sizes.
 - The diagram leaves out drains, instrument air, cables, the fire main, and most instruments; a note on it says so in general terms.
 - Pipe supports and the pipe rack structure are not in the data; Stage 3 should add them along routes at about 5 m.
+- Layout: let-down gas and vacuum gas from the VPSA share one off-gas line; many real plants use two.
+- Layout: the CBG cascade has a hand shut-off valve but no automatic shutdown valve on its outlet, and it fills trucks as if by a single bank. The explanation text says so.
+- Layout: the scrubber's fresh water and used liquid pipes are left out; the text says so.

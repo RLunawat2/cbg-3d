@@ -754,7 +754,7 @@ export const digestion: ExplanationSet = {
     ],
     ifRemoved: 'If the flame blew out, biogas would keep pouring into the hot boiler. It would mix with air, and the next spark could make the boiler explode.',
     learnMore: [
-      { title: 'It works together with the flame arrestor', text: 'The flame arrestor just before this valve stops a flame from travelling back along the pipe. This valve stops gas from travelling forward when there is no flame. One guards the pipe, and the other guards the boiler.' },
+      { title: 'It works together with the flame arrestor', text: 'The flame arrestor just after this valve stops a flame from travelling back along the pipe. This valve stops gas from travelling forward when there is no flame. One guards the pipe, and the other guards the boiler.' },
     ],
   },
 };

@@ -217,8 +217,8 @@ item('cleaning', 'condensate-trap', 'Condensate trap', 'trap', [37, 0, 3], [1.2,
 item('cleaning', 'biogas-blower', 'Biogas blower', 'blower', [42, 0, 3], [2, 1.5, 1.4], { tag: 'B-301', major: true, ports: { in: p(-1, 0.8, 0, W), out: p(1, 1.1, 0, E) } });
 item('cleaning', 'h2s-scrubber', 'H2S scrubber', 'scrubber', [48, 0, 3], [2, 7, 2], { tag: 'SC-301', shape: 'cyl', major: true, ports: { in: wallEW(1, 0, 1.1, W), out: wallEW(1, 0, 6.5, E), fuel: wallNS(1, 0, 5.5, S) } });
 item('cleaning', 'scrubber-pump', 'Scrubber circulation pump', 'pump', [48.6, 0, 4.4], [0.9, 0.6, 0.5], { tag: 'P-301', parentId: 'h2s-scrubber' });
-item('cleaning', 'gas-cooler', 'Gas cooler', 'heat-exchanger', [53.5, 0, 3], [2.4, 1.8, 1.2], { tag: 'E-301', major: true, ports: { in: p(-1.2, 1.1, 0, W), out: p(1.2, 1.1, 0, E), cwIn: p(-0.6, 0.6, -0.6, N), cwOut: p(0.6, 0.6, -0.6, N), drain: p(0, 0.25, 0.6, S) } });
-item('cleaning', 'chiller', 'Chiller', 'chiller', [53.5, 0, -2.5], [2.6, 1.8, 1.6], { tag: 'CH-301', major: true, ports: { cwOut: p(-0.6, 0.6, 0.8, S), cwIn: p(0.6, 0.6, 0.8, S) } });
+item('cleaning', 'gas-cooler', 'Gas cooler', 'heat-exchanger', [53.5, 0, 3], [2.4, 1.8, 1.2], { tag: 'E-301', major: true, ports: { in: p(-1.2, 1.1, 0, W), out: p(1.2, 1.1, 0, E), cwIn: p(0.6, 0.6, -0.6, N), cwOut: p(-0.6, 0.6, -0.6, N), drain: p(0, 0.25, 0.6, S) } });
+item('cleaning', 'chiller', 'Chiller', 'chiller', [53.5, 0, -2.5], [2.6, 1.8, 1.6], { tag: 'CH-301', major: true, ports: { cwOut: p(0.6, 0.6, 0.8, S), cwIn: p(-0.6, 0.6, 0.8, S) } });
 item('cleaning', 'carbon-filter', 'Activated carbon filter', 'filter', [59, 0, 3], [3.4, 3.6, 1.6], { tag: 'F-301', major: true, ports: { in: p(-1.7, 3.2, 0, W), out: p(1.7, 0.5, 0, E) } });
 item('cleaning', 'condensate-pit', 'Condensate pit', 'tank', [44, 0, 8.5], [1.6, 0.6, 1.6], { tag: 'PIT-301', ports: { in1: p(-0.8, 0.25, 0, W), in2: p(0.8, 0.25, 0, E), out: p(0, 0.4, -0.8, N) } });
 
@@ -281,7 +281,7 @@ item('safety', 'electrical-panel', 'Electrical panel room', 'panel', [-6, 0, 40]
 item('safety', 'fire-water-tank', 'Fire water tank', 'tank', [12, 0, 38], [8, 5, 8], { tag: 'TK-701', shape: 'cyl', ports: { out: wallEW(4, 0, 0.6, E) } });
 item('safety', 'fire-pump', 'Fire water pump', 'pump', [20, 0, 38], [3, 2.4, 2], { tag: 'P-701', major: true, ports: { in: p(-1.5, 0.6, 0, W), out: p(1.5, 0.6, 0, E), power: p(0, 0.3, 1, S) } });
 const hydrants: ReadonlyArray<readonly [string, string, number, number]> = [
-  ['dispatch', 'Hydrant, dispatch', 40, 34], ['upgrading', 'Hydrant, upgrading', 73, 10], ['holder', 'Hydrant, gas holder', 62, -30],
+  ['dispatch', 'Hydrant, dispatch', 40, 34], ['upgrading', 'Hydrant, upgrading', 73, 10], ['holder', 'Hydrant, gas holder', 62, -6],
   ['digester', 'Hydrant, digesters', -2, -33], ['feed', 'Hydrant, feed area', -47, -4],
 ];
 hydrants.forEach(([key, name, x, z], i) =>
@@ -429,7 +429,7 @@ line('digester-transfer', 'Overflow to secondary digester', 'primary-digester.ov
 line('gas-primary', 'Raw gas from primary digester', 'primary-digester.gas', 'gas-holder.in1', 'raw-biogas', 200, 'rawGasPrimary', { path: 'z5 y5 x34 z-20 y0.6', on: [['v-gas-primary', 14]] });
 line('gas-secondary', 'Raw gas from secondary digester', 'secondary-digester.gas', 'gas-holder.in2', 'raw-biogas', 150, 'rawGasSecondary', { path: 'z3.8 y5 x32.8 z-16 y0.6', on: [['v-gas-secondary', 15]] });
 line('dosing-air', 'Dosing air to primary digester', 'air-dosing-blower.out', 'primary-digester.air', 'air', 25, 'dosingAir', { path: 'x-42 y11' });
-line('boiler-gas', 'Fuel gas to boiler', 'h2s-scrubber.fuel', 'boiler.fuel', 'clean-biogas', 50, 'boilerGas', { path: 'z6.2 x0 z12 y2.5', on: [['fa-boiler', 52], ['v-boiler-gas', 54]] });
+line('boiler-gas', 'Fuel gas to boiler', 'h2s-scrubber.fuel', 'boiler.fuel', 'clean-biogas', 50, 'boilerGas', { path: 'z6.2 x0 z12 y2.5', on: [['v-boiler-gas', 59.8], ['fa-boiler', 61.2]] });
 line('hot-supply-primary', 'Hot water to primary digester', 'boiler.supply1', 'primary-heating-coils.in', 'hot-water-supply', 80, 'hotWaterPrimary', { on: [['tcv-primary', 5]] });
 line('hot-return-primary', 'Water back from primary digester', 'primary-heating-coils.out', 'boiler.return1', 'hot-water-return', 80, 'hotWaterPrimary');
 line('hot-supply-secondary', 'Hot water to secondary digester', 'boiler.supply2', 'secondary-heating-coils.in', 'hot-water-supply', 50, 'hotWaterSecondary', { path: 'z6.8 x5', on: [['tcv-secondary', 7]] });
@@ -478,12 +478,12 @@ line('liquid-export', 'Liquid manure to loading point', 'liquid-tank.out', 'dige
 line('fire-suction', 'Fire water to pump', 'fire-water-tank.out', 'fire-pump.in', 'fire-water', 200, 'fireWater');
 line('fire-main-1', 'Fire main to dispatch hydrant', 'fire-pump.out', 'hydrant-dispatch.main', 'fire-water', 150, 'fireWater', { path: 'x23 y-1.2 z34 x40' });
 line('fire-main-2', 'Fire main to upgrading hydrant', 'hydrant-dispatch.main', 'hydrant-upgrading.main', 'fire-water', 150, 'fireWater', { path: 'y-1.2 x73 z10' });
-line('fire-main-3', 'Fire main to gas holder hydrant', 'hydrant-upgrading.main', 'hydrant-holder.main', 'fire-water', 150, 'fireWater', { path: 'y-1.2 z-30 x62' });
+line('fire-main-3', 'Fire main to gas holder hydrant', 'hydrant-upgrading.main', 'hydrant-holder.main', 'fire-water', 150, 'fireWater', { path: 'y-1.2 z-6 x62' });
 line('fire-main-4', 'Fire main to digester hydrant', 'hydrant-holder.main', 'hydrant-digester.main', 'fire-water', 150, 'fireWater', { path: 'y-1.2 z-29.6 x-2 z-33' });
 line('fire-main-5', 'Fire main to feed hydrant', 'hydrant-digester.main', 'hydrant-feed.main', 'fire-water', 150, 'fireWater', { path: 'y-1.2 x-42 z-4 x-47' });
 line('gas-detection-loop', 'Gas detector cable loop', 'control-room.gasOut', 'control-room.gasIn', 'signal', 30, 'signal', {
-  path: 'z35 y-0.5 z29 x-1 z9 x32 z-7.5 x70 z27.5 x56 z38 x36 z45.5 x-20 y0.2', kind: 'cable',
-  on: [['gd-boiler', 42.7], ['gd-holder', 104.7], ['gd-cleaning', 125.7], ['gd-vpsa', 153.2], ['gd-dispatch', 175.7], ['gd-filling', 192.7]],
+  path: 'z35 y-0.5 z29 x-1 z9 x32 z-7.5 x63 z-27 x70 z36 x56 z38 x36 z45.5 x-20 y0.2', kind: 'cable',
+  on: [['gd-boiler', 42.7], ['gd-cleaning', 125.7], ['gd-holder', 145.7], ['gd-vpsa', 192.2], ['gd-dispatch', 208.7], ['gd-filling', 221.7]],
 });
 line('esd-loop', 'Emergency stop cable loop', 'control-room.esdOut', 'control-room.esdIn', 'signal', 30, 'signal', {
   path: 'z34 y-0.7 z30 x0 z8.6 x31 z-8.5 x71 z28.5 x57 z34.5 x37 z46.5 x-18 y0.2', kind: 'cable',
