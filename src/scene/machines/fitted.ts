@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { getItem } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
-import { MAT, ball, boltCircle, box, casing, chance, cyl, follower, gauge, hoop, isHigh, join, mix, place, put, revolve, rod, sheet, transmitter, tube } from '../parts';
+import { MAT, ball, boltCircle, box, casing, cyl, follower, gauge, hoop, join, mix, put, revolve, rod, sheet, transmitter, tube } from '../parts';
 import type { Geo, Paint } from '../parts';
 import { Kit } from './kit';
+import { puffs } from './stream';
 import type { MachineBuilder } from './types';
 
 type Outline = ReadonlyArray<readonly [number, number]>;
@@ -50,33 +51,18 @@ export const breather: MachineBuilder = (ctx) => {
   k.label('pressure-disc', [0.08 * s, 0.011 * s, 0.2 * s], disc); k.label('disc-weights', [-0.05 * s, 0.111 * s, 0.14 * s], weights); k.label('vacuum-disc', [0, 0.011 * s, 0.13 * s], inlet);
   for (const [key, x, y, z] of [['housing', -0.29, 0.5, 0], ['seats', -0.12, 0.655, 0.15], ['vent-outlet', 0.21, 0.85, 0.21], ['rain-cap', 0.1, 1.05, 0.3], ['roof-flange', 0.2, 0.04, 0.2]] as const) k.label(key, [x * s, y * s, z * s]);
 
-  // Escaping gas: slow pale puffs that spread and thin out
-  const N = isHigh() ? 22 : 12;
-  const gas = MAT.glass.clone();
-  gas.opacity = 0.3;
-  const puffs = k.add('vent-outlet', ball(1, mix(MEDIA['raw-biogas'].colour as Paint, 'white', 0.35), 14), { role: 'always', count: N, material: gas }) as THREE.InstancedMesh;
-  puffs.visible = false;
+  const vent = puffs(k, 'vent-outlet', [0, 0.9 * s, 0], { count: 22, paint: mix(MEDIA['raw-biogas'].colour as Paint, 'white', 0.35), from: 0.36 * s, out: 0.9 * s, rise: 3.4 * s, size: [0.08 * s, 0.26 * s] });
   const [lift, suck] = [follower(2), follower(2)];
-  let gone = 0;
   return k.finish({
     // Nearly half is cut away, along the line through both discs
-    cutFacing: 1.52, cutAngle: 3.04, shapes: [{ kind: 'box', x: 0.19 * s, y: 0.58 * s, z: 0, hx: 0.61 * s, hy: 0.58 * s, hz: 0.42 * s }], labelAnchor: [0, 1.55 * s, 0], dispose: () => gas.dispose(),
+    cutFacing: 1.52, cutAngle: 3.04, shapes: [{ kind: 'box', x: 0.19 * s, y: 0.58 * s, z: 0, hx: 0.61 * s, hy: 0.58 * s, hz: 0.42 * s }], labelAnchor: [0, 1.55 * s, 0], dispose: () => vent.material.dispose(),
     update: (f) => {
       const { state } = f.sim;
       const pressure = ctx.item.id === 'pvrv-holder' ? state.holderPressure : ctx.item.id === 'pvrv-primary' ? state.d1.pressure : state.d2.pressure;
       const up = lift(f.open, f.dt);
       disc.position.y = weights.position.y = (0.669 + 0.075 * up) * s;
       inlet.position.y = (0.389 + 0.05 * suck(pressure < -2.9 ? 1 : 0, f.dt)) * s;
-      puffs.visible = up > 0.02;
-      if (!puffs.visible) return;
-      gone += f.dt * 0.24;
-      for (let i = 0; i < N; i++) {
-        const u = (i / N + gone) % 1;
-        const a = chance(i, 1) * 6.28;
-        const r = 0.36 + 0.9 * u;
-        place(puffs, i, r * Math.cos(a) * s, (0.9 + 3.4 * u) * s, r * Math.sin(a) * s, up * (0.08 + 0.26 * u * (0.6 + 0.8 * chance(i, 2))) * Math.min(1, u * 8, (1 - u) * 3.5));
-      }
-      puffs.instanceMatrix.needsUpdate = true;
+      vent.update(f.open, f);
     },
   });
 };

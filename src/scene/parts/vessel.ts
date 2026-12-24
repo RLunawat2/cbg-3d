@@ -37,7 +37,7 @@ export const legs = (r: number, h: number, n: 3 | 4, paint: Paint, w = 0.08): Ge
   repeat(join(box(w * 2.2, 0.02, w * 2.2, 'steel'), box(w, h, w, paint)), Array.from({ length: n }, (_, i) => { const a = (2 * Math.PI * i) / n + Math.PI / 4; return [r * Math.cos(a), 0, r * Math.sin(a), -a] as const; }));
 /** Saddle for a lying vessel of radius r whose axis is at height `axis`. */
 export const saddle = (r: number, axis: number, paint: Paint = 'steelDark'): Geo =>
-  join(box(0.16, 0.03, r * 1.9, paint), box(0.03, axis - r * 0.72, r * 1.6, paint), put(revolve([[r * 1.0, -0.07], [r * 1.04, -0.07], [r * 1.04, 0.07], [r * 1.0, 0.07]], paint, { from: 0.25, sweep: Math.PI - 0.5 }), 0, axis, 0, Math.PI / 2, 0, 0).rotateY(0));
+  join(box(0.16, 0.03, r * 1.9, paint), box(0.03, axis - r * 0.72, r * 1.6, paint), put(revolve([[r * 1.0, -0.07], [r * 1.04, -0.07], [r * 1.04, 0.07], [r * 1.0, 0.07]], paint, { from: 0.25, sweep: Math.PI - 0.5 }).rotateX(Math.PI / 2).rotateY(Math.PI / 2), 0, axis));
 
 /** Upright round tank with flat bottom: wall with thickness, floor and stiffening rings. Open at the top. */
 export function flatTank(r: number, h: number, paint: Paint, o: { thick?: number; rings?: number; band?: Paint } = {}): Geo {
