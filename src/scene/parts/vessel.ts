@@ -1,6 +1,6 @@
 /** Tanks and pressure vessels, and the things bolted to them. */
 import type { Port, Vec3 } from '../../data/equipment';
-import { aim, bar, box, cyl, dome, faces, isHigh, join, polar, put, repeat, revolve, tube, wallRing } from './geo';
+import { aim, bar, box, cyl, dome, faces, isHigh, join, polar, put, repeat, revolve, sheet, tube, wallRing } from './geo';
 import type { Geo } from './geo';
 import type { Paint } from './palette';
 import { boltCircle } from './pipe';
@@ -15,6 +15,11 @@ export function dishedEnd(r: number, y: number, up: boolean, steps = isHigh() ? 
 /** Closed pressure vessel body with dished ends. `h` is the total height; it stands on its lowest point at y = 0. */
 export const dishedVessel = (r: number, h: number, paint: Paint): Geo =>
   revolve([...dishedEnd(r, r / 2, false), ...dishedEnd(r, h - r / 2, true)], paint, { crease: 0.9 });
+/** Cut wall of a dished vessel, facing +z: the half at x > 0, or at x < 0 with side = -1. t is the thickness, drawn thicker than real to be seen. */
+export function dishedCut(r: number, h: number, t: number, paint: Paint, side = 1): Geo {
+  const ring = (o: number): Array<[number, number]> => [...dishedEnd(r - o, r / 2 + o / 2, false), ...dishedEnd(r - o, h - r / 2 - o / 2, true)];
+  return sheet([...ring(0), ...ring(t).reverse()].map(([x, y]) => [x * side, y] as const), paint);
+}
 /** The same lying down along x, centred on the origin. */
 export const lyingVessel = (r: number, length: number, paint: Paint): Geo => put(dishedVessel(r, length, paint), length / 2, 0, 0, 0, 0, Math.PI / 2);
 

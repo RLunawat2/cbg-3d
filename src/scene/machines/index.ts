@@ -14,6 +14,7 @@ import * as inline from './inline';
 import * as safety from './safety';
 import type { BuildContext, Machine, MachineBuilder } from './types';
 import * as upgrading from './upgrading';
+import * as vpsa from './vpsa';
 
 /** To replace a simple machine with a detailed one, change its line here. */
 export const BUILDERS_BY_ID: Readonly<Record<string, MachineBuilder>> = {
@@ -24,12 +25,13 @@ export const BUILDERS_BY_ID: Readonly<Record<string, MachineBuilder>> = {
   'air-dosing-blower': digestion.airDosingBlower, 'biogas-blower': cleaning.biogasBlower,
   'feed-compressor': upgrading.feedCompressor, 'hp-compressor': dispatch.hpCompressor, 'instrument-air-compressor': upgrading.instrumentAirCompressor,
   'feed-tractor': feed.feedTractor, 'cascade-truck': dispatch.cascadeTruck, 'electrical-panel': safety.electricalPanel, 'esd-panel': safety.esdPanel,
+  'pt-vpsa': vpsa.vpsaPressureMeter,
 };
 export const BUILDERS_BY_TYPE: Partial<Record<EquipmentType, MachineBuilder>> = {
   weighbridge: feed.weighbridge, bunker: feed.feedBunker, pretreatment: feed.cottonPretreatment, shredder: feed.shredder, conveyor: feed.feedConveyor, bin: feed.rejectBin,
   digester: tanks.digester, agitator: tanks.agitator, 'heating-coil': tanks.heatingCoil, boiler: digestion.boiler, pump: digestion.smallPump, 'gas-holder': digestion.gasHolder,
   scrubber: cleaning.scrubber, 'heat-exchanger': cleaning.gasCooler, chiller: cleaning.chiller, filter: cleaning.carbonFilter,
-  'vpsa-vessel': upgrading.vpsaVessel, 'valve-skid': upgrading.vpsaValveSkid, 'vacuum-pump': upgrading.vacuumPump, stack: upgrading.offgasStack,
+  'vpsa-vessel': vpsa.vpsaVessel, 'valve-skid': vpsa.vpsaValveSkid, 'vacuum-pump': upgrading.vacuumPump, stack: upgrading.offgasStack,
   dryer: dispatch.gasDryer, analyser: dispatch.gasAnalyser, intercooler: dispatch.hpIntercoolers, cascade: dispatch.cascade, 'filling-point': dispatch.fillingPoint,
   separator: digestate.separator, store: digestate.solidsStore, 'loading-point': digestate.digestateLoading,
   flare: safety.flare, building: safety.controlRoom, hydrant: safety.hydrant, 'gas-detector': safety.gasDetector, estop: safety.stopButton,

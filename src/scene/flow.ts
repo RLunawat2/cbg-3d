@@ -21,12 +21,20 @@ export const STOPPED = 0.004;
 /** How far the markers move in dt seconds. */
 export const markerStep = (fraction: number, dt: number): number => (fraction > STOPPED ? Math.max(0.12, Math.min(1.5, fraction)) * FLOW_SPEED * dt : 0);
 
+/** Gas runs both ways in the pipes of the VPSA vessels, at different times: they are emptied at the bottom and refilled from the top. Share of normal flow running back now. */
+export function backflow(sim: Sim, c: Connection): number {
+  if (!c.flowKey.startsWith('vpsa')) return 0;
+  const { valves } = sim.vessels[['vpsaA', 'vpsaB', 'vpsaC', 'vpsaD'].indexOf(c.flowKey)]!;
+  if (c.id.endsWith('bottom')) return valves.blowdown || valves.vacuum ? sim.flows.offGas.fraction : 0;
+  return valves.repressurise ? 0.4 * sim.flows.productGas.fraction : 0;
+}
+
 interface Track {
   readonly c: Connection; readonly path: RoutePath; readonly first: number; readonly count: number; readonly gap: number;
   readonly radius: number; readonly pipe: number; readonly lump: boolean; readonly hidden: boolean;
   /** Distances along the path where a valve or meter sits; markers shrink away there */
   readonly gaps: readonly number[];
-  shift: number; stopped: boolean | null; on: boolean; ghost: boolean;
+  shift: number; look: string; on: boolean; ghost: boolean;
 }
 
 /** Where the items on a line sit along its rounded path. */
@@ -59,7 +67,7 @@ export class FlowMarkers {
       const lump = isBelt(c);
       const want = (lump ? 0.55 : c.kind === 'cable' ? 5 : path.length < 5 ? 0.9 : path.length < 14 ? 1.8 : 3) * (detail === 'low' ? 1.7 : 1);
       const count = Math.max(1, Math.round(path.length / want));
-      this.tracks.push({ c, path, first: lump ? lumps : arrows, count, gap: path.length / count, radius: c.kind === 'haul' ? 0.36 : lump ? c.dn / 2900 : pipeRadius(c.dn) * 1.6 + 0.03, pipe: c.kind === 'haul' ? 0 : pipeRadius(c.dn), lump, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, stopped: null, on: true, ghost: false });
+      this.tracks.push({ c, path, first: lump ? lumps : arrows, count, gap: path.length / count, radius: c.kind === 'haul' ? 0.36 : lump ? c.dn / 2900 : pipeRadius(c.dn) * 1.6 + 0.03, pipe: c.kind === 'haul' ? 0 : pipeRadius(c.dn), lump, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, look: '', on: true, ghost: false });
       if (lump) lumps += count; else arrows += count;
     }
     this.count = arrows + lumps;
@@ -88,12 +96,16 @@ export class FlowMarkers {
     const [cx, cy, cz] = [camera.position.x, camera.position.y, camera.position.z];
     const s = this.s;
     for (const t of this.tracks) {
-      const flow = sim.flows[t.c.flowKey].fraction;
+      const back = backflow(sim, t.c);
+      const way = back > STOPPED ? -1 : 1;
+      const flow = back || sim.flows[t.c.flowKey].fraction;
       const stopped = flow <= STOPPED;
-      t.shift = (t.shift + markerStep(flow, dt) / t.gap) % 1;
-      if (stopped !== t.stopped) {
-        t.stopped = stopped;
-        const base = MEDIA[t.c.medium].colour as Paint;
+      t.shift = (t.shift + 1 + (way * markerStep(flow, dt)) / t.gap) % 1;
+      const medium = way < 0 && t.c.id.endsWith('bottom') ? 'off-gas' : t.c.medium;
+      const look = stopped ? 'stopped' : medium;
+      if (look !== t.look) {
+        t.look = look;
+        const base = MEDIA[medium].colour as Paint;
         this.colour.copy(colourOf(stopped ? mix('steelDark', 'steel', 0.5) : t.lump ? base : mix(base, 'white', 0.72)));
         for (const m of t.lump ? [this.lumps] : [this.arrows, this.collars]) {
           for (let i = 0; i < t.count; i++) m.setColorAt(t.first + i, this.colour);
@@ -118,7 +130,7 @@ export class FlowMarkers {
         const l = w * (t.lump ? 1 : 2.7);
         const e = (t.lump ? this.lumps : near ? this.collars : this.arrows).instanceMatrix.array as Float32Array;
         if (!t.lump) (near ? this.arrows : this.collars).instanceMatrix.array.fill(0, k, k + 15);
-        const [yx, yy, yz] = t.lump ? [0, 1, 0] : [s.dx, s.dy, s.dz];
+        const [yx, yy, yz] = t.lump ? [0, 1, 0] : [s.dx * way, s.dy * way, s.dz * way];
         let [ax, ay, az] = Math.abs(yy) > 0.9 ? [1, 0, 0] : [-yz, 0, yx];
         const n = Math.hypot(ax, ay, az) || 1;
         ax /= n; ay /= n; az /= n;
