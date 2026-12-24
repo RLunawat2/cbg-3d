@@ -120,8 +120,7 @@ export const safety: ExplanationSet = {
     ],
     ifRemoved: 'A flame that slipped back from the burner could reach the scrubber, a whole tower filled with biogas.',
     learnMore: [
-      { title: 'Why it sits so close to the burner', text: 'A flame in a pipe speeds up as it runs. The further it runs, the harder it is to stop. So the arrestor sits right beside the burner, before a flame can pick up speed.' },
-      { title: 'Two guards on one pipe', text: 'The boiler gas valve next to it shuts off the fuel if the flame goes out, so that no unburned gas can fill the boiler. The arrestor deals with the opposite case, a flame that goes where it should not. It has no moving parts and needs no power.' },
+      { title: 'Why it sits so close to the burner', text: 'A flame in a pipe speeds up as it runs, and a fast flame is harder to stop. So the arrestor sits right beside the burner. The boiler gas valve just before it does the opposite job: it stops gas from flowing on when there is no flame.' },
     ],
   },
 
