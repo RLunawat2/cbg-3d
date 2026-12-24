@@ -276,8 +276,12 @@ export const vpsaPressureMeter: MachineBuilder = (ctx) => {
   k.add('pressure-tap', join(rod([0, Y.product - ctx.item.position[1], 0], [0, 0.16, 0], 0.022, 'stainless'), put(disc(0.035, 0.1, 'brass'), -0.05, 0.06), put(box(0.09, 0.012, 0.02, 'safety'), 0.02, 0.1), put(box(0.2, 0.02, 0.2, 'steel'), 0, 0)));
   k.add('sensor-head', put(revolve([[0, 0], [0.075, 0], [0.09, 0.02], [0.09, 0.05], [0.075, 0.07], [0, 0.07]], 'brass'), 0, 0.16));
   k.add('display', put(transmitter(0.3, 'machine'), 0, 0.22));
-  k.add('display', put(pressureDial(0.1), 0.2, 0.32, 0)); k.add('display', rod([0, 0.19, 0], [0.2, 0.22, 0], 0.012, 'steel', 6));
-  const needle = k.add('display', gauge(0.1).needle, { role: 'moving', at: [0.2, 0.32, 0] });
+  // Turned to the south-west, where people come from
+  const [turn, dial]: [number, Vec3] = [-Math.PI / 4, [-0.15, 0.34, 0.15]];
+  k.add('display', join(put(pressureDial(0.12), ...dial, 0, turn), rod([0, 0.19, 0], [dial[0], 0.21, dial[2]], 0.012, 'steel', 6)));
+  const needle = k.add('display', gauge(0.12).needle, { role: 'moving', at: dial });
+  needle.rotation.order = 'YXZ';
+  needle.rotation.y = turn;
   k.explode('display', [0, 0.45, 0]); k.explode('sensor-head', [0, 0.2, 0]);
   k.label('pressure-tap', [0, 0.06, 0.03]); k.label('sensor-head', [0, 0.2, 0.09]); k.label('display', [0, 0.5, 0.05]);
   return k.finish({ labelAnchor: [0, 0.8, 0], update: (f) => { needle.rotation.z = dialAngle(f.sim.flows.upgradingGas.fraction > 0.004 ? f.sim.controls.vpsaPressure + ATM : ATM); } });

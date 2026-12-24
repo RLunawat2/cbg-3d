@@ -34,7 +34,7 @@ interface Track {
   readonly radius: number; readonly pipe: number; readonly lump: boolean; readonly hidden: boolean;
   /** Distances along the path where a valve or meter sits; markers shrink away there */
   readonly gaps: readonly number[];
-  shift: number; look: string; on: boolean; ghost: boolean;
+  shift: number; look: string; on: boolean; ghost: boolean; away: boolean;
 }
 
 /** Where the items on a line sit along its rounded path. */
@@ -67,7 +67,7 @@ export class FlowMarkers {
       const lump = isBelt(c);
       const want = (lump ? 0.55 : c.kind === 'cable' ? 5 : path.length < 5 ? 0.9 : path.length < 14 ? 1.8 : 3) * (detail === 'low' ? 1.7 : 1);
       const count = Math.max(1, Math.round(path.length / want));
-      this.tracks.push({ c, path, first: lump ? lumps : arrows, count, gap: path.length / count, radius: c.kind === 'haul' ? 0.36 : lump ? c.dn / 2900 : pipeRadius(c.dn) * 1.6 + 0.03, pipe: c.kind === 'haul' ? 0 : pipeRadius(c.dn), lump, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, look: '', on: true, ghost: false });
+      this.tracks.push({ c, path, first: lump ? lumps : arrows, count, gap: path.length / count, radius: c.kind === 'haul' ? 0.36 : lump ? c.dn / 2900 : pipeRadius(c.dn) * 1.6 + 0.03, pipe: c.kind === 'haul' ? 0 : pipeRadius(c.dn), lump, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, look: '', on: true, ghost: false, away: false });
       if (lump) lumps += count; else arrows += count;
     }
     this.count = arrows + lumps;
@@ -88,6 +88,8 @@ export class FlowMarkers {
   setFilter(media: ReadonlySet<MediumId> | null): void { for (const t of this.tracks) t.on = !media || media.has(t.c.medium); }
   /** Lines shown on top of everything also show their markers when they are buried. */
   setGhosts(ids: readonly string[]): void { for (const t of this.tracks) t.ghost = ids.includes(t.c.id); }
+  /** Take a line out of the picture for a while. */
+  show(id: string, on: boolean): void { for (const t of this.tracks) if (t.c.id === id) t.away = !on; }
   /** Current marker position of a line, 0..1 of a gap: for tests */
   shiftOf(id: string): number { return this.tracks.find((t) => t.c.id === id)?.shift ?? 0; }
 
@@ -112,7 +114,7 @@ export class FlowMarkers {
           m.instanceColor!.needsUpdate = true;
         }
       }
-      const show = t.on && (!t.hidden || t.ghost) && !(t.lump && stopped && t.c.flowKey === 'cotton');
+      const show = t.on && !t.away && (!t.hidden || t.ghost) && !(t.lump && stopped && t.c.flowKey === 'cotton');
       for (let i = 0; i < t.count; i++) {
         const at = (i + t.shift) * t.gap;
         const k = (t.first + i) * 16;

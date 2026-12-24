@@ -32,6 +32,7 @@ export interface FinishOptions {
   shapes?: Machine['shapes'];
   enclosed?: boolean;
   through?: boolean;
+  carrier?: THREE.Group;
   dispose?: () => void;
 }
 
@@ -187,6 +188,7 @@ export class Kit {
       ...(o.shapes ? { shapes: o.shapes } : {}),
       ...(o.enclosed ? { enclosed: true } : {}),
       ...(o.through ? { through: true } : {}),
+      ...(o.carrier ? { carrier: o.carrier } : {}),
       dispose: () => { cut?.dispose(); o.dispose?.(); },
     };
     return machine;

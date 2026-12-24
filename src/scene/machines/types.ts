@@ -61,6 +61,8 @@ export interface Machine {
   readonly enclosed?: boolean;
   /** True when the item goes through the wall or roof of its parent: selecting it opens the parent right beside it */
   readonly through?: boolean;
+  /** Set when the item drives about: everything hangs on this group. Its name and outline follow it, and disappear with it */
+  readonly carrier?: THREE.Group;
   /** Free private materials and textures. The view frees all geometry */
   dispose?(): void;
 }

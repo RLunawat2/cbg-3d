@@ -44,15 +44,15 @@ export class Outline {
   private mesh: THREE.Mesh | null = null;
   private readonly material: THREE.ShaderMaterial;
   constructor(private readonly scene: THREE.Object3D, colour: string, px: number, size: { value: THREE.Vector2 }) { this.material = outlineMaterial(colour, px, size); }
-  /** `g` is in the frame given by `matrix`; the outline takes ownership of nothing */
-  show(g: Geo | null, matrix?: THREE.Matrix4): void {
+  /** `g` is in the frame given by `matrix`, or hangs on `parent` and moves with it; the outline takes ownership of nothing */
+  show(g: Geo | null, matrix?: THREE.Matrix4, parent = this.scene): void {
     this.clear();
     if (!g || !g.getAttribute('position').count) return;
     this.mesh = new THREE.Mesh(hull(g), this.material);
     this.mesh.matrixAutoUpdate = false;
     if (matrix) this.mesh.matrix.copy(matrix);
     this.mesh.renderOrder = 1;
-    this.scene.add(this.mesh);
+    parent.add(this.mesh);
   }
   clear(): void { if (this.mesh) { this.mesh.removeFromParent(); this.mesh.geometry.dispose(); this.mesh = null; } }
   dispose(): void { this.clear(); this.material.dispose(); }

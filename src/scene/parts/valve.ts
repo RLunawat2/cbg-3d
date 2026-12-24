@@ -113,24 +113,6 @@ export function checkValve(dn: number, paint: Paint = 'machineDark'): ValveParts
   };
 }
 
-/** Spring safety valve, standing on its inlet at y = 0, about `h` tall, blowing out along +x. */
-export function reliefValve(h: number, paint: Paint = 'fire'): Geo {
-  const r = h * 0.14;
-  return join(
-    put(cyl(r * 1.7, h * 0.05, 'steel'), 0, 0), revolve([[r * 0.8, 0], [r * 0.8, h * 0.16], [r * 1.25, h * 0.24], [r * 1.25, h * 0.4], [r * 0.95, h * 0.45], [r * 0.95, h * 0.78], [r * 0.6, h * 0.84], [r * 0.6, h * 0.97], [r * 0.4, h], [0, h]], paint, { crease: 0.9 }),
-    rod([0, h * 0.3, 0], [r * 2.1, h * 0.3, 0], r * 0.85, paint), put(alongX(cyl(r * 1.5, h * 0.05, 'steel')), r * 2.1, h * 0.3),
-    rod([0, h * 0.86, 0], [-r * 1.7, h * 0.93, 0], r * 0.14, 'steelDark', 6),
-  );
-}
-
-/** Coupling that snaps apart: two collars with a weak ring between them. */
-export function breakaway(dn: number): Geo {
-  const r = pipeRadius(dn);
-  const front = alongX(revolve([[0, 0.02], [r * 2.1, 0.02], [r * 1.9, 0.12], [r, 0.13]], 'safety'));
-  const back = alongX(revolve([[r, -0.13], [r * 1.9, -0.12], [r * 2.1, -0.02], [0, -0.02]], 'machineDark'));
-  return join(front, back, alongX(revolve([[r * 1.5, -0.02], [r * 1.5, 0.02]], 'warnRed')));
-}
-
 /** Flame arrestor: a wide housing full of thin metal strips, between two cones. */
 export function flameArrestor(dn: number, length: number): Geo {
   const [r, h] = [pipeRadius(dn), length / 2];

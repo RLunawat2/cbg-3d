@@ -1,13 +1,13 @@
-/** Valves, meters and other items that sit on a pipe, and spring safety valves. */
+/** Valves, meters and other items that sit on a pipe. Safety valves, the hose coupling and the gas meters are in fittings.ts. */
 import * as THREE from 'three';
-import { ballValve, breakaway, checkValve, controlValve, flameArrestor, flowMeter, gateValve, join, pipeTap, put, reliefValve, rod, shutdownValve, transmitter } from '../parts';
+import { ballValve, checkValve, controlValve, flameArrestor, flowMeter, gateValve, pipeTap, put, shutdownValve, transmitter } from '../parts';
 import type { ValveParts } from '../parts';
 import { tankSensor } from './fitted';
 import { Kit } from './kit';
 import type { BuildContext, MachineBuilder } from './types';
 
 /** Kit whose frame is turned so that x runs along the pipe (the way the flow goes) and the origin is on the pipe axis. */
-function onPipe(ctx: BuildContext): { k: Kit; dn: number } {
+export function onPipe(ctx: BuildContext): { k: Kit; dn: number } {
   const k = new Kit(ctx);
   const frame = new THREE.Group();
   const x = new THREE.Vector3(...(ctx.on?.dir ?? [1, 0, 0])).normalize();
@@ -38,13 +38,6 @@ export const valve: MachineBuilder = (ctx) => {
   return k.finish({ labelAnchor: [0, ctx.item.size[1] + 0.25, 0], update: (f) => { now += (f.open - now) * Math.min(1, f.dt * 3); v.pose(m, now); } });
 };
 
-export const breakawayCoupling: MachineBuilder = (ctx) => {
-  const { k, dn } = onPipe(ctx);
-  k.add('fixed-half', breakaway(dn));
-  k.alias('fixed-half', 'truck-half', 'shear-pins');
-  return k.finish();
-};
-
 export const arrestor: MachineBuilder = (ctx) => {
   const { k, dn } = onPipe(ctx);
   k.add('housing', flameArrestor(dn, 0.62));
@@ -66,14 +59,4 @@ export const instrument: MachineBuilder = (ctx) => {
   k.alias('body', 'meter-body', 'meter-tube', 'sample-tube', 'pressure-tap', 'coil-housing', 'bent-tubes');
   k.alias('display', 'sensor-head', 'sensor-cell');
   return k.finish({ labelAnchor: [0, item.size[1] + 0.2, 0] });
-};
-
-export const safetyValve: MachineBuilder = (ctx) => {
-  const k = new Kit(ctx);
-  k.add('body', reliefValve(ctx.item.size[1]));
-  const h = ctx.item.size[1];
-  k.add('vent-outlet', join(rod([h * 0.3, h * 0.3, 0], [h * 0.42, h * 0.3, 0], h * 0.12, 'steel'), rod([h * 0.42, h * 0.24, 0], [h * 0.42, h * 1.5, 0], h * 0.11, 'steel')));
-  k.alias('vent-outlet', 'vent-pipe', 'rain-cap');
-  k.alias('body', 'seal-and-tag');
-  return k.finish({ labelAnchor: [0, h + 0.35, 0] });
 };
