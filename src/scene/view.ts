@@ -266,7 +266,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const [dx, dz] = parent ? [u.item.position[0] - parent.item.position[0], u.item.position[2] - parent.item.position[2]] : [0, 0];
     const inGap = !!parent && Math.hypot(dx, dz) > 2 && !!parent.machine.removes?.(dx, dz);
     const hidden = u.machine.enclosed ? !(parent && isOpen(parent)) : inGap && u.item.id !== selected;
-    u.covered = !!u.machine.enclosed && !!parent && parent.cut > 0.5 && !inGap && Math.hypot(dx, dz) > 2;
+    u.covered = !!u.machine.enclosed && parent?.item.shape === 'cyl' && parent.cut > 0.5 && !inGap && Math.hypot(dx, dz) > 2;
     if (u.covered && !u.ghost.length) makeGhost(u, parent!);
     u.live = live;
     u.inside = inside;
@@ -548,7 +548,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       const { statics, moving, inside } = u.meshes;
       const shown = (m: THREE.Mesh): boolean => { for (let n: THREE.Object3D | null = m; n && n !== plant; n = n.parent) if (!n.visible) return false; return solidPiece(m); };
       return ![...statics, ...moving, ...inside].some((m) => shown(m) && between(m))
-        && ![...units.values()].some((o) => o !== u && o !== own && !o.item.parentId && !o.item.inline && o.radius > 1.4 && blocked(o.shapes, from.x, from.y, from.z, at.x, at.y, at.z, ray));
+        && ![...units.values()].some((o) => o !== u && o !== own && o.item.id !== own.item.parentId && !o.item.parentId && !o.item.inline && o.radius > 1.4 && blocked(o.shapes, from.x, from.y, from.z, at.x, at.y, at.z, ray));
     },
   };
   /** Does the camera look into the opening of this machine? */

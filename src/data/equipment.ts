@@ -273,7 +273,7 @@ item('safety', 'flare', 'Emergency flare', 'flare', [72, 0, -42], [1.6, 8, 1.6],
 item('safety', 'control-room', 'Control room', 'building', [-20, 0, 40], [10, 3.6, 6], {
   tag: 'CR-701', ports: { gasOut: p(0, 0.2, -3, N), gasIn: p(0, 0.2, 3, S), esdOut: p(2, 0.2, -3, N), esdIn: p(2, 0.2, 3, S), power: p(5, 0.2, 0, E) },
 });
-item('safety', 'esd-panel', 'Emergency shutdown panel', 'panel', [-20, 0, 41.5], [1.6, 2, 0.6], { tag: 'ESD-700', parentId: 'control-room', major: true });
+item('safety', 'esd-panel', 'Emergency shutdown panel', 'panel', [-23.9, 0, 37.55], [1.6, 2, 0.6], { tag: 'ESD-700', parentId: 'control-room', major: true });
 item('safety', 'electrical-panel', 'Electrical panel room', 'panel', [-6, 0, 40], [8, 3.5, 5], {
   tag: 'MCC-701', major: true,
   ports: { control: p(-4, 0.2, 0, W), feed: p(-3, 0.2, -2.5, N), digester: p(-1, 0.2, -2.5, N), upgrading: p(1, 0.2, -2.5, N), digestate: p(2, 0.2, -2.5, N), dispatch: p(3, 0.2, -2.5, N), fire: p(4, 0.2, 0, E) },

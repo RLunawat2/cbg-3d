@@ -1,6 +1,6 @@
 /** Every connection: pipes, belts, screws, hose, haul road and buried cables, with their pick shapes and highlight. */
 import * as THREE from 'three';
-import { CONNECTIONS, EQUIPMENT } from '../data/equipment';
+import { CONNECTIONS, EQUIPMENT, getItem } from '../data/equipment';
 import type { Connection, Vec3 } from '../data/equipment';
 import { MEDIA } from '../data/media';
 import type { MediumId } from '../data/media';
@@ -81,6 +81,22 @@ function groundMarks(c: Connection, paint: Paint): Geo {
   return join(...out);
 }
 
+/** Items with a hollow housing that can be opened: the pipe stops at one end and goes on at the other. */
+const HOLLOW = new Set(['flame-arrestor']);
+function pieces(points: readonly Vec3[], c: Connection): Vec3[][] {
+  const out: Vec3[][] = [[...points]];
+  for (const { position: [x, y, z], size, type } of c.inline.map((q) => getItem(q.item))) {
+    if (!HOLLOW.has(type)) continue;
+    const m = new THREE.Vector3(x, y + size[1] / 2, z);
+    const last = out[out.length - 1]!.map((p) => new THREE.Vector3(...p));
+    const i = last.findIndex((b, k) => k > 0 && last[k - 1]!.distanceTo(m) + m.distanceTo(b) - b.distanceTo(last[k - 1]!) < 1e-3);
+    if (i < 0) continue;
+    const step = last[i]!.clone().sub(last[i - 1]!).setLength(0.3);
+    out.splice(-1, 1, [...last.slice(0, i), m.clone().sub(step)].map((p) => p.toArray()), [m.clone().add(step), ...last.slice(i)].map((p) => p.toArray()));
+  }
+  return out;
+}
+
 function drawConnection(c: Connection, detail: Detail): Geo {
   const paint = MEDIA[c.medium].colour as Paint;
   const path = pathOf(c, detail);
@@ -96,7 +112,7 @@ function drawConnection(c: Connection, detail: Detail): Geo {
   if (c.kind === 'hose') return withGrow(tube(path.points, r * 1.3, 'rubber'), r * 1.3);
   const buried = isBuried(c);
   // Only the part above ground is drawn for buried mains
-  const line = buried ? join(...c.route.slice(1).flatMap((b, i) => { const a = c.route[i]!; return Math.max(a[1], b[1]) > 0.05 ? [rod([a[0], Math.max(-0.1, a[1]), a[2]], [b[0], Math.max(-0.1, b[1]), b[2]], r, paint)] : []; })) : pipeRun(path.points, c.dn, paint);
+  const line = buried ? join(...c.route.slice(1).flatMap((b, i) => { const a = c.route[i]!; return Math.max(a[1], b[1]) > 0.05 ? [rod([a[0], Math.max(-0.1, a[1]), a[2]], [b[0], Math.max(-0.1, b[1]), b[2]], r, paint)] : []; })) : join(...pieces(path.points, c).map((p) => pipeRun(p, c.dn, paint)));
   const fixed: Geo[] = [];
   const aimX = (g: Geo, d: Vec3, p: Vec3) => { const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), new THREE.Vector3(...d)); return g.applyQuaternion(q).translate(...p); };
   const unit = (a: Vec3, b: Vec3): Vec3 => { const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]); return [(b[0] - a[0]) / l, (b[1] - a[1]) / l, (b[2] - a[2]) / l]; };

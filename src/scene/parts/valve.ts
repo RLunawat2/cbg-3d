@@ -5,7 +5,6 @@
 import type * as THREE from 'three';
 import { ball, box, casing, cyl, hoop, isHigh, join, prism, put, revolve, rod } from './geo';
 import type { Geo } from './geo';
-import { mix } from './palette';
 import type { Paint } from './palette';
 import { alongX, flange, flangeRadius, flangeThickness, pipeRadius } from './pipe';
 
@@ -131,16 +130,5 @@ export function breakaway(dn: number): Geo {
   return join(front, back, alongX(revolve([[r * 1.5, -0.02], [r * 1.5, 0.02]], 'warnRed')));
 }
 
-/** Flame arrestor: a wide housing full of thin metal strips, between two cones. */
-export function flameArrestor(dn: number, length: number): Geo {
-  const [r, h] = [pipeRadius(dn), length / 2];
-  const R = Math.min(h * 0.95, r * 2.6 + 0.06);
-  return join(
-    ends(dn, h),
-    alongX(revolve([[r, -h], [r, -h * 0.75], [R * 0.92, -h * 0.35], [R * 0.92, h * 0.35], [r, h * 0.75], [r, h]], mix('machine', 'steel', 0.4))),
-    ...[-1, 1].map((s) => put(alongX(cyl(R * 1.08, 0.03, 'steelDark')), s * h * 0.35 - 0.015)),
-    ...(isHigh() ? Array.from({ length: 6 }, (_, i) => { const a = (i * Math.PI) / 3; return rod([-h * 0.42, R * Math.cos(a), R * Math.sin(a)], [h * 0.42, R * Math.cos(a), R * Math.sin(a)], 0.012, 'galvanised', 6); }) : []),
-  );
-}
 /** Round knob, for doors and drains. */
 export const knob = (r: number, paint: Paint = 'steelDark'): Geo => ball(r, paint);

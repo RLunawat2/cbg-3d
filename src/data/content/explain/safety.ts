@@ -34,7 +34,7 @@ export const safety: ExplanationSet = {
       'When the holder level has dropped, the valve closes again and only the pilot flame stays on.',
     ],
     parts: [
-      { key: 'shroud', name: 'Shroud', does: 'The tall steel shell that hides the flame and keeps wind away from it.' },
+      { key: 'shroud', name: 'Shroud', does: 'The tall steel shell that keeps wind away from the flame. It hides nearly all of it: only the tip shows when a lot of gas burns.' },
       { key: 'lining', name: 'Heat lining', does: 'Protects the steel shell from the heat inside.' },
       { key: 'burner', name: 'Burner', does: 'Spreads the gas so that it mixes well with air.' },
       { key: 'pilot', name: 'Pilot flame', does: 'A small flame that never goes out and lights the main gas.' },
@@ -90,7 +90,8 @@ export const safety: ExplanationSet = {
     ],
     parts: [
       { key: 'housing', name: 'Housing', does: 'A strong, wider piece of pipe around the metal pack.' },
-      { key: 'arrestor-element', name: 'Metal pack', does: 'Rolled-up strips with narrow passages that cool the flame.' },
+      { key: 'arrestor-element', name: 'Metal pack', does: 'Rolled-up strips with narrow passages that cool the flame. The model shows the passages much wider than they are.' },
+      { key: 'flame-stop', name: 'Where a flame would stop', does: 'Drawn only to explain. There is no flame here now.' },
       { key: 'temperature-sensor', name: 'Temperature sensor', does: 'Notices if a flame sits on the pack and keeps heating it.' },
     ],
     failures: [
@@ -113,6 +114,7 @@ export const safety: ExplanationSet = {
     parts: [
       { key: 'housing', name: 'Housing', does: 'Holds the metal pack in the fuel pipe.' },
       { key: 'arrestor-element', name: 'Metal pack', does: 'Splits the gas into many narrow streams and cools any flame.' },
+      { key: 'flame-stop', name: 'Where a flame would stop', does: 'Drawn only to explain. There is no flame here now.' },
       { key: 'inspection-cover', name: 'Inspection cover', does: 'Lets staff take the pack out for cleaning once the pipe is free of gas.' },
     ],
     failures: [
@@ -134,6 +136,7 @@ export const safety: ExplanationSet = {
     parts: [
       { key: 'housing', name: 'Housing', does: 'Thick enough to stand the pressure of a flame that arrives at speed.' },
       { key: 'arrestor-element', name: 'Metal pack', does: 'Lets gas pass but puts out a flame.' },
+      { key: 'flame-stop', name: 'Where a flame would stop', does: 'Drawn only to explain. There is no flame here now.' },
       { key: 'drain-plug', name: 'Drain plug', does: 'Lets out water that the wet raw gas leaves behind.' },
     ],
     failures: [
@@ -382,7 +385,7 @@ export const safety: ExplanationSet = {
     ],
     parts: [
       { key: 'barrel', name: 'Standpipe', does: 'Brings water up from the buried pipe.' },
-      { key: 'hose-outlets', name: 'Hose outlets', does: 'Standard couplings that fit the hoses of the fire service.' },
+      { key: 'hose-outlets', name: 'Hose outlets', does: 'Standard couplings that fit the hoses of the fire service. More hoses hang in the red cabinet beside them.' },
       { key: 'valve-wheel', name: 'Hand wheel', does: 'Opens and closes the water.' },
       { key: 'impact-posts', name: 'Guard posts', does: 'Keep trucks from running into the hydrant.' },
     ],
@@ -404,7 +407,7 @@ export const safety: ExplanationSet = {
     ],
     parts: [
       { key: 'barrel', name: 'Standpipe', does: 'Rises from the buried pipe to a handy height.' },
-      { key: 'hose-outlets', name: 'Hose outlets', does: 'Take several hoses at the same time.' },
+      { key: 'hose-outlets', name: 'Hose outlets', does: 'Take several hoses at the same time. The red cabinet keeps them dry.' },
       { key: 'valve-wheel', name: 'Hand wheel', does: 'Opens the water slowly, so that the hoses do not jump.' },
     ],
     failures: [
@@ -425,7 +428,7 @@ export const safety: ExplanationSet = {
     ],
     parts: [
       { key: 'barrel', name: 'Standpipe', does: 'Brings up water from the buried pipe.' },
-      { key: 'hose-outlets', name: 'Hose outlets', does: 'Connect hoses with wide nozzles that make a water curtain.' },
+      { key: 'hose-outlets', name: 'Hose outlets', does: 'Connect hoses with wide nozzles that make a water curtain. The red cabinet keeps them dry.' },
       { key: 'valve-wheel', name: 'Hand wheel', does: 'Opens and closes the water.' },
     ],
     failures: [
@@ -444,7 +447,7 @@ export const safety: ExplanationSet = {
     ],
     parts: [
       { key: 'barrel', name: 'Standpipe', does: 'Rises from the buried pipe behind the digesters.' },
-      { key: 'hose-outlets', name: 'Hose outlets', does: 'Point both ways, so that hoses can be laid towards either tank.' },
+      { key: 'hose-outlets', name: 'Hose outlets', does: 'Point both ways, so that hoses can be laid towards either tank. The red cabinet keeps them dry.' },
       { key: 'valve-wheel', name: 'Hand wheel', does: 'Opens and closes the water.' },
     ],
     failures: [
@@ -463,7 +466,7 @@ export const safety: ExplanationSet = {
     ],
     parts: [
       { key: 'barrel', name: 'Standpipe', does: 'Marks the end of the buried fire pipe.' },
-      { key: 'hose-outlets', name: 'Hose outlets', does: 'Take hoses long enough to reach the feed bunker.' },
+      { key: 'hose-outlets', name: 'Hose outlets', does: 'Take hoses long enough to reach the feed bunker. The red cabinet keeps them dry.' },
       { key: 'valve-wheel', name: 'Hand wheel', does: 'Opens and closes the water.' },
     ],
     failures: [
@@ -508,7 +511,7 @@ export const safety: ExplanationSet = {
     parts: [
       { key: 'sensor-head', name: 'Sensor head', does: 'Measures methane in the air.' },
       { key: 'rain-shield', name: 'Rain shield', does: 'Keeps rain and splashes off the sensor.' },
-      { key: 'post', name: 'Post', does: 'Holds the sensor downwind of the holder.' },
+      { key: 'post', name: 'Post', does: 'Holds the sensor downwind of the holder. The sensor sits low, because raw biogas does not rise like pure methane.' },
     ],
     failures: [
       { name: 'The wind hides a leak', sign: 'People smell rotten eggs, but the reading stays low.', cause: 'On some days the wind turns and blows the gas away from this post.', action: 'Believe the smell. Leave the area against the wind and raise the alarm.' },

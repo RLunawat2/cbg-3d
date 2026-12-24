@@ -60,7 +60,7 @@ export const digestatePump: MachineBuilder = (ctx) => {
   const spin = follower(2);
   let turned = 0;
   return k.finish({
-    cutFacing: Math.PI, cutAngle: 3.04, cutCentre: [0.012, 0, 0], labelAnchor: [0, 1.4, 0],
+    cutFacing: Math.PI, cutAngle: 3.04, cutCentre: [0.02, 0, 0], labelAnchor: [0, 1.4, 0],
     update: (f) => {
       turned = (turned + f.dt * spin(f.speed, f.dt) * SPIN.medium * 0.6) % TURN;
       rotors[0]!.rotation.x = -turned; rotors[1]!.rotation.x = turned;
