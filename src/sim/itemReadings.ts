@@ -36,7 +36,7 @@ const pos = (w: View, id: string, bad = false): ItemReading => {
   return v('Position', x <= 0 ? 'Closed' : x >= 1 ? 'Open' : `${Math.round(x * 100)}% open`, '', bad ? 'alarm' : 'ok');
 };
 
-const agitator = (w: View, id: string): ItemReading[] => [run(w, id, 'alarm'), speed(w, id), v('Tank mixing', (id.includes('-s') ? w.state.d2 : w.state.d1).mixing * 100, '%', lo((id.includes('-s') ? w.state.d2 : w.state.d1).mixing, 0.6, 0.3))];
+const agitator = (w: View, id: string): ItemReading[] => [run(w, id, 'alarm'), { ...speed(w, id), status: w.machines[id]?.running ? 'ok' : 'alarm' }, v('Tank mixing', (id.includes('-s') ? w.state.d2 : w.state.d1).mixing * 100, '%', lo((id.includes('-s') ? w.state.d2 : w.state.d1).mixing, 0.6, 0.3))];
 const vessel = (i: number) => (w: View): ItemReading[] => {
   const b = w.vessels[i]!;
   const stuck = w.state.causes.stuckVessel === i;
@@ -47,7 +47,7 @@ const vessel = (i: number) => (w: View): ItemReading[] => {
     v('Vacuum valve', stuck ? 'Stuck shut' : b.valves.vacuum ? 'Open' : 'Closed', '', stuck ? 'alarm' : 'ok'),
   ];
 };
-const digesterTemp = (t: number, set: number): Status => (t < 32 || t > 44 ? 'alarm' : Math.abs(t - set) > 2 || t < 35 || t > 42 ? 'warn' : 'ok');
+const digesterTemp = (t: number, set: number): Status => (t < 32 || t > 44 ? 'alarm' : Math.abs(t - set) > 1 || t < 35 || t > 42 ? 'warn' : 'ok');
 
 type Maker = (w: View, id: string) => ItemReading[];
 const ITEMS: Readonly<Record<string, Maker>> = {
@@ -73,7 +73,7 @@ const ITEMS: Readonly<Record<string, Maker>> = {
     return [
       v('Temperature', r.primaryTemp, '°C', digesterTemp(r.primaryTemp, w.state.controls.digesterTemp)),
       v('pH', r.primaryPH, '', lo(r.primaryPH, 6.9, 6.6)),
-      v('Acids (VFA)', r.acids, 'g/L'),
+      v('Acids (VFA)', r.acids, 'g/L', hi(r.vfaRatio, d('vfaAlkAlarm'), 0.8)),
       v('Acid to alkalinity ratio', r.vfaRatio, '', hi(r.vfaRatio, d('vfaAlkAlarm'), 0.8)),
       v('Level', r.primaryLevel, 'm', hi(r.primaryLevel, d('levelAlarm'), d('levelTrip'))),
       v('Foam', r.foamHeight, 'm', hi(r.foamHeight, 0.7, 1.2)),
