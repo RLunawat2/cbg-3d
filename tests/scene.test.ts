@@ -148,7 +148,9 @@ describe('machines', () => {
     // Finished machines. Stage 5 adds its own until every item is here
     const finished = ['primary-digester', 'agitator-p1', 'agitator-p2', 'agitator-p3', 'primary-heating-coils', 'pvrv-primary', 'tt-primary', 'ph-primary', 'lt-primary', 'pt-primary',
       ...EQUIPMENT.filter((i) => i.section === 'feed' || i.type === 'valve-isolation' || i.type === 'valve-check' || i.id === 'ft-recycle').map((i) => i.id),
-      'secondary-digester', 'agitator-s1', 'agitator-s2', 'secondary-heating-coils', 'pvrv-secondary', 'pvrv-holder', 'tt-secondary', 'lt-secondary', 'lt-holder', 'pt-holder', 'air-dosing-blower', 'boiler', 'hot-water-pump', 'gas-holder', 'condensate-trap', 'biogas-blower', 'h2s-scrubber', 'scrubber-pump', 'gas-cooler', 'chiller', 'carbon-filter', 'condensate-pit', 'tcv-primary', 'tcv-secondary', 'v-boiler-gas', 'xv-gas-main', 'xv-product', 'v-upgrading-inlet', 'pcv-product', 'v-offspec', 'pcv-fill', 'xv-flare', 'v-recycle', 'ft-raw-gas', 'pt-blower', 'pt-cascade', 'at-h2s'];
+      'secondary-digester', 'agitator-s1', 'agitator-s2', 'secondary-heating-coils', 'pvrv-secondary', 'pvrv-holder', 'tt-secondary', 'lt-secondary', 'lt-holder', 'pt-holder', 'air-dosing-blower', 'boiler', 'hot-water-pump', 'gas-holder', 'condensate-trap', 'biogas-blower', 'h2s-scrubber', 'scrubber-pump', 'gas-cooler', 'chiller', 'carbon-filter', 'condensate-pit', 'tcv-primary', 'tcv-secondary', 'v-boiler-gas', 'xv-gas-main', 'xv-product', 'v-upgrading-inlet', 'pcv-product', 'v-offspec', 'pcv-fill', 'xv-flare', 'v-recycle', 'ft-raw-gas', 'pt-blower', 'pt-cascade', 'at-h2s',
+      'feed-compressor', 'psv-feed-compressor', 'ft-upgrading', 'vpsa-vessel-a', 'vpsa-vessel-b', 'vpsa-vessel-c', 'vpsa-vessel-d', 'vpsa-valve-skid', 'pt-vpsa', 'vacuum-pump', 'at-offgas', 'offgas-stack', 'buffer-tank', 'psv-buffer', 'instrument-air-compressor', 'gas-dryer', 'gas-analyser', 'hp-compressor', 'hp-intercoolers', 'psv-hp', 'cbg-cascade', 'psv-cascade', 'filling-point', 'ft-fill', 'breakaway-coupling', 'cascade-truck',
+    ];
     finished.push(...EQUIPMENT.filter((i) => ['digestate', 'safety'].includes(i.section) && !i.type.startsWith('valve-') && i.type !== 'instrument').map((i) => i.id)); // stage 5d
     const text = { ...feed, ...digestion, ...cleaning, ...upgrading, ...dispatch, ...digestate, ...safety };
     const missing = EQUIPMENT.flatMap((i) => {
@@ -158,7 +160,7 @@ describe('machines', () => {
     });
     expect(missing.filter((m) => finished.includes(m.id))).toEqual([]);
     // For the rest this only stops the list from growing
-    expect(missing.flatMap((m) => m.keys).length, missing.map((m) => `${m.id}: ${m.keys.join(', ')}`).join('\n')).toBeLessThanOrEqual(46);
+    expect(missing.flatMap((m) => m.keys).length, missing.map((m) => `${m.id}: ${m.keys.join(', ')}`).join('\n')).toBeLessThanOrEqual(0);
   });
   it('a cut can be turned, stands beside a sensor, and takes what is mounted there with it', () => {
     const m = machines.get('primary-digester')!;

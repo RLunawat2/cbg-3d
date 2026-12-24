@@ -75,13 +75,5 @@ export function reliefValve(h: number, paint: Paint = 'fire'): Geo {
   );
 }
 
-/** Coupling that snaps apart: two collars with a weak ring between them. */
-export function breakaway(dn: number): Geo {
-  const r = pipeRadius(dn);
-  const front = alongX(revolve([[0, 0.02], [r * 2.1, 0.02], [r * 1.9, 0.12], [r, 0.13]], 'safety'));
-  const back = alongX(revolve([[r, -0.13], [r * 1.9, -0.12], [r * 2.1, -0.02], [0, -0.02]], 'machineDark'));
-  return join(front, back, alongX(revolve([[r * 1.5, -0.02], [r * 1.5, 0.02]], 'warnRed')));
-}
-
 /** Round knob, for doors and drains. */
 export const knob = (r: number, paint: Paint = 'steelDark'): Geo => ball(r, paint);

@@ -1,7 +1,7 @@
-/** Valves, meters and other items that sit on a pipe, and spring safety valves. */
+/** Valves, meters and other items that sit on a pipe. Safety valves, the hose coupling and the gas meters are in fittings.ts. */
 import * as THREE from 'three';
 import { MEDIA } from '../../data/media';
-import { aim, alongX, boltCircle, box, breakaway, casing, chance, cyl, disc, drop, faces, flange, flangeThickness, flowMeter, follower, gauge, handwheel, hoop, isHigh, join, lamp, MAT, mix, pipeRadius, pipeTap, put, reliefValve, revolve, rod, shade, sheet, transmitter, tube, valveHalf, wallRing } from '../parts';
+import { aim, alongX, boltCircle, box, casing, chance, cyl, disc, drop, faces, flange, flangeThickness, flowMeter, follower, gauge, handwheel, hoop, isHigh, join, lamp, MAT, mix, pipeRadius, pipeTap, put, revolve, rod, shade, sheet, transmitter, tube, valveHalf, wallRing } from '../parts';
 import type { Geo, Paint } from '../parts';
 import { d } from '../../data/design';
 import type { Vec3 } from '../../data/equipment';
@@ -122,13 +122,6 @@ const control: MachineBuilder = (ctx) => {
 
 /** The other valves are in lineValves.ts */
 export const valve: MachineBuilder = (ctx) => (ctx.item.type === 'valve-shutdown' ? shutdown : control)(ctx);
-
-export const breakawayCoupling: MachineBuilder = (ctx) => {
-  const { k, dn } = onPipe(ctx);
-  k.add('fixed-half', breakaway(dn));
-  k.alias('fixed-half', 'truck-half', 'shear-pins');
-  return k.finish();
-};
 
 /** End of the metal pack, facing along x: flat strips rolled up with folded ones between them, so only narrow passages are left. Drawn much wider than real. */
 function crimped(R: number, x: number): Geo {
@@ -289,14 +282,4 @@ export const instrument: MachineBuilder = (ctx) => {
   k.alias('body', 'meter-body', 'meter-tube', 'sample-tube', 'pressure-tap', 'coil-housing', 'bent-tubes');
   k.alias('display', 'sensor-head', 'sensor-cell');
   return k.finish({ labelAnchor: [0, item.size[1] + 0.2, 0] });
-};
-
-export const safetyValve: MachineBuilder = (ctx) => {
-  const k = new Kit(ctx);
-  k.add('body', reliefValve(ctx.item.size[1]));
-  const h = ctx.item.size[1];
-  k.add('vent-outlet', join(rod([h * 0.3, h * 0.3, 0], [h * 0.42, h * 0.3, 0], h * 0.12, 'steel'), rod([h * 0.42, h * 0.24, 0], [h * 0.42, h * 1.5, 0], h * 0.11, 'steel')));
-  k.alias('vent-outlet', 'vent-pipe', 'rain-cap');
-  k.alias('body', 'seal-and-tag');
-  return k.finish({ labelAnchor: [0, h + 0.35, 0] });
 };

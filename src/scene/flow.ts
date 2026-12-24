@@ -22,12 +22,20 @@ export const STOPPED = 0.004;
 /** How far the markers move in dt seconds. */
 export const markerStep = (fraction: number, dt: number): number => (fraction > STOPPED ? Math.max(0.12, Math.min(1.5, fraction)) * FLOW_SPEED * dt : 0);
 
+/** Gas runs both ways in the pipes of the VPSA vessels, at different times: they are emptied at the bottom and refilled from the top. Share of normal flow running back now. */
+export function backflow(sim: Sim, c: Connection): number {
+  if (!c.flowKey.startsWith('vpsa')) return 0;
+  const { valves } = sim.vessels[['vpsaA', 'vpsaB', 'vpsaC', 'vpsaD'].indexOf(c.flowKey)]!;
+  if (c.id.endsWith('bottom')) return valves.blowdown || valves.vacuum ? sim.flows.offGas.fraction : 0;
+  return valves.repressurise ? 0.4 * sim.flows.productGas.fraction : 0;
+}
+
 interface Track {
   readonly c: Connection; readonly path: RoutePath; readonly first: number; readonly count: number; readonly gap: number;
   readonly radius: number; readonly pipe: number; readonly lump: boolean; readonly hidden: boolean;
   /** Distances along the path where a valve or meter sits; markers shrink away there */
   readonly gaps: readonly number[];
-  shift: number; stopped: boolean | null; mix: number; on: boolean; ghost: boolean;
+  shift: number; look: string; mix: number; on: boolean; ghost: boolean; away: boolean;
 }
 
 /** Where the items on a line sit along its rounded path. */
@@ -55,7 +63,7 @@ export class FlowMarkers {
       const lump = isBelt(c);
       const want = (lump ? 0.36 : c.kind === 'cable' ? 5 : path.length < 5 ? 0.9 : path.length < 14 ? 1.8 : 3) * (detail === 'low' ? 1.7 : 1);
       const count = Math.max(1, Math.round(path.length / want));
-      this.tracks.push({ c, path, first: lump ? lumps : arrows, count, gap: path.length / count, radius: lump ? c.dn / (c.id === 'bunker-to-shredder' ? 2300 : c.flowKey === 'rejects' ? 6000 : 2900) : pipeRadius(c.dn) * 1.6 + 0.03, pipe: pipeRadius(c.dn), lump, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, stopped: null, mix: -1, on: true, ghost: false });
+      this.tracks.push({ c, path, first: lump ? lumps : arrows, count, gap: path.length / count, radius: lump ? c.dn / (c.id === 'bunker-to-shredder' ? 2300 : c.flowKey === 'rejects' ? 6000 : 2900) : pipeRadius(c.dn) * 1.6 + 0.03, pipe: pipeRadius(c.dn), lump, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, look: '', mix: -1, on: true, ghost: false, away: false });
       if (lump) lumps += count; else arrows += count;
     }
     this.count = arrows + lumps;
@@ -77,6 +85,8 @@ export class FlowMarkers {
   setFilter(media: ReadonlySet<MediumId> | null): void { for (const t of this.tracks) t.on = !media || media.has(t.c.medium); }
   /** Lines shown on top of everything also show their markers when they are buried. */
   setGhosts(ids: readonly string[]): void { for (const t of this.tracks) t.ghost = ids.includes(t.c.id); }
+  /** Take a line out of the picture for a while. */
+  show(id: string, on: boolean): void { for (const t of this.tracks) if (t.c.id === id) t.away = !on; }
   /** Current marker position of a line, 0..1 of a gap: for tests */
   shiftOf(id: string): number { return this.tracks.find((t) => t.c.id === id)?.shift ?? 0; }
 
@@ -87,13 +97,17 @@ export class FlowMarkers {
     const part = shares(sim.controls);
     const recipe = part[0] * 7 + part[1];
     for (const t of this.tracks) {
-      const flow = sim.flows[t.c.flowKey].fraction;
+      const back = backflow(sim, t.c);
+      const way = back > STOPPED ? -1 : 1;
+      const flow = back || sim.flows[t.c.flowKey].fraction;
       const stopped = flow <= STOPPED;
-      t.shift = (t.shift + markerStep(flow, dt) / t.gap) % 1;
-      if (stopped !== t.stopped || (t.lump && recipe !== t.mix)) {
-        t.stopped = stopped;
+      t.shift = (t.shift + 1 + (way * markerStep(flow, dt)) / t.gap) % 1;
+      const medium = way < 0 && t.c.id.endsWith('bottom') ? 'off-gas' : t.c.medium;
+      const look = stopped ? 'stopped' : medium;
+      if (look !== t.look || (t.lump && recipe !== t.mix)) {
+        t.look = look;
         t.mix = recipe;
-        const base = MEDIA[t.c.medium].colour as Paint;
+        const base = MEDIA[medium].colour as Paint;
         this.colour.copy(colourOf(stopped ? mix('steelDark', 'steel', 0.5) : t.lump ? base : mix(base, 'white', 0.72)));
         for (const m of t.lump ? [this.lumps] : [this.arrows, this.collars]) {
           // Feed shows its recipe, and keeps its colour while the belt stands
@@ -101,7 +115,7 @@ export class FlowMarkers {
           m.instanceColor!.needsUpdate = true;
         }
       }
-      const show = t.on && (!t.hidden || t.ghost) && !(t.lump && stopped && t.c.flowKey === 'cotton');
+      const show = t.on && !t.away && (!t.hidden || t.ghost) && !(t.lump && stopped && t.c.flowKey === 'cotton');
       for (let i = 0; i < t.count; i++) {
         const at = (i + t.shift) * t.gap;
         const k = (t.first + i) * 16;
@@ -119,7 +133,7 @@ export class FlowMarkers {
         const l = w * (t.lump ? 1 : 2.7);
         const e = (t.lump ? this.lumps : near ? this.collars : this.arrows).instanceMatrix.array as Float32Array;
         if (!t.lump) (near ? this.arrows : this.collars).instanceMatrix.array.fill(0, k, k + 15);
-        const [yx, yy, yz] = t.lump ? [0, 1, 0] : [s.dx, s.dy, s.dz];
+        const [yx, yy, yz] = t.lump ? [0, 1, 0] : [s.dx * way, s.dy * way, s.dz * way];
         let [ax, ay, az] = Math.abs(yy) > 0.9 ? [1, 0, 0] : [-yz, 0, yx];
         const n = Math.hypot(ax, ay, az) || 1;
         ax /= n; ay /= n; az /= n;

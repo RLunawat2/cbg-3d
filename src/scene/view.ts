@@ -17,6 +17,7 @@ import { Labels } from './labels';
 import type { LabelSpec, Sight } from './labels';
 import { buildMachine } from './machines';
 import type { FrameContext, Machine } from './machines/types';
+import { truckDocked } from './machines/vehicles';
 import { FAULTS } from '../sim';
 import type { FaultId } from '../sim';
 import { Rig } from './nav';
@@ -30,6 +31,7 @@ import type { Site } from './site';
 const OPEN_SECONDS = 0.8;
 /** Machines smaller than this on screen (radius in pixels) use the simple version */
 const FAR_PX = 46;
+const HOSE = 'filling-hose';
 
 export interface Unit {
   readonly item: EquipmentItem;
@@ -224,8 +226,9 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const list = [...(u.meshes.statics.length ? u.meshes.statics : u.meshes.moving), ...still, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter((m) => solidPiece(m) && m.material !== MAT.glass); // a pane must stay clear
     // A cut or exploded machine is outlined by its present pieces, except the sliced shells, which would draw over the opening
     const use = u.cut > 0 ? list.filter((m) => m.material === MAT.solid && !u.meshes.inside.includes(m)) : list;
-    const baked = bake(g, use);
-    line.show(baked, g.matrixWorld);
+    const { carrier } = u.machine;
+    const baked = bake(carrier ?? g, use);
+    if (carrier) line.show(baked, undefined, carrier); else line.show(baked, g.matrixWorld);
     baked?.dispose();
   }
   /** Colour one part softly. The tint hangs on the part's own meshes, so it follows every movement. */
@@ -380,6 +383,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const parent = u?.item.parentId ? units.get(u.item.parentId) : undefined;
     const opened = u && u.cutTo > 0 ? u : parent && (parent.cutTo > 0 || u!.machine.enclosed) ? parent : undefined;
     if (parent && !opened) blockers.push(...parent.shapes.map((s): Shape => (s.kind === 'cyl' ? { ...s, r: s.r - 0.15, h: s.h - 0.1 } : s.kind === 'ball' ? { ...s, r: s.r - 0.15 } : s.kind === 'box' ? { ...s, hx: s.hx * 0.9, hy: s.hy * 0.9, hz: s.hz * 0.9 } : s)));
+    // The opening is given in the machine's own frame, and items on a pipe are turned with it
     const facing = opened?.machine.cutFacing === undefined ? undefined : opened.machine.cutFacing - (opened.item.rotation * Math.PI) / 180;
     const outward = parent && !opened && u && u.item.id !== parent.item.id ? Math.atan2(u.item.position[2] - parent.item.position[2], u.item.position[0] - parent.item.position[0]) : undefined;
     const span = Math.max(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ);
@@ -517,6 +521,11 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       ctx.inside = u.inside;
       u.machine.update(ctx);
       if (u.machine.roams) carry(u);
+      const { carrier } = u.machine;
+      if (carrier) {
+        pickOf.get(u.item.id)!.exposed = carrier.visible;
+        specs.find((q) => q.id === u.item.id)!.anchor.copy(u.machine.labelAnchor).applyMatrix4(carrier.matrixWorld);
+      }
     }
   }
   /** Name, pick shape and, when it is selected, the camera go along with a vehicle */
@@ -529,6 +538,14 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     went.subVectors(anchor, went);
     pickOf.get(u.item.id)!.exposed = u.machine.group.visible;
     if (selected === u.item.id && !rig.reduced && went.lengthSq() < 4 && Math.hypot(anchor.x - rig.target.x, anchor.z - rig.target.z) < 15) rig.shift(went);
+  }
+  /** The filling hose is only a line of the plant while a truck stands at its end; the filling point shows it hung up otherwise */
+  function showHose(): void {
+    const on = truckDocked(sim);
+    const hose = pickOf.get(HOSE)!;
+    if (hose.exposed === on) return;
+    hose.exposed = on;
+    pipes.show(HOSE, on); flow.show(HOSE, on);
   }
   let [fps, cpu, frames, since] = [0, 0, 0, performance.now()];
   let last = performance.now();
@@ -599,6 +616,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     if (moved || opening || dirty || !paused) renderedAt = now;
     dirty = false;
     updateMachines(dt);
+    showHose();
     flow.update(sim, dt, rig.camera, px);
     draw();
     labelPass(false);

@@ -23,7 +23,7 @@ export const dispatch: ExplanationSet = {
       'Gas from the buffer tank enters one of two towers filled with drying beads.',
       'Water vapour sticks to the beads, and methane passes by.',
       `The gas leaves with only about ${d('cbgMoisture')} milligrams of water per cubic metre and flows on to the gas analyser.`,
-      'Before the beads are full, valves switch the gas over to the other tower.',
+      `Before the beads are full, after about ${d('dryerTurn')} hours, valves switch the gas over to the other tower.`,
       'The first tower is warmed, so that its beads give up their water. Then it cools and waits for its next turn.',
     ],
     parts: [
@@ -415,6 +415,7 @@ export const dispatch: ExplanationSet = {
       { key: 'fill-connection', name: 'Filling connection', does: 'The part that the hose locks onto.' },
       { key: 'warning-plates', name: 'Warning plates', does: 'Tell others on the road, and the fire service, what is inside.' },
     ],
+    flowNote: 'At 60 times real speed or slower you can watch the truck leave and come back. At higher speeds it stays here, and only the colour of its cylinders changes.',
     failures: [
       { name: 'No truck comes', sign: 'The storage stays full and the compressor waits.', cause: 'A breakdown, a blocked road or a mistake in planning.', action: 'Send another truck. A real plant keeps a spare one ready for such days.' },
     ],

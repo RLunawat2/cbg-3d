@@ -34,6 +34,7 @@ export interface FinishOptions {
   enclosed?: boolean;
   through?: boolean;
   side?: number;
+  carrier?: THREE.Group;
   dispose?: () => void;
 }
 
@@ -212,6 +213,7 @@ export class Kit {
       ...(o.enclosed ? { enclosed: true } : {}),
       ...(o.through ? { through: true } : {}),
       ...(o.side !== undefined ? { side: o.side } : {}),
+      ...(o.carrier ? { carrier: o.carrier } : {}),
       dispose: () => { cut?.dispose(); o.dispose?.(); },
     };
     return machine;

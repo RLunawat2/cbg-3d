@@ -208,6 +208,7 @@ export class PipeSet {
   /** px = metres per pixel at one metre distance */
   setPixel(px: number): void { this.uniforms.uPx.value = px; }
 
+  show(id: string, on: boolean): void { this.batch.setVisibleAt(this.instances.get(id)!, on); }
   setFilter(media: ReadonlySet<MediumId> | null): void {
     for (const c of CONNECTIONS) this.batch.setColorAt(this.instances.get(c.id)!, new THREE.Color(!media || media.has(c.medium) ? 1 : 0.0, 1, 1));
   }

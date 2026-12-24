@@ -145,6 +145,7 @@ VPSA means vacuum pressure swing adsorption: a solid bed grips carbon dioxide un
 | P-09 | Cascade water volume | 3000 | litres | – | assumed | 40 cylinders of 75 litres |
 | P-10 | CBG density at 250 bar and 30 °C | 0.195 | kg/litre | – | assumed | Real-gas estimate with compressibility about 0.85 |
 | P-11 | Product moisture | 5 | mg/m3 | S2 | sourced | The 2016 limit is used as the target |
+| P-12 | Gas dryer: time before the towers change over | 8 | h | – | assumed | Not in the engine: only the 3D view uses it, to show the towers taking turns |
 
 ### IS 16087: what each edition says
 | Requirement | 2013 edition (S1, read directly) | 2016 edition (S2, as repeated by IndianOil) |

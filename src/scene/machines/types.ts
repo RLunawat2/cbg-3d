@@ -67,6 +67,8 @@ export interface Machine {
   readonly through?: boolean;
   /** For an item all round the inside of its parent: the angle the parent's opening should reach to when this is selected, if not the usual one */
   readonly side?: number;
+  /** Set when the item drives about: everything hangs on this group. Its name and outline follow it, and disappear with it */
+  readonly carrier?: THREE.Group;
   /** Free private materials and textures. The view frees all geometry */
   dispose?(): void;
 }
