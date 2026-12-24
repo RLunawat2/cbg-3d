@@ -163,9 +163,9 @@ item('feed', 'feed-bunker', 'Feed bunker', 'bunker', [-62, 0, 28], [24, 7, 14], 
 item('feed', 'cotton-pretreatment', 'Cotton stalk pretreatment', 'pretreatment', [-62, 0, 40], [10, 3.5, 5], { tag: 'PT-101', major: true, ports: { out: p(5, 2.5, 0, E) } });
 item('feed', 'shredder', 'Shredder', 'shredder', [-62, 0, 14], [4, 3.2, 3], { tag: 'SH-101', major: true, ports: { in: p(0, 2.6, 1.5, S), out: p(2, 1, 0, E), power: p(2, 0.3, 0.9, E) } });
 item('feed', 'feed-conveyor', 'Feed conveyor', 'conveyor', [-51, 0, 14], [12, 5.8, 1.4], { tag: 'CV-101', major: true, ports: { in: p(-6, 1, 0, W), out: p(6, 5.4, 0, E) } });
-item('feed', 'stone-metal-trap', 'Stone and metal trap', 'trap', [-43, 0, 14], [2.5, 6, 2.5], { tag: 'ST-101', major: true, ports: { in: p(-1.25, 5.4, 0, W), out: p(1.25, 4.6, 0, E), reject: p(0, 0.6, 1.25, S) } });
-item('feed', 'reject-bin', 'Reject bin', 'bin', [-43, 0, 18], [2, 1.4, 1.5], { tag: 'BN-101', ports: { in: p(0, 0.6, -0.75, N) } });
-item('feed', 'process-water-tank', 'Fresh water tank', 'tank', [-46, 0, 3], [4, 4, 4], { tag: 'TK-102', shape: 'cyl', ports: { out: wallEW(2, 0, 0.6, E) } });
+item('feed', 'stone-metal-trap', 'Stone and metal trap', 'trap', [-43, 0, 14], [2.5, 6, 2.5], { tag: 'ST-101', major: true, ports: { in: p(-1.25, 5.4, 0, W), out: p(1.25, 4.6, 0, E), reject: p(0, 1.6, 1.25, S) } });
+item('feed', 'reject-bin', 'Reject bin', 'bin', [-43, 0, 18], [2, 1.8, 1.5], { tag: 'BN-101', ports: { in: p(0, 1.6, -0.75, N) } });
+item('feed', 'process-water-tank', 'Fresh water tank', 'tank', [-46, 0, 3], [4, 6.5, 4], { tag: 'TK-102', shape: 'cyl', ports: { out: wallEW(2, 0, 0.6, E) } });
 item('feed', 'mixing-tank', 'Mixing tank', 'tank', [-36, 0, 14], [2 * RM, 5, 2 * RM], {
   tag: 'TK-101', shape: 'cyl', major: true,
   ports: { solids: wallEW(RM, 0, 4.6, W), cotton: wallNS(RM, 0, 4.6, S), recycle: wallNS(RM, 0, 4.6, N), water: wallNS(RM, -2, 3.6, N), out: wallEW(RM, 0, 0.6, E) },
@@ -259,7 +259,7 @@ item('dispatch', 'cascade-truck', 'Cylinder delivery truck', 'vehicle', [62, 0, 
 
 // ---- Digestate (north, at the back)
 item('digestate', 'digestate-pump', 'Digestate pump', 'pump', [16, 0, -31.5], [1, 1, 2], { tag: 'P-601', ports: { in: p(0, 0.6, 1, S), out: p(0, 0.6, -1, N), power: p(-0.5, 0.3, 0, W) } });
-item('digestate', 'separator', 'Digestate separator', 'separator', [22, 0, -38], [3, 6, 2.4], { tag: 'SP-601', major: true, ports: { in: p(0, 5.2, 1.2, S), solids: p(-1.5, 3.4, 0, W), liquid: p(1.5, 3, 0, E) } });
+item('digestate', 'separator', 'Digestate separator', 'separator', [22, 0, -38], [3, 9, 2.4], { tag: 'SP-601', major: true, ports: { in: p(0, 8.2, 1.2, S), solids: p(-1.5, 6.4, 0, W), liquid: p(1.5, 6, 0, E) } });
 item('digestate', 'solids-store', 'Digestate solids store', 'store', [8, 0, -40], [14, 5, 10], { tag: 'BK-601', ports: { in: p(7, 3.4, 2, E) } });
 item('digestate', 'liquid-tank', 'Digestate liquid tank', 'tank', [40, 0, -39], [2 * RL, 6.5, 2 * RL], {
   tag: 'TK-601', shape: 'cyl', major: true,
@@ -415,11 +415,11 @@ function line(id: string, name: string, from: string, to: string, medium: Medium
 
 // Feed
 line('haul-feed', 'Feed delivery road', 'weighbridge.out', 'feed-bunker.in', 'feed-solids', 1200, 'feed', { path: 'x-53', kind: 'haul' });
-line('bunker-to-shredder', 'Loading chute to shredder', 'feed-bunker.out', 'shredder.in', 'feed-solids', 600, 'feed', { kind: 'chute' });
-line('shredder-to-conveyor', 'Shredded feed to conveyor', 'shredder.out', 'feed-conveyor.in', 'feed-solids', 500, 'feed', { kind: 'chute' });
-line('conveyor-to-trap', 'Conveyor to stone and metal trap', 'feed-conveyor.out', 'stone-metal-trap.in', 'feed-solids', 500, 'feed', { kind: 'chute' });
-line('trap-to-mixing', 'Cleaned feed to mixing tank', 'stone-metal-trap.out', 'mixing-tank.solids', 'feed-solids', 500, 'feed', { kind: 'chute' });
-line('trap-rejects', 'Stones and metal to reject bin', 'stone-metal-trap.reject', 'reject-bin.in', 'feed-solids', 300, 'rejects', { kind: 'chute' });
+line('bunker-to-shredder', 'Loading belt to shredder', 'feed-bunker.out', 'shredder.in', 'feed-solids', 600, 'feed', { kind: 'conveyor' });
+line('shredder-to-conveyor', 'Take-off belt to feed conveyor', 'shredder.out', 'feed-conveyor.in', 'feed-solids', 500, 'feed', { kind: 'conveyor' });
+line('conveyor-to-trap', 'Conveyor to stone and metal trap', 'feed-conveyor.out', 'stone-metal-trap.in', 'feed-solids', 500, 'feed', { kind: 'conveyor' });
+line('trap-to-mixing', 'Cleaned feed screw to mixing tank', 'stone-metal-trap.out', 'mixing-tank.solids', 'feed-solids', 500, 'feed', { kind: 'conveyor' });
+line('trap-rejects', 'Reject screw to bin', 'stone-metal-trap.reject', 'reject-bin.in', 'feed-solids', 300, 'rejects', { kind: 'conveyor' });
 line('cotton-to-mixing', 'Treated cotton stalk to mixing tank', 'cotton-pretreatment.out', 'mixing-tank.cotton', 'feed-solids', 300, 'cotton', { path: 'x-55.5 y5 x-47 z22 x-36 y4.6', kind: 'conveyor' });
 line('water-to-mixing', 'Fresh water to mixing tank', 'process-water-tank.out', 'mixing-tank.water', 'process-water', 50, 'freshWater', { path: 'x-42 y3.6 x-38' });
 line('mixing-to-pump', 'Slurry to feed pump', 'mixing-tank.out', 'feed-pump.in', 'slurry', 200, 'slurry', { on: [['v-feed-suction', 1.2]] });
@@ -468,8 +468,8 @@ line('cascade-to-filling', 'CBG to filling point', 'cbg-cascade.out', 'filling-p
 line('filling-hose', 'Filling hose', 'filling-point.hose', 'cascade-truck.fill', 'biomethane', 15, 'fillGas', { on: [['breakaway-coupling', 1]], kind: 'hose' });
 // Digestate
 line('digestate-outlet', 'Digestate to pump', 'secondary-digester.out', 'digestate-pump.in', 'digestate', 200, 'digestate', { path: 'z-29.4 y0.6', on: [['v-digestate', 0.7]] });
-line('digestate-to-separator', 'Digestate to separator', 'digestate-pump.out', 'separator.in', 'digestate', 150, 'digestate', { path: 'z-34 x22 y5.2' });
-line('separator-solids', 'Separated solids to store', 'separator.solids', 'solids-store.in', 'digestate-solids', 400, 'separatedSolids', { kind: 'conveyor' });
+line('digestate-to-separator', 'Digestate to separator', 'digestate-pump.out', 'separator.in', 'digestate', 150, 'digestate', { path: 'z-34 x22 y8.2' });
+line('separator-solids', 'Separated solids to store', 'separator.solids', 'solids-store.in', 'digestate-solids', 400, 'separatedSolids', { path: 'x17 y3.4', kind: 'conveyor' });
 line('separator-liquid', 'Separated liquid to tank', 'separator.liquid', 'liquid-tank.in', 'digestate', 200, 'separatedLiquid', { path: 'x25 y2.6 z-39' });
 line('recycle-suction', 'Liquid to recycle pump', 'liquid-tank.recycle', 'recycle-pump.in', 'recycle-liquid', 150, 'recycle');
 line('recycle-line', 'Recycle line to mixing tank', 'recycle-pump.out', 'mixing-tank.recycle', 'recycle-liquid', 100, 'recycle', { path: 'x26.5 z-46.5 x-40 z8 x-36 y4.6', on: [['v-recycle', 4], ['ft-recycle', 6.5]] });

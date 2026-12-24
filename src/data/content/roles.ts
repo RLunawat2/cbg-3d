@@ -20,7 +20,7 @@ export const ROLES: Readonly<Record<string, string>> = {
   'primary-heating-coils': 'Hot-water pipes inside the wall that keep the primary digester near 37 °C.',
   'pvrv-primary': 'Lets gas out if pressure is too high, and air in if suction could crush the roof.',
   'tt-primary': 'Measures slurry temperature in the primary digester.',
-  'ph-primary': 'Measures how acidic the slurry is, an early sign of trouble.',
+  'ph-primary': 'Measures how acidic the slurry is. A falling pH is a late sign of trouble, so the acid test is watched first.',
   'lt-primary': 'Measures liquid level and warns about foam.',
   'pt-primary': 'Measures gas pressure under the primary digester roof.',
   'secondary-digester': 'Gives the slurry more time, so the last of the biogas is made and collected.',
