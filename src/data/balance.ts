@@ -218,8 +218,10 @@ export const DESIGN_FLOWS: Readonly<Record<FlowKey, DesignFlow>> = (() => {
   const heatToFlow = (kW: number) => (kW * 3.6) / (d('waterHeatCapacity') * (d('hotWaterSupply') - d('hotWaterReturn')));
   const gasLost = (gasMass(b.rawGas) - b.airMass) / 1000;
   const primaryShare = d('primaryGasShare');
-  // Cooling duty: water vapour condensed (2,450 kJ/kg) plus cooling the dry gas (about 1.35 kJ/Nm3/K)
-  const cooling = (b.condensate * 2450 + b.rawToUpgrading * 1.35 * (d('digesterTemp') - d('chilledGasTemp'))) / 86400;
+  // Cooling duty: water vapour condensed (2,450 kJ/kg) plus cooling the dry gas (about 1.35 kJ/Nm3/K).
+  // The gas has already cooled a little, and dropped some water, by the time it leaves the condensate trap
+  const wetAtCooler = saturatedMoisture(d('trapTemp'), d('gasHolderPressure')) - saturatedMoisture(d('chilledGasTemp'), d('blowerPressure'));
+  const cooling = (b.rawToUpgrading * (wetAtCooler * 2450 + 1.35 * (d('trapTemp') - d('chilledGasTemp')))) / 86400;
   const bed = f(perHour(b.rawToUpgrading) / d('vpsaVessels'), 'Nm3/h');
   return {
     feed: f(perHour(b.feedTotal), 't/h'),

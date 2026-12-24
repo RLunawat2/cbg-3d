@@ -1,12 +1,12 @@
 # Progress
-**Now:** Stage 2. **Next:** Stage 3.
+**Now:** running in parallel: app shell and readouts (src/ui), 3D plant (src/scene), explanations (src/data/content/explain). **Next:** Stage 4.
 
 | Stage | Status | Commit / notes |
 |---|---|---|
 | 0 Setup | done | tooling, spec, rules |
 | 1 Assumptions, data, flow diagram | done | 127 items, 73 connections, balance closes; shots in `docs/shots/stage1-*.png` |
-| 2 Simulation | in progress | |
-| 3 Whole plant, pipes, navigation | – | |
+| 2 Simulation | engine done and committed; readouts in progress | `src/sim/`, tests in `tests/sim/` |
+| 3 Whole plant, pipes, navigation | in progress | |
 | 4 Primary digester (quality standard) | – | |
 | 5a Feed | – | |
 | 5b Digestion rest + cleaning | – | |
@@ -26,7 +26,33 @@
 - **`src/ui/flowDiagram.ts`**: `mountFlowDiagram(container, { onSelect })` returns `{ select, dispose }`. Box positions are in `flowLayout.ts`. New connections must be drawn or added to `LEFT_OUT` in `tests/flowLayout.test.ts`.
 - Screenshots: `node tools/shots-stage1.mjs`.
 
+## How to use the engine (`src/sim/index.ts`)
+```ts
+const sim = createSim();                              // starts as a settled normal day
+sim.step(realSeconds * sim.controls.timeSpeed);       // every frame; cap realSeconds at about 0.05
+sim.setControl('feedRate', 250); sim.injectFault('foaming'); sim.respond('foaming', 'add-antifoam');
+```
+Never write to `sim.state`. `readings`, `flows`, `machines`, `valves` and `vessels` are the same objects all the time, updated by `step`. A control, fault or stop button shows after the next `step`, so a paused view must not expect a change.
+- **`sim.readings.key`**: plain numbers; units in `READING_UNITS`. **`sim.itemReadings(id)`**: rows `{ label, value, unit, status }` for any of the 127 items.
+- **`sim.flows[flowKey]`**: `value` is averaged over about 1.5 real seconds; `fraction` (0 to 1.5) is the animation speed. 1 means a normal day, or full flow for lines that normally idle (`FLOW_SCALE`).
+- **`sim.machines[id]`**: `running` and `speed` (1 = normal). Pick a calm visual speed and multiply; never spin at true rpm times time speed.
+- **`sim.valves[id]`**: 0 closed to 1 open.
+- **`sim.vessels`**: VPSA step, pressure, loading and valves at the *displayed* cycle position, which never runs faster than one cycle per 8 real seconds. Vessel pipe `fraction` follows it. `sim.cyclePhase()` is the true position. `vesselAt()` in `vpsaCycle.ts` gives any vessel at any position.
+- **Useful state to draw** (read only): `state.foam` (m), `d1.crust`, `d1.mixing`, `holderLevel`, `cascadeLevel`, `truckHere`, `truckKg`, `filling`, `stageTemp`, `stagePressure`, `bedResidual`, `lel`, `esd`.
+- **Faults**: `FAULTS[id]` has the item and line to mark, the action ids and `speed`, a good viewing speed that the app should set. `state.faults[id].stage` goes running, recovering, over. `respond` returns fix, helps, wrong or refused. Words are in `src/data/content/faults.ts`; show an action's `why` afterwards, or `REFUSED_TEXT`.
+- **Responses move the real controls** (for example "cut the feed" moves the feed slider), so sliders must follow `sim.controls`. The user brings them back, or `resetControls()` does.
+- **Alarms**: `state.activeAlarms` and `state.alarmLog` (newest first, `count` for repeats). At high speed an alarm can come and go within a frame: keep a cleared alarm on screen for a few seconds.
+- **`pressEsd()`, `resetEsd()`, `reset()`, `balanceCheck()`, `snapshot()`** do what they say.
+- **Text**: `content/controls.ts`, `content/faults.ts`, `content/alarms.ts`. Ranges: `CONTROL_SPECS`, normal values: `NORMAL_CONTROLS`, speeds: `TIME_SPEEDS`.
+- **What to expect**: twice the feed raises the acid alarm on day 4, pH falls below 6.9 on day 13, and gas is below normal on day 15. 1.5 times the feed stays alive but in alarm.
+
 ## Known gaps
+- Engine: feeding is an average, and trucks and tankers are simple on/off visits; the feed pump runs steadily instead of half the time.
+- Engine: VPSA flows are cycle averages; pressure and loading inside a vessel are shapes drawn from the cycle position, not solved gas flow. The controller holds product carbon dioxide at 3.5% while there is spare capacity.
+- Engine: the boiler cannot hold the digester above about 41 °C, so the "too hot" alarm (42 °C) cannot be reached.
+- Engine: safety valves (PSV) never open, and the fire pump, hydrants and dryer have no fault or control. Only the gas cleaning detector sees a leak; the one at the gas holder reacts to venting.
+- Engine: a digester left sour for about six weeks cannot be saved by the offered actions; use `reset()`.
+- Engine: gas composition reaching the product depends on simple shares; carbon dioxide dissolving in slurry is only a rough estimate.
 - No published figure was found for VPSA vacuum level, VPSA cycle time, relief valve set points or flare distance in India. They are marked assumed.
 - IS 16087:2025 exists but was not read. Limits come from the 2013 text and IndianOil's copy of the 2016 table.
 - Some sources (S10–S13, S15–S18) were seen only in search results, not opened.

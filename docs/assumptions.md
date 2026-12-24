@@ -94,7 +94,7 @@ Cross-check with S8, which gives the feed needed per tonne of CBG when only one 
 | D-19 | Relief valve opens on pressure | 25 | mbar(g) | S15 | assumed | S15 valve can be set from 2 to 60 mbar |
 | D-20 | Relief valve opens on vacuum | -3 | mbar(g) | S15 | assumed | S15 valve can be set from -2 to -60 mbar |
 | D-21 | Motor power per digester agitator | 15 | kW | – | assumed | |
-| D-22 | Share of gas made in the primary digester | 0.75 | fraction | – | assumed | The simulation will replace this with its own result |
+| D-22 | Share of gas made in the primary digester | 0.75 | fraction | – | assumed | The live model gives about 0.75 by itself |
 
 ## Gas make-up and cleaning
 | ID | Parameter | Value | Unit | Source | Status | Note |
@@ -188,6 +188,63 @@ S3 (February 2026) already refers to **IS 16087:2025**. We have not read the 202
 | E-07 | Energy in methane (lower heating value) | 35.8 | MJ/Nm3 | S5 | sourced | S5: 10 kWh/m³ = 36 MJ/m³ |
 | E-08 | Heat capacity of water and slurry | 4.18 | kJ/kg/K | – | assumed | Slurry treated as water |
 
+## Simulation behaviour
+These make the live model in `src/sim/` behave sensibly. Almost all are assumed: they were chosen so that a normal day settles at the balance below and upsets develop at a believable pace. They are not measurements from a plant.
+
+| ID | Parameter | Value | Unit | Source | Status | Note |
+|---|---|---|---|---|---|---|
+| M-01 | Speed at which feed breaks down | 0.0945 | 1/day | – | assumed | First-order rate at 37 °C. Set so the two tanks together reach the 90% of laboratory yield in F-18 |
+| M-02 | Share of broken-down feed that turns straight into carbon dioxide | 0.2 | fraction | – | assumed | The rest becomes acids first |
+| M-03 | New methane bacteria grown from acids eaten | 0.05 | kg/kg acids | – | assumed |  |
+| M-04 | Fastest growth of methane bacteria | 0.1257 | 1/day | – | assumed | Set with rows M-05 to M-07 so a normal day settles at the ratio in D-07 and a tank fed twice as much turns sour in about two weeks |
+| M-05 | Acid level at which methane bacteria work at half speed | 3 | g/L | – | assumed |  |
+| M-06 | Acid level at which acids themselves slow methane bacteria to half | 6.5 | g/L | – | assumed |  |
+| M-07 | Natural death of methane bacteria | 0.01 | 1/day | – | assumed |  |
+| M-08 | pH at which methane bacteria work at half speed | 6.6 | pH | – | assumed |  |
+| M-09 | Buffering released by cattle dung | 250 | mol/t | – | assumed | Dung brings the most buffer against acid |
+| M-10 | Buffering released by press mud | 180 | mol/t | – | assumed |  |
+| M-11 | Buffering released by napier grass | 80 | mol/t | – | assumed | Together with the two rows above, sets the healthy pH in D-06 |
+| M-12 | Buffering released by cotton stalk | 40 | mol/t | – | assumed |  |
+| M-13 | Methane bacteria carried in by dung | 1 | kg/t | – | assumed |  |
+| M-14 | Loss of methane bacteria speed per degree below 37 °C | 0.1 | 1/K | – | assumed | About 10% per degree. Above 40 °C the loss is faster |
+| M-15 | Loss of feed breakdown speed per degree below 37 °C | 0.05 | 1/K | – | assumed |  |
+| M-16 | Thickest slurry the pump can move | 0.14 | fraction | – | assumed | More liquid is recycled when the feed would be thicker than this |
+| M-17 | Most recycled liquid per tonne of feed | 2 | t/t feed | – | assumed |  |
+| M-18 | Overflow between tanks per metre of extra level | 300 | m3/h per m | – | assumed |  |
+| M-19 | Digestion speed left when nothing is stirred | 0.55 | fraction | – | assumed | Bacteria and food meet less, and part of the tank goes dead |
+| M-20 | Time for a floating crust to form without stirring | 7 | days | – | assumed |  |
+| M-21 | Foam layer on a normal day | 0.15 | m | – | assumed |  |
+| M-22 | Primary digester high level alarm | 9.9 | m | – | assumed | Normal level is 9.5 m |
+| M-23 | Primary digester level that stops the feed pump | 10.3 | m | – | assumed | Wall height is 11 m |
+| M-24 | Holder level at which upgrading restarts | 0.25 | fraction of gas holder | – | assumed |  |
+| M-25 | Holder level at which upgrading stops | 0.12 | fraction of gas holder | – | assumed | Avoids sucking the holder flat |
+| M-26 | Holder level at which the blower stops | 0.04 | fraction of gas holder | – | assumed | The boiler keeps its gas until this point |
+| M-27 | Largest gas flow the upgrading unit can take | 1.15 | fraction of normal | – | assumed |  |
+| M-28 | Gas used by the flare pilot flame | 1.54 | Nm3/h | – | calculated | Equal to the small surplus in C-12 |
+| M-29 | Gas temperature at the condensate trap | 33 | °C | – | assumed | The gas cools a little in the pipe |
+| M-30 | Largest cooling duty of the chiller | 1.35 | times normal duty | – | assumed |  |
+| M-31 | Hydrogen sulphide the carbon can hold | 160 | kg H2S | – | assumed | About 6 months on a normal day |
+| M-32 | How full the carbon is at the start | 0.35 | fraction | – | assumed |  |
+| M-33 | Share of VPSA capacity used on a normal day | 0.8 | fraction | – | assumed |  |
+| M-34 | How strongly the beads grip carbon dioxide (Langmuir constant) | 0.3 | 1/bar | – | assumed | Set so that a pressure of about 3 bar(g) is too low for good product |
+| M-35 | Hydrogen sulphide that slips through the VPSA into the product | 0.3 | fraction | – | assumed | The rest leaves in the off-gas |
+| M-36 | Hydrogen sulphide limit for the product | 20 | mg/m3 | S2 | sourced | From the 2016 table quoted above |
+| M-37 | Lowest methane allowed in the product | 0.9 | mole fraction | S1, S2 | sourced | From the table above |
+| M-38 | Highest carbon dioxide allowed in the product | 0.04 | mole fraction | S1, S2 | sourced | From the table above |
+| M-39 | Compressor gas temperature alarm | 155 | °C | – | assumed |  |
+| M-40 | Compressor gas temperature trip | 170 | °C | – | assumed |  |
+| M-41 | CBG taken by one delivery truck | 550 | kg | – | assumed |  |
+| M-42 | Filling rate | 500 | kg/h | – | assumed |  |
+| M-43 | Time to change trucks | 0.5 | h | – | assumed |  |
+| M-44 | Liquid manure loading rate | 30 | t/h | – | assumed | Tankers load when the liquid tank passes 70% and stop at 60% |
+| M-45 | Digestate solids store | 300 | t | – | assumed | About 6 days |
+| M-46 | Solids loading rate | 25 | t/h | – | assumed | Lorries load when the store passes 70% and stop at 50% |
+| M-47 | Feed added in the acidification fault | 1.9 | times | – | assumed | A faulty loader scale adds nearly double |
+| M-48 | Full size of the gas leak fault | 25 | Nm3/h | – | assumed | Grows to this size in about an hour |
+| M-49 | Detector reading for each unit of leak | 4.4 | % LEL per Nm3/h methane | – | assumed | Depends on wind and distance in reality |
+| M-50 | Antifoam added in one treatment | 50 | kg | – | assumed |  |
+| M-51 | Sodium bicarbonate added in one treatment | 12000 | kg | – | assumed | Given every day until the pH is back above 7.15, for at most 8 days |
+
 ## Calculated results (`src/data/balance.ts`)
 | ID | Result | Value | Unit | How |
 |---|---|---|---|---|
@@ -212,7 +269,7 @@ S3 (February 2026) already refers to **IS 16087:2025**. We have not read the 202
 | C-19 | CBG in the full cascade | 585 | kg | 2.8 hours of output |
 | C-20 | VPSA and compressor power | 125 and 54 | kW | specific power × flow |
 | C-21 | Hot water, primary and secondary | 8.1 and 0.6 | m³/h | heat ÷ (4.18 × 15 °C); the secondary only makes up its own heat loss |
-| C-22 | Chilled water | 3.5 | m³/h | water condensed × 2,450 kJ/kg + dry gas × 1.35 kJ/Nm³/K × 30 °C (both textbook values, assumed) |
+| C-22 | Chilled water | 2.8 | m³/h | water condensed in the cooler × 2,450 kJ/kg + dry gas × 1.35 kJ/Nm³/K × 26 °C (both textbook values, assumed). The gas reaches the cooler at 33 °C (M-29), after some water has already dropped out in the trap |
 
 **Balance check:** total mass in 205.18 t/day, out 205.13 t/day (0.02% apart). Methane made 6,799, used 6,778 Nm³/day (0.3% apart; the difference is the small flare flow). Both are inside the 0.5% limit.
 

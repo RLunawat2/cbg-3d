@@ -17,3 +17,17 @@
 | 14 | 1 | Overview diagram hides cables, fire main, drains and instrument air | Readability first; a test lists exactly what is hidden |
 | 15 | 1 | Used the 2013 text of IS 16087 and IndianOil's 2016 table | The only versions we could actually read |
 | 16 | 1 | Flare 20 m clear of everything that holds gas | Assumed; no Indian figure found |
+| 17 | 2 | Digestion as two steps: solids to acids, acids to methane, with bacteria that grow and wash out | Shortest model in which overfeeding turns sour by itself, slowly, and can recover |
+| 18 | 2 | Constants in rows M-01 to M-51 tuned to the design balance | No plant data; marked assumed. The primary digester then makes 75% of the gas, as Stage 1 guessed |
+| 19 | 2 | Retention time is changed by recycling less or more liquid | The tanks cannot change size; it keeps mass balanced and shows the link with thickness |
+| 20 | 2 | Steps end on fixed one-minute marks of simulated time | Same result at any frame rate, bounded cost |
+| 21 | 2 | Feed pump, trap and conveyor run at the average rate | On/off cycles would flicker at high time speeds |
+| 22 | 2 | Faults set only a physical cause; wrong actions act on the same physics | Knock-on effects come from the model, not a script |
+| 23 | 2 | Compressor trip starts from a failed cooler fan; blocked pipe is the overflow between digesters; the leak is after the blower | Each gives a clear chain that a beginner can follow |
+| 24 | 2 | Acidification fault is a feed scale that reads low | The slider still looks normal, so the reader must find the cause in the readings |
+| 25 | 2 | Saturated carbon fault lowers the carbon's capacity instead of adding hydrogen sulphide | Keeps the mass balance true |
+| 26 | 2 | Off-spec limits are the 2016 table; gas must be clearly good again before it is accepted | Real limits, without flickering between good and bad |
+| 27 | 2 | Added controls for dosing air and delivery trucks | Needed to show a full cascade and the price of extra air |
+| 28 | 2 | Cooler duty (C-22) now counts only the water left after the trap: 2.8 instead of 3.5 m³/h | The trap already removes part of it; diagram, balance and engine agree |
+| 29 | 2 | From stage 2 on, subagents run in parallel where their files do not overlap | The user asked for ultracode (many agents at once); each agent owns named folders and only the coordinator commits |
+| 30 | 2 | Explanation part keys (`parts[].key`) are the contract between text and 3D pieces | Lets a panel highlight the piece it describes without mixing text and 3D code |
