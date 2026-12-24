@@ -1,0 +1,34 @@
+.fd { --ink: #27302c; --muted: #4c5852; --paper: #eceee9; --band: #dfe4dd; --node: #f7f8f5; --edge-node: #8b978f; --focus: #2f5f7d;
+  display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--paper); color: var(--ink); font: 16px/1.35 'Segoe UI', system-ui, sans-serif; }
+.fd-top { flex: none; display: flex; align-items: flex-start; background: #f7f8f5; border-bottom: 1px solid #c5ccc5; }
+.fd-panel { flex: 1; min-width: 0; height: 82px; overflow-y: auto; padding: 6px 16px; box-sizing: border-box; }
+.fd-panel strong { font-size: 18px; }
+.fd-panel p { margin: 2px 0 0; }
+.fd-panel .fd-links { color: var(--muted); }
+.fd-view { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none; }
+.fd-view.is-dragging { cursor: grabbing; }
+.fd-view svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; }
+.fd-zoom { flex: none; display: flex; gap: 6px; padding: 8px 16px 0 8px; }
+.fd-zoom button { min-width: 40px; height: 36px; padding: 0 10px; font: inherit; color: var(--ink); background: #f7f8f5; border: 1px solid var(--edge-node); border-radius: 6px; cursor: pointer; }
+.fd-zoom button:hover { background: #e4e9e3; }
+.fd-legend { flex: none; display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 0; padding: 6px 16px 8px; list-style: none; background: #f7f8f5; border-top: 1px solid #c5ccc5; }
+.fd-legend li { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.fd-legend i { width: 24px; height: 6px; border-radius: 3px; }
+.fd-legend svg { width: 20px; height: 20px; }
+.fd-band { fill: var(--band); }
+.fd-band-title { font-weight: 600; fill: var(--muted); }
+.fd-item { cursor: pointer; outline: none; }
+.fd-item rect { fill: var(--node); stroke: var(--edge-node); stroke-width: 1.5; }
+.fd-item text { fill: var(--ink); text-anchor: middle; }
+.fd-item circle { fill: var(--node); stroke: var(--ink); stroke-width: 1.5; }
+.fd-item path { fill: var(--ink); }
+.fd-item:focus-visible rect, .fd-item:focus-visible circle, .fd-item.is-active rect, .fd-item.is-active circle { stroke: var(--focus); stroke-width: 3.5; }
+.fd-line { cursor: pointer; }
+.fd-line .casing { stroke: var(--band); stroke-width: 9; fill: none; }
+.fd-line .stroke { stroke-width: 4; fill: none; stroke-linejoin: round; }
+.fd-line .hit { stroke: transparent; stroke-width: 14; fill: none; }
+.fd-line.is-lit .stroke { stroke-width: 6.5; }
+.has-focus .fd-line:not(.is-lit) .stroke, .has-focus .fd-line:not(.is-lit) .arrow { opacity: 0.3; }
+.has-focus .fd-item:not(.is-lit):not(.is-active) { opacity: 0.45; }
+.fd :focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; }
+.fd-item:focus-visible { outline: none; }
