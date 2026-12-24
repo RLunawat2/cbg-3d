@@ -13,6 +13,7 @@ import type { RoutePath } from './core/route';
 import { FEED_PAINTS, feedOf, shares } from './core/recipe';
 import { ball, chance, colourOf, join, mix, pipeRadius, revolve, rod, withDetail } from './parts';
 import type { Detail, Paint } from './parts';
+import { mayGiveWay } from './see';
 import { isBelt, isBuried, onPath } from './pipes';
 
 /** Metres per real second at a normal day's flow. The fastest any marker moves is 1.5 times this. */
@@ -51,7 +52,7 @@ export class FlowMarkers {
   /** Up close the markers are collars round the pipe; pointed heads would cut into it */
   private readonly collars: THREE.InstancedMesh;
   private readonly lumps: THREE.InstancedMesh;
-  private readonly material = new THREE.MeshLambertMaterial({ name: 'markers' });
+  private readonly material = mayGiveWay(new THREE.MeshLambertMaterial({ name: 'markers' }));
   private readonly s = newSample();
   private readonly colour = new THREE.Color();
 

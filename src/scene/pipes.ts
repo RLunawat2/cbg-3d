@@ -11,6 +11,7 @@ import { SELECT_COLOUR } from './highlight';
 import { holdsPipe } from './machines/lineValves';
 import { bar, box, beam, casing, column, cyl, flange, flangePair, isHigh, join, mix, motor, pipePost, pipeRadius, pipeRun, put, revolve, rod, tube, withDetail } from './parts';
 import type { Detail, Geo, Paint } from './parts';
+import { mayGiveWay } from './see';
 
 /** Belts are open and carry lumps; long screws are closed tubes. */
 const BELTS = new Set(['bunker-to-shredder', 'shredder-to-conveyor', 'conveyor-to-trap', 'separator-solids']);
@@ -181,7 +182,7 @@ export class PipeSet {
 
   constructor(detail: Detail) {
     const geos = withDetail(detail, () => CONNECTIONS.map((c) => [c, drawConnection(c, detail)] as const));
-    this.material = new THREE.MeshLambertMaterial({ name: 'pipes', vertexColors: true });
+    this.material = mayGiveWay(new THREE.MeshLambertMaterial({ name: 'pipes', vertexColors: true }));
     this.material.onBeforeCompile = (s) => {
       Object.assign(s.uniforms, this.uniforms);
       s.vertexShader = s.vertexShader

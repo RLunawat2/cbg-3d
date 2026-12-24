@@ -1,19 +1,21 @@
 /** Puts the plant on screen: builds machines, pipes and site, follows the simulation, and handles pointer, labels and camera. */
 import * as THREE from 'three';
 import { CONNECTIONS, EQUIPMENT } from '../data/equipment';
-import type { EquipmentItem } from '../data/equipment';
+import type { EquipmentItem, EquipmentType } from '../data/equipment';
 import { MEDIA } from '../data/media';
 import type { MediumId } from '../data/media';
 import type { CameraState, NamedView, Picked, PlantView, PlantViewOptions, Quality, ViewStats } from './api';
 import { bake, MachineBatch, sortMeshes } from './batch';
 import type { BatchInput, MachineMeshes } from './batch';
-import { blocked, emptyBounds, growBounds, pick, shapeBounds } from './core/shapes';
+import { contains, emptyBounds, growBounds, pick, shapeBounds } from './core/shapes';
 import type { Bounds, Pickable, Ray, Shape } from './core/shapes';
 import { findViewpoint } from './core/viewpoint';
+import type { Area } from './core/declutter';
 import type { Footprint } from './core/walk';
 import { FlowMarkers } from './flow';
 import { HOVER_COLOUR, OUTLINE, Outline, SELECT_COLOUR } from './highlight';
-import { Labels } from './labels';
+import { frame as frameOf, Labels } from './labels';
+import { lookInto } from './see';
 import type { LabelSpec, Sight } from './labels';
 import { buildMachine } from './machines';
 import type { FrameContext, Machine } from './machines/types';
@@ -32,6 +34,8 @@ const OPEN_SECONDS = 0.8;
 /** Machines smaller than this on screen (radius in pixels) use the simple version */
 const FAR_PX = 46;
 const HOSE = 'filling-hose';
+/** Items with a side that tells most, in their own frame: a safety valve in profile, with its bonnet and outlet; the front of a stop button */
+const SIDE: Partial<Record<EquipmentType, number>> = { 'valve-relief': Math.PI / 2, estop: Math.PI / 2 };
 
 export interface Unit {
   readonly item: EquipmentItem;
@@ -82,7 +86,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   let height = 1;
   let px = 0.001;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' });
   renderer.localClippingEnabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -186,8 +190,8 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
 
   // ------------------------------------------------------------ highlights
   const screen = { value: new THREE.Vector2(1, 1) };
-  const selectLine = new Outline(scene, SELECT_COLOUR, 2.6, screen);
-  const hoverLine = new Outline(scene, HOVER_COLOUR, 1.8, screen);
+  const selectLine = new Outline(scene, SELECT_COLOUR, 2.6, screen, 1);
+  const hoverLine = new Outline(scene, HOVER_COLOUR, 1.8, screen, 2);
   let selected: string | null = null;
   let hovered: string | null = null;
   let extraLine: string | null = null;
@@ -303,7 +307,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
         measure();
       }
     }
-    if (changed) { renderer.shadowMap.needsUpdate = true; labels.recheck(); }
+    if (changed) { gaugeOpen(); renderer.shadowMap.needsUpdate = true; labels.recheck(); }
     return changed;
   }
   function autoOpen(id: string | null): void {
@@ -326,6 +330,21 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const b = lineBounds(u.item.id);
     if (u.apart > 0 || u.machine.through) namedBox.setFromObject(u.machine.group);
     else { namedBox.min.set(b.minX, b.minY, b.minZ); namedBox.max.set(b.maxX, b.maxY, b.maxZ); }
+  }
+  /** The open machine that the user looks at: the selected one, the one the selected item sits in, or one left open */
+  function openUnit(): Unit | undefined {
+    const s = selected ? units.get(selected) : undefined;
+    const parent = s?.item.parentId ? units.get(s.item.parentId) : undefined;
+    return [s, parent].find((o) => o && isOpen(o)) ?? [...units.values()].find((o) => isOpen(o) && !o.autoOpen);
+  }
+  const openBox = new THREE.Box3();
+  /** All pieces of the open machine as they stand now. Its rough shapes are not enough: a piece outside them would turn see-through */
+  function gaugeOpen(): void { const u = openUnit(); if (u) openBox.setFromObject(u.machine.group); }
+  /** What stands in front of the open machine gives way, unless the camera is far off */
+  function lookIn(): void {
+    const u = openUnit();
+    const size = openBox.getSize(probe).length();
+    lookInto(u ? openBox : null, u ? ease(Math.max(u.cut, u.apart)) * Math.min(1, Math.max(0, 5 - openBox.distanceToPoint(rig.camera.position) / size)) : 0);
   }
   /** Name the parts of the open machine: the selected item if it is in sight, else one that the user opened. */
   let named: string | null = null;
@@ -378,6 +397,11 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const blockers = [...units.values()].filter((o) => !family.has(o.item.id) && !o.machine.enclosed && o.radius > 0.5).flatMap((o) => o.shapes);
     for (const [x, z] of INNER_TREES) blockers.push({ kind: 'cyl', x, y: 0, z, r: 2.6, h: 8 });
     for (const p of supports.portals) for (const z of [p.z0, p.z1]) blockers.push({ kind: 'cyl', x: p.x, y: 0, z, r: 0.3, h: p.beams[p.beams.length - 1]! });
+    // Pipes and rack beams only matter in front of an opening
+    if (u && (u.cutTo > 0 || u.apartTo > 0)) {
+      for (const p of pipes.pickables) if (p.exposed) blockers.push(...p.shapes);
+      for (const p of supports.portals) for (const y of p.beams) blockers.push({ kind: 'seg', a: [p.x, y, p.z0], b: [p.x, y, p.z1], r: 0.1 });
+    }
     for (const p of supports.posts) if (p.top > 2) blockers.push({ kind: 'cyl', x: p.x, y: 0, z: p.z, r: 0.2, h: p.top });
     // A part on a big machine must not be hidden by that machine
     const parent = u?.item.parentId ? units.get(u.item.parentId) : undefined;
@@ -389,7 +413,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const span = Math.max(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ);
     const small = span < 1.5;
     rig.goTo(findViewpoint(b, blockers, lens(), {
-      azimuth: facing ?? (outward !== undefined && small ? outward : rig.flying ? 1.05 : cameraAngle() * 0.35 + 1.05 * 0.65),
+      azimuth: facing ?? (u && u.item.type in SIDE ? SIDE[u.item.type]! - (u.item.rotation * Math.PI) / 180 : outward !== undefined && small ? outward : rig.flying ? 1.05 : cameraAngle() * 0.35 + 1.05 * 0.65),
       // Leave room beside an open machine for the names of its parts
       fill: small ? 0.42 : span <= 12 ? 0.66 : u && (u.cutTo > 0 || u.apartTo > 0) && rig.camera.aspect < 1.3 ? 0.74 : 0.9, minDistance: small ? (opened === u ? 1.5 : 2.6) : 3.2, only: facing !== undefined,
     }));
@@ -493,6 +517,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     autoOpen(known);
     for (const i of [before, known]) { const p = i ? units.get(units.get(i)?.item.parentId ?? '') : undefined; if (p) applyState(p); }
     nameParts();
+    gaugeOpen();
     outlineOf(known, selectLine);
     refreshGhosts();
     dirty = true;
@@ -562,7 +587,9 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     exposed: (id) => pickOf.get(id)?.exposed ?? false,
     opened: (id) => units.get(id)?.inside ?? false,
     alarmed: (id) => alarmed.has(id),
-    outline: { left: 0, right: 0 },
+    outline: { left: 0, right: 0, top: 0, bottom: 0 },
+    kept: [],
+    displays: [],
     clear(id, at) {
       const own = units.get(id.split('/')[0]!)!;
       const u = own.live || !own.item.parentId ? own : units.get(own.item.parentId)!;
@@ -581,22 +608,41 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       };
       const { statics, moving, inside } = u.meshes;
       const shown = (m: THREE.Mesh): boolean => { for (let n: THREE.Object3D | null = m; n && n !== plant; n = n.parent) if (!n.visible) return false; return solidPiece(m); };
-      return ![...statics, ...moving, ...inside].some((m) => shown(m) && between(m))
-        && ![...units.values()].some((o) => o !== u && o !== own && o.item.id !== own.item.parentId && !o.item.parentId && !o.item.inline && o.radius > 1.4 && blocked(o.shapes, from.x, from.y, from.z, at.x, at.y, at.z, ray));
+      return ![...statics, ...moving, ...inside].some((m) => shown(m) && between(m));
     },
   };
   /** Does the camera look into the opening of this machine? */
   const faces = (u: Unit): boolean => !!u.machine.removes?.(rig.camera.position.x - u.item.position[0], rig.camera.position.z - u.item.position[2]);
+  const onScreen = (p: THREE.Vector3): [number, number] => { p.project(rig.camera); return [(p.x * 0.5 + 0.5) * width, (0.5 - p.y * 0.5) * height]; };
+  interface Corner { readonly x: number; readonly y: number; readonly z: number }
+  /** Where a box is on screen; nothing when it reaches behind the camera */
+  function areaOf({ min, max }: { readonly min: Corner; readonly max: Corner }): Area | null {
+    const p: Array<[number, number]> = [];
+    for (let i = 0; i < 8; i++) { p.push(onScreen(probe.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z))); if (probe.z > 1) return null; }
+    return frameOf(p);
+  }
+  /** The four corners of a display, if it faces the camera */
+  function cornersOf(m: THREE.Mesh): Array<[number, number]> | null {
+    if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+    const { min, max } = m.geometry.boundingBox!;
+    if (m.worldToLocal(probe.copy(rig.camera.position)).z <= 0) return null;
+    return [[min.x, min.y], [max.x, min.y], [max.x, max.y], [min.x, max.y]].map(([x, y]) => onScreen(m.localToWorld(probe.set(x! * 1.04, y! * 1.04, 0))));
+  }
   function labelPass(force: boolean): void {
     movePipeLabels();
     alarmed.clear();
     for (const a of Object.values(sim.state.activeAlarms)) for (const id of [a.itemId, ...(a.also ?? [])]) alarmed.add(id);
     for (const [id, f] of Object.entries(sim.state.faults)) if (f.stage === 'running') alarmed.add(FAULTS[id as FaultId].itemId);
-    sight.outline.left = Infinity; sight.outline.right = -Infinity;
-    if (named) for (let i = 0; i < 8; i++) {
-      probe.set(i & 1 ? namedBox.max.x : namedBox.min.x, i & 2 ? namedBox.max.y : namedBox.min.y, i & 4 ? namedBox.max.z : namedBox.min.z).project(rig.camera);
-      const x = (probe.x * 0.5 + 0.5) * width;
-      sight.outline.left = Math.min(sight.outline.left, x); sight.outline.right = Math.max(sight.outline.right, x);
+    if (named) Object.assign(sight.outline, areaOf(namedBox));
+    sight.kept.length = sight.displays.length = 0;
+    const open = openUnit();
+    for (const u of new Set([open, selected ? units.get(selected) : undefined])) {
+      if (!u) continue;
+      const b = lineBounds(u.item.id);
+      const area = areaOf(u === open && u.apart > 0 ? openBox : { min: { x: b.minX, y: b.minY, z: b.minZ }, max: { x: b.maxX, y: b.maxY, z: b.maxZ } });
+      // Of an open machine only what sits in or on it is named across it, not a pump beside it
+      if (area) sight.kept.push({ area, own: (id) => { const o = units.get(id.split('/')[0]!); return !!o && (o === u || (o.item.parentId === u.item.id && (u !== open || u.shapes.some((s) => contains(s, ...o.item.position, 0.6))))); } });
+      for (const m of u.meshes.moving.concat(u.meshes.always)) if ((m.material as THREE.Material).name === 'screen') { const d = cornersOf(m); if (d) sight.displays.push(d); }
     }
     labels.update(rig.camera, width, height, sight, force);
   }
@@ -616,6 +662,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     if (moved || opening || dirty || !paused) renderedAt = now;
     dirty = false;
     updateMachines(dt);
+    lookIn();
     showHose();
     flow.update(sim, dt, rig.camera, px);
     draw();
@@ -690,19 +737,13 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     getCameraState: state,
     setReducedMotion(on) { rig.reduced = on; labels.setCalm(on); },
     resize() { resize(); draw(); },
-    renderOnce() { rig.update(0); openUnits(0); updateMachines(0); flow.update(sim, 0, rig.camera, px); draw(); labelPass(true); },
+    renderOnce() { rig.update(0); openUnits(0); updateMachines(0); lookIn(); flow.update(sim, 0, rig.camera, px); draw(); labelPass(true); },
     pickAt,
     screenBox(id) {
       const b = boundsOf(id);
       if (!b) return null;
-      const out = emptyBounds();
       rig.camera.updateMatrixWorld();
-      for (let i = 0; i < 8; i++) {
-        probe.set(i & 1 ? b.maxX : b.minX, i & 2 ? b.maxY : b.minY, i & 4 ? b.maxZ : b.minZ).project(rig.camera);
-        if (probe.z > 1) return null;
-        growBounds(out, (probe.x * 0.5 + 0.5) * width, (0.5 - probe.y * 0.5) * height, 0);
-      }
-      return { left: out.minX, top: out.minY, right: out.maxX, bottom: out.maxY };
+      return areaOf({ min: { x: b.minX, y: b.minY, z: b.minZ }, max: { x: b.maxX, y: b.maxY, z: b.maxZ } });
     },
     stats: (): ViewStats => ({ fps, cpuMs, drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, markers: flow.count, labels: labels.shown, quality }),
     dispose() {

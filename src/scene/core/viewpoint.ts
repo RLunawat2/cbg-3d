@@ -50,7 +50,7 @@ export function findViewpoint(box: Bounds, blockers: readonly Shape[], lens: Len
     pts.push([target[0] + (fx * 0.85 * (box.maxX - box.minX)) / 2, target[1] + (fy * 0.9 * (box.maxY - box.minY)) / 2, target[2] + (fz * 0.85 * (box.maxZ - box.minZ)) / 2]);
   let best: Viewpoint = { position: [...target], target, hidden: 1 };
   let bestCost = Infinity;
-  const turns = o.only ? [0, 1, -1] : [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8];
+  const turns = o.only ? [0, 1, -1, 2, -2] : [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6, 7, -7, 8];
   elevations.forEach((el, e) => {
     for (const k of turns) {
       const az = az0 + (k * Math.PI) / 8;
@@ -60,7 +60,7 @@ export function findViewpoint(box: Bounds, blockers: readonly Shape[], lens: Len
       if (pos[1] < 0.7 || blockers.some((s) => contains(s, pos[0], pos[1], pos[2], 0.6))) continue;
       let hidden = 0;
       for (const p of pts) if (blocked(blockers, p[0], p[1], p[2], pos[0], pos[1], pos[2], RAY)) hidden++;
-      const cost = (hidden / pts.length) * 12 + e * 0.55 + Math.abs(k) * 0.16;
+      const cost = (hidden / pts.length) * 12 + e * 0.55 + (o.only ? k * k * 0.4 : Math.abs(k) * 0.16); // turned far away, an opening shows little
       if (cost < bestCost) { bestCost = cost; best = { position: pos, target, hidden: hidden / pts.length }; }
     }
   });
