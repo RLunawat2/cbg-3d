@@ -111,7 +111,7 @@ test('labels are at least 16 px, on screen and never overlap, part names include
     }, view);
     await page.waitForTimeout(300);
     const bad = await page.evaluate(() => {
-      const on = [...document.querySelectorAll<HTMLElement>('.pv-label.on')];
+      const on = [...document.querySelectorAll<HTMLElement>('.pv-label.pv-on')];
       const boxes = on.map((e) => e.getBoundingClientRect());
       const out: string[] = on.length ? [] : ['no labels'];
       boxes.forEach((a, i) => {
@@ -122,7 +122,7 @@ test('labels are at least 16 px, on screen and never overlap, part names include
       return out;
     });
     expect(bad, view).toEqual([]);
-    if (view === 'cutaway' || view === 'apart') expect(await page.locator('.pv-label.pv-part.on').count(), view).toBeGreaterThan(7);
+    if (view === 'cutaway' || view === 'apart') expect(await page.locator('.pv-label.pv-part.pv-on').count(), view).toBeGreaterThan(7);
   }
 });
 

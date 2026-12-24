@@ -27,6 +27,29 @@ test('3D view: cutaway, take apart, parts and clicking in the picture', async ({
   await expect(page.locator('.item h2')).toHaveText('Hot water boiler');
 });
 
+test('3D view: stopped agitators are marked in the picture and in the list, and part names hide behind a wall', async ({ page, app }) => {
+  await app('#plant/primary-digester', true);
+  await page.getByRole('button', { name: 'Cutaway' }).click();
+  await page.evaluate(() => { window.cbg.sim.injectFault('agitator-failure'); window.cbg.sim.step(3600); });
+  await page.evaluate(() => window.cbg.plant()!.flyTo('primary-digester'));
+  await page.waitForFunction(() => !window.cbg.plant()!.getCameraState().moving);
+  const marked = page.locator('.pv-label.pv-alarm.pv-on');
+  await expect(marked).toHaveText(['Primary agitator 1', 'Primary agitator 2', 'Primary agitator 3']);
+  // Rules of the page must not reach the labels: the text has to fit its box
+  expect(await marked.evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth || getComputedStyle(e).display !== 'block').length)).toBe(0);
+  await expect(page.locator('.eq-tree .eq-flag:not([hidden])')).toHaveCount(3);
+  const names = page.locator('.pv-part.pv-on');
+  await expect(names.filter({ hasText: 'Slurry' })).toHaveCount(1);
+  const box = (await page.locator('.plant-host canvas').boundingBox())!;
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 520, y, { steps: 10 });
+  await page.mouse.up();
+  await expect(names.filter({ hasText: 'Slurry' })).toHaveCount(0);
+  await expect(names.filter({ hasText: 'Membrane roof' })).toHaveCount(1);
+});
+
 test('3D view: no cutaway button for a sensor; walk mode ends with Escape and keeps the item open', async ({ page, app }) => {
   await app('#plant/tt-primary', true);
   await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveCount(0);

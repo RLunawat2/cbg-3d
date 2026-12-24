@@ -20,6 +20,8 @@ interface Rule {
   readonly off: number;
   /** Picks the item when more than one can raise this alarm */
   readonly where?: (st: SimState) => string;
+  /** More items that stop together with `item` */
+  readonly also?: readonly string[];
 }
 const rule = (id: AlarmId, item: string, severity: Severity, on: number, off: number, value: Rule['value']): Rule => ({ id, item, severity, on, off, value });
 const when = (id: AlarmId, item: string, severity: Severity, test: (st: SimState) => boolean): Rule => rule(id, item, severity, 1, 0, (st) => (test(st) ? 1 : 0));
@@ -40,7 +42,7 @@ export const RULES: readonly Rule[] = [
   rule('level-high', 'lt-primary', 'warning', d('levelAlarm'), d('levelAlarm') - 0.1, (st) => st.d1.x[M]! / P.rhoS / P.area1),
   when('feed-trip', 'feed-pump', 'alarm', (st) => st.feedTrip),
   when('mixing-full', 'lt-mixing', 'warning', (st) => st.mixFull),
-  when('agitators-stopped', 'agitator-p1', 'alarm', (st) => st.causes.primaryAgitatorsFailed || agitatorTarget(st) === 0),
+  { ...when('agitators-stopped', 'agitator-p1', 'alarm', (st) => st.causes.primaryAgitatorsFailed || agitatorTarget(st) === 0), also: ['agitator-p2', 'agitator-p3'] },
   rule('digester-pressure', 'pt-primary', 'warning', 22, 20, (st) => st.d1.pressure),
   {
     ...when('relief-open', 'pvrv-primary', 'alarm', (st) => st.rates.vent > 0.5),
@@ -76,7 +78,7 @@ export function checkAlarms(st: SimState): void {
         st.activeAlarms[a.id] = last;
         continue;
       }
-      const alarm = { id: a.id, severity: a.severity, message: ALARM_TEXT[a.id], itemId: a.where?.(st) ?? a.item, time: st.time, clearedAt: null, count: 1 };
+      const alarm = { id: a.id, severity: a.severity, message: ALARM_TEXT[a.id], itemId: a.where?.(st) ?? a.item, time: st.time, clearedAt: null, count: 1, ...(a.also ? { also: a.also } : {}) };
       st.activeAlarms[a.id] = alarm;
       st.alarmLog.unshift(alarm);
       if (st.alarmLog.length > LOG_LENGTH) st.alarmLog.length = LOG_LENGTH;

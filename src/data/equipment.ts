@@ -177,7 +177,7 @@ item('feed', 'feed-pump', 'Feed pump', 'pump', [-29, 0, 14], [2.2, 1, 1], { tag:
 // ---- Digestion (centre)
 item('digestion', 'primary-digester', 'Primary digester', 'digester', [-20, 0, -14], [2 * R1, 15, 2 * R1], {
   tag: 'DG-201', shape: 'cyl', major: true,
-  ports: { feed: wallNS(R1, -6, 1.5, S), gas: wallNS(R1, 4, WALL, S), overflow: wallEW(R1, 0, 8.5, E), air: wallEW(R1, 0, WALL, W), power: wallNS(R1, 8, 0.3, S) },
+  ports: { feed: wallNS(R1, -6, 1.5, S), gas: wallNS(R1, -6, WALL - 0.35, S), overflow: wallEW(R1, 0, 8.5, E), air: wallEW(R1, 0, WALL, W), power: wallNS(R1, 8, 0.3, S) },
 });
 item('digestion', 'agitator-p1', 'Primary agitator 1', 'agitator', [-20, 0.3, -24], [2, 12, 2], { tag: 'AG-201', shape: 'cyl', parentId: 'primary-digester' });
 item('digestion', 'agitator-p2', 'Primary agitator 2', 'agitator', [-28.7, 0.3, -9], [2, 12, 2], { tag: 'AG-202', shape: 'cyl', parentId: 'primary-digester' });
@@ -426,7 +426,7 @@ line('mixing-to-pump', 'Slurry to feed pump', 'mixing-tank.out', 'feed-pump.in',
 line('feed-line', 'Slurry feed line to primary digester', 'feed-pump.out', 'primary-digester.feed', 'slurry', 150, 'slurry', { path: 'x-26 z4 y1.5', on: [['nrv-feed', 3.5], ['ft-feed', 6], ['v-feed-digester', 10]] });
 // Digestion
 line('digester-transfer', 'Overflow to secondary digester', 'primary-digester.overflow', 'secondary-digester.inlet', 'slurry', 250, 'transfer', { on: [['v-transfer', 3]] });
-line('gas-primary', 'Raw gas from primary digester', 'primary-digester.gas', 'gas-holder.in1', 'raw-biogas', 200, 'rawGasPrimary', { path: 'z5 y5 x34 z-20 y0.6', on: [['v-gas-primary', 14]] });
+line('gas-primary', 'Raw gas from primary digester', 'primary-digester.gas', 'gas-holder.in1', 'raw-biogas', 200, 'rawGasPrimary', { path: 'z8.5 y5 x34 z-20 y0.6', on: [['v-gas-primary', 17]] });
 line('gas-secondary', 'Raw gas from secondary digester', 'secondary-digester.gas', 'gas-holder.in2', 'raw-biogas', 150, 'rawGasSecondary', { path: 'z3.8 y5 x32.8 z-16 y0.6', on: [['v-gas-secondary', 15]] });
 line('dosing-air', 'Dosing air to primary digester', 'air-dosing-blower.out', 'primary-digester.air', 'air', 25, 'dosingAir', { path: 'x-42 y11' });
 line('boiler-gas', 'Fuel gas to boiler', 'h2s-scrubber.fuel', 'boiler.fuel', 'clean-biogas', 50, 'boilerGas', { path: 'z6.2 x0 z12 y2.5', on: [['v-boiler-gas', 59.8], ['fa-boiler', 61.2]] });

@@ -8,6 +8,8 @@ import { feed } from '../src/data/content/explain/feed';
 import { safety } from '../src/data/content/explain/safety';
 import { upgrading } from '../src/data/content/explain/upgrading';
 import { CONNECTIONS, EQUIPMENT, getItem, SITE } from '../src/data/equipment';
+import { callouts } from '../src/scene/core/callouts';
+import type { Callout } from '../src/scene/core/callouts';
 import { declutter } from '../src/scene/core/declutter';
 import type { LabelBox } from '../src/scene/core/declutter';
 import { newSample, RoutePath, roundCorners } from '../src/scene/core/route';
@@ -79,11 +81,11 @@ describe('machines', () => {
     });
   });
   it('stays close to its listed size', () => {
-    // Things that reach out on purpose: chimney, guy wires, aerial, display post, pipes into the parent, roof vents, side ladders and hoods
+    // Things that reach out on purpose: chimney, guy wires, aerial, display post, pipes into the parent, roof vents, side ladders and hoods, the roof beam of an agitator
     const free = new Set(['boiler', 'offgas-stack', 'filling-point', 'digestate-loading', 'gas-holder', 'flare', 'weighbridge', 'control-room']);
     const out: string[] = [];
     for (const i of EQUIPMENT) {
-      if (free.has(i.id) || i.inline || i.type === 'instrument' || i.type === 'pvrv' || i.type === 'valve-relief') continue;
+      if (free.has(i.id) || i.inline || i.type === 'agitator' || i.type === 'instrument' || i.type === 'pvrv' || i.type === 'valve-relief') continue;
       const b = new THREE.Box3().setFromObject(machines.get(i.id)!.group);
       const over = Math.max(-b.min.x - i.size[0] / 2, b.max.x - i.size[0] / 2, -b.min.z - i.size[2] / 2, b.max.z - i.size[2] / 2, b.max.y - i.size[1]);
       const allowed = ['digester', 'tank'].includes(i.type) ? 2.4 : 0.75;
@@ -225,10 +227,19 @@ describe('labels', () => {
     declutter(l, { width: 800, height: 600 }, 10);
     expect(l.map((q) => q.shown)).toEqual([false, true, true, false, false]);
   });
-  it('part names move up on their line instead of covering each other', () => {
-    const l = [label(200, 5, { lifts: [16, 60] }), label(210, 4, { lifts: [16, 60] })];
-    declutter(l, { width: 800, height: 600 }, 10);
-    expect(l.map((q) => [q.shown, q.lift])).toEqual([[true, 16], [true, 60]]);
+  it('part names stand beside the machine, clear of each other, without crossing lines', () => {
+    const c = (ax: number, ay: number): Callout => ({ ax, ay, w: 100, h: 24, x: 0, y: 0, ex: 0, ey: 0 });
+    const l = [c(420, 300), c(400, 305), c(440, 296), c(410, 590), c(560, 300), c(570, 302)];
+    callouts(l, { left: 390, right: 600 }, { width: 1000, height: 600 });
+    const boxes = l.map((q) => ({ left: q.x - 50, right: q.x + 50, top: q.y - 24, bottom: q.y }));
+    for (const q of boxes) {
+      expect(q.right <= 390 || q.left >= 600).toBe(true);
+      expect(q.top >= 0 && q.bottom <= 600).toBe(true);
+    }
+    boxes.forEach((p, i) => boxes.slice(i + 1).forEach((q) => expect(p.left < q.right && q.left < p.right && p.top < q.bottom && q.top < p.bottom).toBe(false)));
+    // A machine wider than the window: the names stay inside the window
+    callouts(l, { left: -50, right: 1100 }, { width: 1000, height: 600 });
+    for (const q of l) expect(q.x - 50 >= 0 && q.x + 50 <= 1000).toBe(true);
   });
   it('keep their place when two are nearly equal', () => {
     const l = [label(200, 5, { shown: true }), label(240, 6)];

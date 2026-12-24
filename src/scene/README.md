@@ -5,6 +5,7 @@
 | Folder / file | What |
 |---|---|
 | `core/` | pure numbers, unit-tested: routes, picking shapes, camera side, walking, labels, pipe posts |
+| `core/callouts.ts` | where part names go |
 | `parts/` | shared pieces: every function returns one painted geometry (or a few, when something turns) |
 | `machines/` | one builder per machine, `index.ts` is the registry, `kit.ts` the helper, `types.ts` the contract |
 | `pipes.ts` `flow.ts` | all connections, and the moving markers |
@@ -28,7 +29,7 @@ Options of `k.add`:
 - `k.liquid(key, R, paint)` returns `setLevel(y, frame)`: surface plus cut faces for a round tank; pass the frame and the surface moves.
 - `k.section(key, sheet([[r, y], ...], paint))`: a flat piece on both cut faces, to show wall layers or thickness. `k.edges(key)` gives the two frames themselves (x outward, y up), for anything that moves on a cut face.
 - `count`: many copies in one draw call. Set them each frame with `place()` (or `lay()` for flat pieces), then `instanceMatrix.needsUpdate = true`.
-- `k.label(key, at, on)`: where the name of the part points. Without it, the top of the part. Names come from the explanation and appear by themselves while the machine is open or apart.
+- `k.label(key, at, on)`: where the name of the part points. Put it on the side that faces the opening: a name only shows while the camera can really see its point. Give several points and the first one in sight is used. Names come from the explanation, and stand by themselves in a column on each side of the open machine.
 
 `finish({ through: true })`: for sensors and pipes that go through the wall or roof of their parent. Selecting them opens the parent with a cut face right beside them. Items mounted on a sector that is cut away disappear with it.
 
@@ -46,10 +47,10 @@ One matte Lambert material for everything; the colour is in the geometry, chosen
 ## Quality bar (the primary digester, `digester.ts` and `fitted.ts`)
 Match this for every major machine:
 - Outside: true size, real access (ladder, platform, door), flanges, supports, cables, and the tag in raised letters with `sign()`.
-- Cutaway: every layer has its own calm colour on the cut face; the cut runs through a pipe or sensor where that explains something; nothing hangs in the air.
+- Cutaway: every layer has its own calm colour on the cut face; the cut runs through a pipe or sensor where that explains something; nothing hangs in the air: put the cut through pipes that enter the wall, and keep supports with what they hold. Things still hidden behind a cut face are hinted by themselves as pale shapes.
 - Every moving thing reads the simulation, stops on pause, and has a speed limit so that nothing strobes at high time speeds.
 - Every `parts[].key` has a piece; add the item to `finished` in `tests/scene.test.ts` (and lower the count below it).
-- Faults show by themselves: things stop, turn grey, change colour, fill up or vent. Labels of items with an alarm turn amber; that is built in.
+- Faults show by themselves: things stop, turn grey, change colour, fill up or vent. Labels of items with an alarm, and of the item where a running fault sits, turn amber; that is built in.
 - Look at it closed, open, apart, from close by, in low quality and in each fault: `node tools/shots-scene.mjs <folder> dg` is the list to copy.
 
 ## Budget

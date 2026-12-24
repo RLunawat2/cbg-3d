@@ -1,26 +1,26 @@
 /** Name labels as plain page elements over the canvas: always sharp, always at least 16 px. */
 import * as THREE from 'three';
-import { declutter, labelX } from './core/declutter';
+import { callouts } from './core/callouts';
+import type { Callout } from './core/callouts';
+import { declutter } from './core/declutter';
 import type { LabelBox } from './core/declutter';
 import type { Ray, Shape } from './core/shapes';
 import { blocked } from './core/shapes';
 
+// Every class starts with pv-, so that rules of the page can never reach a label
 const CSS = `
-.pv-labels{position:absolute;inset:0;overflow:hidden;pointer-events:none;font:600 16px/1.25 'Segoe UI',system-ui,sans-serif}
+.pv-labels{position:absolute;inset:0;isolation:isolate;overflow:hidden;pointer-events:none;font:600 16px/1.25 'Segoe UI',system-ui,sans-serif}
 .pv-label{position:absolute;left:0;top:0;white-space:nowrap;padding:2px 9px 3px;border-radius:6px;color:#27302c;background:rgba(240,240,233,.9);border:1px solid rgba(70,88,79,.35);opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s;will-change:transform}
-.pv-label.on{opacity:1;visibility:visible}
-.pv-label.on.behind{opacity:.45}
-.pv-label.pipe{font-weight:500;border-left:5px solid var(--c,#666);border-radius:4px}
-.pv-label.alarm{background:rgba(240,222,196,.95);border-color:#a8653a}
-.pv-label.hot{background:#2f5f86;color:#f4f4ee;border-color:#2f5f86}
-.pv-label.hot.alarm{border:2px solid #d9a878;margin:-1px}
-.pv-label.pv-part{font-weight:500;background:rgba(228,234,236,.94);border-color:rgba(60,86,100,.5)}
-.pv-label.pv-part::before,.pv-label.pv-part::after{content:'';position:absolute;left:calc(50% - var(--dx,0px));top:calc(100% + var(--l,16px));background:#33474f}
-.pv-label.pv-part::before{width:2px;height:var(--len,16px);margin:calc(-1*var(--len,16px)) 0 0 -1px;transform-origin:bottom;transform:rotate(var(--turn,0rad))}
-.pv-label.pv-part::after{width:7px;height:7px;border-radius:50%;margin:-3.5px 0 0 -3.5px}
+.pv-label.pv-on{opacity:1;visibility:visible}
+.pv-label.pv-on.pv-behind{opacity:.45}
+.pv-label.pv-alarm{background:rgba(244,221,188,.97);border-color:#a8653a;box-shadow:inset 5px 0 #b5703c;padding-left:14px;padding-right:4px}
+.pv-label.pv-hot{background:#2f5f86;color:#f4f4ee;border-color:#2f5f86}
+.pv-label.pv-pipe{font-weight:500;border-left:5px solid var(--c,#666);border-radius:4px}
+.pv-label.pv-part{z-index:-1;font-weight:500;background:rgba(228,234,236,.94);border-color:rgba(60,86,100,.5)}
+.pv-line{position:absolute;left:0;top:-1px;z-index:-2;width:0;height:2px;background:#33474f;transform-origin:0 50%;visibility:hidden}
+.pv-line.pv-on{visibility:visible}
+.pv-line::after{content:'';position:absolute;right:-3.5px;top:-2.5px;width:7px;height:7px;border-radius:50%;background:#33474f}
 .pv-calm .pv-label{transition:none}`;
-/** Part names stand clear of the part on a thin line; taller lines are used where names would cover each other */
-const PART_LIFTS = [22, 52, 84, 116, 148] as const;
 
 export interface LabelSpec {
   readonly id: string; readonly text: string; readonly kind: 'item' | 'connection' | 'part';
@@ -34,7 +34,20 @@ export interface LabelSpec {
   readonly points?: readonly THREE.Object3D[];
 }
 const inSight = (o: THREE.Object3D): boolean => { for (let n: THREE.Object3D | null = o; n; n = n.parent) if (!n.visible) return false; return true; };
-interface Label extends LabelBox { spec: LabelSpec; el: HTMLElement; dist: number; hidden: boolean; wasShown: boolean; tx: number; ty: number }
+/** What the view knows and the labels need */
+export interface Sight {
+  readonly solids: readonly Shape[];
+  /** May be named at all: not hidden, not cut away */
+  exposed(id: string): boolean;
+  /** Is it, or its parent, open? */
+  opened(id: string): boolean;
+  alarmed(id: string): boolean;
+  /** Is nothing of the open machine between the camera and this point of the item? Costly, so it is asked for a few labels per frame */
+  clear(id: string, at: THREE.Vector3): boolean;
+  /** Left and right end on screen of the machine whose parts are named */
+  readonly outline: { left: number; right: number };
+}
+interface Label extends LabelBox, Callout { spec: LabelSpec; el: HTMLElement; dist: number; hidden: boolean; wasShown: boolean; tx: number; ty: number; clear: boolean; point: THREE.Object3D | undefined; line: HTMLElement | null }
 
 export class Labels {
   readonly el: HTMLElement;
@@ -43,6 +56,10 @@ export class Labels {
   private readonly v = new THREE.Vector3();
   private readonly ray: Ray = { ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
   private tick = 0;
+  /** Next label to check for a clear view, and how many are still to do since the picture last changed */
+  private next = 0;
+  private left = 0;
+  private readonly was = new THREE.Vector3();
   shown = 0;
   equipment = true;
   pipes = true;
@@ -63,11 +80,14 @@ export class Labels {
   private make(specs: readonly LabelSpec[]): Label[] {
     const made = specs.map((spec): Label => {
       const el = document.createElement('div');
-      el.className = `pv-label${{ connection: ' pipe', part: ' pv-part', item: '' }[spec.kind]}`;
+      el.className = `pv-label${{ connection: ' pv-pipe', part: ' pv-part', item: '' }[spec.kind]}`;
       el.textContent = spec.text;
       if (spec.colour) el.style.setProperty('--c', spec.colour);
       this.el.append(el);
-      return { spec, el, x: 0, y: 0, w: 0, h: 0, priority: spec.priority, wanted: false, shown: false, dist: 0, hidden: false, wasShown: false, tx: NaN, ty: NaN, ...(spec.kind === 'part' ? { lifts: PART_LIFTS } : {}) };
+      // From the name of a part to the part; under all names
+      const line = spec.kind === 'part' ? document.createElement('div') : null;
+      if (line) { line.className = 'pv-line'; this.el.append(line); }
+      return { spec, line, el, x: 0, y: 0, w: 0, h: 0, priority: spec.priority, wanted: false, shown: false, dist: 0, hidden: false, wasShown: false, tx: NaN, ty: NaN, clear: false, point: undefined, ax: 0, ay: 0, ex: 0, ey: 0 };
     });
     // Measure once: the text never changes
     for (const l of made) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
@@ -75,61 +95,71 @@ export class Labels {
   }
   /** Names for the parts of the machine that is open now; replaces the ones before. */
   setParts(specs: readonly LabelSpec[]): void {
-    this.labels = this.labels.filter((l) => l.spec.kind !== 'part' || (l.el.remove(), false));
+    this.labels = this.labels.filter((l) => l.spec.kind !== 'part' || (l.el.remove(), l.line?.remove(), false));
     this.labels.push(...this.make(specs));
+    this.recheck();
   }
+  /** Something moved: look again at what the camera can see */
+  recheck(): void { this.left = this.labels.length; }
   setCalm(on: boolean): void { this.el.classList.toggle('pv-calm', on); }
   visibleIds(): string[] { return this.labels.filter((l) => l.shown).map((l) => l.spec.id); }
 
-  update(camera: THREE.PerspectiveCamera, width: number, height: number, solids: readonly Shape[], exposed: (id: string) => boolean, opened: (id: string) => boolean, alarmed: (id: string) => boolean, force = false): void {
+  /** Which labels have a clear view? A few per frame, all of them when `all`. */
+  private look(camera: THREE.Camera, see: Sight, all: boolean): void {
+    if (this.was.distanceToSquared(camera.position) > 1e-6) { this.was.copy(camera.position); this.recheck(); }
+    for (let done = 0; this.left > 0 && (all || done < 2); this.left--) {
+      const l = this.labels[this.next++ % this.labels.length]!;
+      const { id, points, anchor, kind } = l.spec;
+      if (kind === 'connection' || (kind === 'item' && !see.opened(id))) continue;
+      done++;
+      if (points) l.point = points.find((o) => inSight(o) && see.clear(id, o.getWorldPosition(this.v)));
+      l.clear = points ? !!l.point : see.clear(id, anchor);
+    }
+  }
+  update(camera: THREE.PerspectiveCamera, width: number, height: number, see: Sight, force = false): void {
     const decide = force || this.tick++ % 6 === 0;
     const c = camera.position;
+    this.look(camera, see, force);
+    const parts: Label[] = [];
     for (const l of this.labels) {
       const a = l.spec.anchor;
       const part = l.spec.kind === 'part';
-      const point = part ? l.spec.points!.find(inSight) : undefined;
-      point?.getWorldPosition(a);
+      l.point?.getWorldPosition(a);
       this.v.copy(a).project(camera);
-      l.x = (this.v.x * 0.5 + 0.5) * width;
-      l.y = (-this.v.y * 0.5 + 0.5) * height;
-      if (!decide) continue;
-      l.dist = c.distanceTo(a);
-      const alarm = alarmed(l.spec.id);
-      const hot = l.spec.id === this.hot || l.spec.id === this.hover;
-      const aside = l.spec.id === this.named && !alarm;
-      const on = l.spec.kind === 'connection' ? this.pipes : this.equipment;
-      // What sits in an open machine is named from further away
-      const range = l.spec.range * (l.spec.kind === 'item' && opened(l.spec.id) ? 2.4 : 1);
-      l.wanted = this.v.z < 1 && !aside && (part ? on && !!point && l.dist < range : hot || (on && l.dist < range && exposed(l.spec.id)));
-      l.el.classList.toggle('alarm', alarm);
-      l.priority = hot ? 1000 : l.spec.priority - l.dist * 0.15;
-      // Behind a machine: selected ones fade, the others make room
-      l.hidden = l.wanted && !part && !opened(l.spec.id) && blocked(solids, c.x, c.y, c.z, a.x, a.y + 0.15, a.z, this.ray);
-      if (l.hidden && !hot) l.wanted = false;
+      l.x = l.ax = (this.v.x * 0.5 + 0.5) * width;
+      l.y = l.ay = (-this.v.y * 0.5 + 0.5) * height;
+      if (decide) {
+        l.dist = c.distanceTo(a);
+        const { id } = l.spec;
+        const alarm = see.alarmed(id);
+        const hot = id === this.hot || id === this.hover;
+        const opened = l.spec.kind === 'item' && see.opened(id);
+        // What sits in an open machine, or has an alarm, is named from further away
+        const range = Math.max(l.spec.range * (opened ? 4 : 1), alarm ? 170 : 0);
+        l.hidden = part || opened ? !l.clear : blocked(see.solids, c.x, c.y, c.z, a.x, a.y + 0.15, a.z, this.ray);
+        const on = l.spec.kind === 'connection' ? this.pipes : this.equipment;
+        l.wanted = this.v.z < 1 && (part ? on && l.clear && l.ax > 0 && l.ax < width && l.ay > 0 && l.ay < height : (id !== this.named || alarm) && (hot || (on && l.dist < range && see.exposed(id) && !l.hidden)));
+        l.el.classList.toggle('pv-alarm', alarm);
+        l.priority = hot ? 1000 : alarm ? 950 : part ? 900 : l.spec.priority - l.dist * 0.15;
+      }
+      if (part && l.wanted) parts.push(l);
     }
-    if (decide) {
-      // Part names lean outward from the middle of the machine
-      const parts = this.labels.filter((l) => l.lifts && l.wanted);
-      const middle = parts.reduce((n, l) => n + l.x, 0) / (parts.length || 1);
-      for (const l of parts) l.lean = Math.round(Math.max(-1, Math.min(1, (l.x - middle) / 90)) * 12) / 10;
-    }
-    if (decide) declutter(this.labels, { width, height }, 26);
+    callouts(parts, see.outline, { width, height });
+    if (decide) declutter(this.labels, { width, height }, 32);
     this.shown = 0;
     for (const l of this.labels) {
       if (l.shown) {
         this.shown++;
-        const [tx, ty] = [Math.round(labelX(l) - l.w / 2), Math.round(l.y - l.h - (l.lift ?? 0))];
-        if (tx !== l.tx || ty !== l.ty) {
-          if (l.lifts) {
-            const [lift, dx] = [l.lift ?? 0, (l.lean ?? 0) * (l.lift ?? 0)];
-            for (const [name, value] of [['--l', `${lift}px`], ['--dx', `${dx}px`], ['--len', `${Math.hypot(lift, dx)}px`], ['--turn', `${Math.atan2(dx, lift)}rad`]] as const) l.el.style.setProperty(name, value);
-          }
-          l.el.style.transform = `translate(${tx}px,${ty}px)`; l.tx = tx; l.ty = ty;
+        const [tx, ty] = [Math.round(l.x - l.w / 2), Math.round(l.y - l.h)];
+        if (l.line) {
+          l.line.style.width = `${Math.hypot(l.ax - l.ex, l.ay - l.ey)}px`;
+          l.line.style.transform = `translate(${l.ex}px,${l.ey}px) rotate(${Math.atan2(l.ay - l.ey, l.ax - l.ex)}rad)`;
         }
+        if (tx !== l.tx || ty !== l.ty) { l.el.style.transform = `translate(${tx}px,${ty}px)`; l.tx = tx; l.ty = ty; }
       }
       if (!decide) continue;
-      if (l.shown !== l.wasShown) { l.el.classList.toggle('on', l.shown); l.wasShown = l.shown; }
-      if (l.shown) { l.el.classList.toggle('behind', l.hidden); l.el.classList.toggle('hot', l.spec.id === this.hot); }
+      if (l.shown !== l.wasShown) { l.el.classList.toggle('pv-on', l.shown); l.line?.classList.toggle('pv-on', l.shown); l.wasShown = l.shown; }
+      if (l.shown) { l.el.classList.toggle('pv-behind', l.hidden); l.el.classList.toggle('pv-hot', l.spec.id === this.hot); }
     }
   }
   dispose(): void { this.el.remove(); this.style.remove(); }

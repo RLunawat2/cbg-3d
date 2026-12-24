@@ -46,7 +46,7 @@ export const breather: MachineBuilder = (ctx) => {
   if (ctx.item.id === 'pvrv-holder') k.add('connecting-pipe', join(rod([0, 0.12, 0], [1.3, 0.12, -1.7], 0.1, 'steel'), put(box(0.14, 0.5, 0.14, 'galvanised'), 0, -0.5), put(box(0.5, 0.1, 0.5, 'plinth'), 0, -0.5)));
   for (const [key, up] of [['rain-cap', 1.15], ['vent-outlet', 0.85], ['disc-weights', 0.62], ['pressure-disc', 0.38], ['seats', 0.16]] as const) k.explode(key, [0, up * s, 0]);
   k.explode('vacuum-disc', [0.55 * s, 0, 0]);
-  for (const [key, x, y] of [['housing', -0.29, 0.5], ['seats', -0.18, 0.66], ['pressure-disc', 0.2, 0.68], ['disc-weights', -0.1, 0.8], ['vacuum-disc', ax, 0.42], ['vent-outlet', 0.28, 0.9], ['rain-cap', 0, 1.14], ['roof-flange', 0.27, 0.04]] as const) k.label(key, [x * s, y * s, 0]);
+  for (const [key, x, y, z] of [['housing', -0.29, 0.5, 0], ['seats', -0.12, 0.655, 0.15], ['pressure-disc', 0.08, 0.68, 0.2], ['disc-weights', -0.05, 0.78, 0.14], ['vacuum-disc', ax, 0.4, 0.13], ['vent-outlet', 0.21, 0.85, 0.21], ['rain-cap', 0.1, 1.05, 0.3], ['roof-flange', 0.2, 0.04, 0.2]] as const) k.label(key, [x * s, y * s, z * s]);
 
   // Escaping gas: slow pale puffs that spread and thin out
   const N = isHigh() ? 22 : 12;
@@ -58,7 +58,7 @@ export const breather: MachineBuilder = (ctx) => {
   let gone = 0;
   return k.finish({
     // Nearly half is cut away, along the line through both discs
-    cutFacing: 1.52, cutAngle: 3.04, labelAnchor: [0, 1.55 * s, 0], dispose: () => gas.dispose(),
+    cutFacing: 1.52, cutAngle: 3.04, shapes: [{ kind: 'box', x: 0.19 * s, y: 0.58 * s, z: 0, hx: 0.61 * s, hy: 0.58 * s, hz: 0.42 * s }], labelAnchor: [0, 1.55 * s, 0], dispose: () => gas.dispose(),
     update: (f) => {
       const { state } = f.sim;
       const pressure = ctx.item.id === 'pvrv-holder' ? state.holderPressure : ctx.item.id === 'pvrv-primary' ? state.d1.pressure : state.d2.pressure;

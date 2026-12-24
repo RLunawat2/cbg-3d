@@ -6,6 +6,8 @@ const run = (days) => `for (let i = 0; i < ${days} * 24; i++) { cbg.sim.step(360
 const shots = [
   ['overview', '#plant'], ['item', '#plant/primary-digester'], ['item-small', '#plant/v-transfer'], ['pipe', '#plant/gas-main'],
   ['cutaway', '#plant/primary-digester', "document.querySelector('.view-buttons .toggle').click()"],
+  ['digester-agitators', '#plant/primary-digester', `document.querySelector('.view-buttons .toggle').click(); cbg.sim.injectFault('agitator-failure'); ${run(8)} cbg.plant().flyTo('primary-digester')`],
+  ['digester-coils', '#plant/primary-heating-coils'], ['digester-valve', '#plant/pvrv-primary', "document.querySelector('.view-buttons .toggle').click()"],
   ['controls', '#plant', "document.querySelector('[data-tab=controls]').click()"],
   ['faults', '#plant', "document.querySelector('[data-tab=faults]').click()"],
   ['fault-case', '#plant', `cbg.openFault('acidification'); document.querySelector('.faults .primary').click(); ${run(8)} document.querySelector('[data-action=feed-more]').click(); document.querySelector('.respond').scrollIntoView()`],
@@ -23,8 +25,8 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
     await page.goto(`${base}/${hash}`);
     await page.waitForFunction(() => window.cbg?.plant());
     if (act) await page.evaluate(act);
-    await page.waitForTimeout(1500);
-    await page.screenshot({ path: `${out}/stage2-${name}-${w}.png` });
+    await page.waitForTimeout(name.startsWith('digester-') ? 3000 : 1500);
+    await page.screenshot({ path: `${out}/${name.startsWith('digester-') ? `stage4-app-${name.slice(9)}` : `stage2-${name}`}-${w}.png` });
   }
   await page.close();
 }

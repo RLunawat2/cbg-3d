@@ -37,3 +37,7 @@
 | 34 | 4 | Relief valve, level sensor and pressure meter moved from the middle of the roof to a steel box on the wall top, beside the platform | A soft roof cannot carry them and nobody could reach them; positions only, no connection changed |
 | 35 | 4 | Insulation, heating pipes, bubbles and fibres are drawn larger than real | At true size they are thinner than a pixel from where the whole tank is visible |
 | 36 | 4 | Slurry motion is shown on the two cut faces, and only a short stream behind the open agitator | Real slurry is not see-through; a clear liquid would teach something wrong |
+| 37 | 4 | Gas outlet of the primary digester moved round the wall to stand above the feed pipe, 0.35 m below the rim; its line runs 3.5 m further south | The cut then passes through the outlet, so it reads as "top of the wall, above the slurry", and the line no longer crosses the opening |
+| 38 | 4 | Part names stand in two columns beside the open machine and hide when their part is out of sight | Names over the machine covered the parts, and pointed through walls from behind |
+| 39 | 4 | Agitator 3 works near the surface, the other two near the floor | Its text says it draws floating fibre down |
+| 40 | 4 | An alarm can name more items than one (`also`) | All three primary agitators stop together |

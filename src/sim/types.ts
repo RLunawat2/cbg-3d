@@ -61,6 +61,8 @@ export interface Alarm {
   readonly message: string;
   /** Item to look at */
   readonly itemId: string;
+  /** Other items with the same alarm */
+  readonly also?: readonly string[];
   /** Simulated seconds when it came on */
   readonly time: number;
   /** Simulated seconds when it cleared, or null while active */

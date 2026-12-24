@@ -114,7 +114,7 @@ export function equipmentList(app: App): Panel & { focusSearch(): void } {
 
   let flags = '';
   function update(): void {
-    const ids = new Set(app.alarms().active.map((a) => a.itemId));
+    const ids = new Set(app.alarms().active.flatMap((a) => [a.itemId, ...(a.also ?? [])]));
     const key = [...ids].sort().join();
     if (key === flags) return;
     flags = key;

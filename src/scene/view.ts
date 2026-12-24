@@ -7,16 +7,18 @@ import type { MediumId } from '../data/media';
 import type { CameraState, NamedView, Picked, PlantView, PlantViewOptions, Quality, ViewStats } from './api';
 import { bake, MachineBatch, sortMeshes } from './batch';
 import type { BatchInput, MachineMeshes } from './batch';
-import { emptyBounds, growBounds, pick, shapeBounds } from './core/shapes';
+import { blocked, emptyBounds, growBounds, pick, shapeBounds } from './core/shapes';
 import type { Bounds, Pickable, Ray, Shape } from './core/shapes';
 import { findViewpoint } from './core/viewpoint';
 import type { Footprint } from './core/walk';
 import { FlowMarkers } from './flow';
 import { HOVER_COLOUR, Outline, SELECT_COLOUR } from './highlight';
 import { Labels } from './labels';
-import type { LabelSpec } from './labels';
+import type { LabelSpec, Sight } from './labels';
 import { buildMachine } from './machines';
 import type { FrameContext, Machine } from './machines/types';
+import { FAULTS } from '../sim';
+import type { FaultId } from '../sim';
 import { Rig } from './nav';
 import { MAT } from './parts';
 import type { Geo } from './parts';
@@ -40,6 +42,9 @@ export interface Unit {
   /** Opened by the view itself because something inside is selected */
   autoOpen: boolean;
   live: boolean; inside: boolean;
+  /** Inside the uncut part of its open parent: only hinted, as a pale shape behind the cut face */
+  covered: boolean;
+  ghost: THREE.Mesh[];
 }
 
 /** Local shapes of a machine turned and moved to the site. */
@@ -138,7 +143,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       const shapes = siteShapes(item, machine);
       const b = emptyBounds();
       for (const s of shapes) shapeBounds(s, b);
-      units.set(item.id, { item, machine, meshes, shapes, radius: Math.hypot(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ) / 2, far: false, cut: 0, cutTo: 0, apart: 0, apartTo: 0, autoOpen: false, live: false, inside: false });
+      units.set(item.id, { item, machine, meshes, shapes, radius: Math.hypot(b.maxX - b.minX, b.maxY - b.minY, b.maxZ - b.minZ) / 2, far: false, cut: 0, cutTo: 0, apart: 0, apartTo: 0, autoOpen: false, live: false, inside: false, covered: false, ghost: [] });
     }
     batches = { solid: new MachineBatch(lines.solid, MAT.solid), glass: new MachineBatch(lines.glass, MAT.glass) };
     batches.solid.mesh.castShadow = batches.solid.mesh.receiveShadow = true;
@@ -188,8 +193,24 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   const tintMaterials = [true, false].map((test) => new THREE.MeshLambertMaterial({ name: 'tint', color: '#4f8fb8', emissive: '#2c5876', transparent: true, opacity: test ? 0.62 : 0.5, depthTest: test, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
   let tints: THREE.Mesh[] = [];
 
+  /** Drawn only where something stands in front of it */
+  const ghostLook = new THREE.MeshLambertMaterial({ name: 'ghost', color: '#d9dcc4', transparent: true, opacity: 0.3, depthWrite: false, depthFunc: THREE.GreaterDepth });
+  const ghosts: THREE.Material[] = [];
+  function makeGhost(u: Unit, parent: Unit): void {
+    // shortcut: taken as the filling height of every tank; give machines a level of their own if one is filled differently
+    const surface = new THREE.Plane(new THREE.Vector3(0, -1, 0), parent.item.position[1] + parent.item.size[1] * 0.62);
+    const look = Object.assign(ghostLook.clone(), { clippingPlanes: [surface] });
+    ghosts.push(look);
+    const still = bake(u.machine.group, u.meshes.statics);
+    u.ghost = [...(still ? [[u.machine.group, still] as const] : []), ...u.meshes.moving.map((m) => [m, m.geometry as Geo] as const)].map(([on, geo]) => {
+      const g = new THREE.Mesh(geo, look);
+      g.renderOrder = 5;
+      on.add(g);
+      return g;
+    });
+  }
   /** Swarms have no single shape to outline or tint */
-  const solidPiece = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh && o.visible && !(o instanceof THREE.InstancedMesh);
+  const solidPiece = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh && o.visible && !(o instanceof THREE.InstancedMesh) && !ghosts.includes(o.material as THREE.Material);
   function outlineOf(id: string | null, line: Outline): void {
     const u = id ? units.get(id) : undefined;
     if (!u) { line.clear(); return; }
@@ -245,8 +266,8 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const [dx, dz] = parent ? [u.item.position[0] - parent.item.position[0], u.item.position[2] - parent.item.position[2]] : [0, 0];
     const inGap = !!parent && Math.hypot(dx, dz) > 2 && !!parent.machine.removes?.(dx, dz);
     const hidden = u.machine.enclosed ? !(parent && isOpen(parent)) : inGap && u.item.id !== selected;
-    // Still inside the uncut part: not in sight, so not named and not picked
-    const covered = !!u.machine.enclosed && !!parent && parent.cut > 0.5 && !inGap && Math.hypot(dx, dz) > 2 && u.item.id !== selected;
+    u.covered = !!u.machine.enclosed && !!parent && parent.cut > 0.5 && !inGap && Math.hypot(dx, dz) > 2;
+    if (u.covered && !u.ghost.length) makeGhost(u, parent!);
     u.live = live;
     u.inside = inside;
     setLayer(u.meshes.statics, live && !hidden);
@@ -255,7 +276,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     setLayer(u.meshes.moving, !hidden && (live || !u.far));
     batches!.solid.show(u.item.id, !live && !hidden);
     batches!.glass.show(u.item.id, !live && !hidden);
-    pickOf.get(u.item.id)!.exposed = !hidden && !covered;
+    pickOf.get(u.item.id)!.exposed = !hidden;
     for (const c of children.get(u.item.id) ?? []) { const k = units.get(c.id); if (k && k !== u) applyState(k); }
   }
   function openUnits(dt: number): boolean {
@@ -274,9 +295,10 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
         if (selected && (selected === u.item.id || units.get(selected)?.item.parentId === u.item.id)) outlineOf(selected, selectLine);
         if (part?.id === u.item.id) tint(part.id, part.key);
         nameParts();
+        measure();
       }
     }
-    if (changed) renderer.shadowMap.needsUpdate = true;
+    if (changed) { renderer.shadowMap.needsUpdate = true; labels.recheck(); }
     return changed;
   }
   function autoOpen(id: string | null): void {
@@ -291,6 +313,15 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     parent.cut = Math.min(parent.cut, 0.999);
     if (parent.cutTo === 0) { parent.autoOpen = true; parent.cutTo = 1; }
   }
+  /** Room taken by the machine whose parts are named */
+  const namedBox = new THREE.Box3();
+  function measure(): void { 
+    const u = named ? units.get(named) : undefined;
+    if (!u) return;
+    const b = lineBounds(u.item.id);
+    if (u.apart > 0 || u.machine.through) namedBox.setFromObject(u.machine.group);
+    else { namedBox.min.set(b.minX, b.minY, b.minZ); namedBox.max.set(b.maxX, b.maxY, b.maxZ); }
+  }
   /** Name the parts of the open machine: the selected item if it is in sight, else one that the user opened. */
   let named: string | null = null;
   function nameParts(): void {
@@ -299,8 +330,9 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     if ((u?.item.id ?? null) === named) return;
     named = u?.item.id ?? null;
     labels.named = named;
+    measure();
     const names = u ? (options.partNames?.(u.item.id) ?? []) : [];
-    const size = u ? Math.max(60, u.radius * 7) : 0;
+    const size = Math.max(16, 3.6 * namedBox.getSize(probe).length());
     labels.setParts(names.flatMap(({ key, name }, i): LabelSpec[] => {
       const points = u!.machine.partLabels[key];
       return points ? [{ id: `${u!.item.id}/${key}`, kind: 'part', text: name, anchor: new THREE.Vector3(), points, priority: 70 - i, range: size }] : [];
@@ -329,8 +361,11 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       u.machine.setExploded?.(ease(u.apartTo));
       const real = new THREE.Box3().setFromObject(u.machine.group);
       u.machine.setExploded?.(ease(u.apart));
-      growBounds(b, real.min.x, real.min.y, real.min.z);
-      growBounds(b, real.max.x, real.max.y, real.max.z);
+      // Of something very long, like pipes all round a tank, the part near its connections is enough
+      const near = u.apartTo > 0 ? Infinity : 4;
+      const { minX, minY, minZ, maxX, maxY, maxZ } = b;
+      growBounds(b, Math.max(real.min.x, minX - near), Math.max(real.min.y, minY - near), Math.max(real.min.z, minZ - near));
+      growBounds(b, Math.min(real.max.x, maxX + near), Math.min(real.max.y, maxY + near), Math.min(real.max.z, maxZ + near));
     }
     const family = new Set([id, u?.item.parentId, ...(u ? (children.get(id) ?? []).map((c) => c.id) : [])]);
     const blockers = [...units.values()].filter((o) => !family.has(o.item.id) && !o.machine.enclosed && o.radius > 0.5).flatMap((o) => o.shapes);
@@ -345,7 +380,8 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const small = span < 1.5;
     rig.goTo(findViewpoint(b, blockers, lens(), {
       azimuth: facing ?? (outward !== undefined && small ? outward : rig.flying ? 1.05 : cameraAngle() * 0.35 + 1.05 * 0.65),
-      fill: small ? 0.42 : span > 12 ? 0.9 : 0.66, minDistance: small ? 2.6 : 3.2, only: facing !== undefined,
+      // Leave room beside an open machine for the names of its parts
+      fill: small ? 0.42 : span <= 12 ? 0.66 : u && (u.cutTo > 0 || u.apartTo > 0) && rig.camera.aspect < 1.3 ? 0.74 : 0.9, minDistance: small ? 2.6 : 3.2, only: facing !== undefined,
     }));
     dirty = true;
   }
@@ -468,6 +504,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
         const far = u.radius / (Math.hypot(c.x - x, c.y - y, c.z - z) * px) < FAR_PX * 0.7;
         if (far !== u.far) { u.far = far; applyState(u); }
       }
+      if (u.ghost.length) { const on = u.covered && faces(units.get(u.item.parentId!)!); for (const g of u.ghost) g.visible = on; }
       if (!u.machine.update) continue;
       ctx.speed = sim.machines[u.item.id]?.speed ?? 0;
       ctx.open = sim.valves[u.item.id] ?? 1;
@@ -483,11 +520,50 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     renderer.render(scene, rig.camera);
   }
   const alarmed = new Set<string>();
+  const eye = new THREE.Raycaster();
+  const toward = new THREE.Vector3();
+  const sight: Sight = {
+    get solids() { return solids; },
+    exposed: (id) => pickOf.get(id)?.exposed ?? false,
+    opened: (id) => units.get(id)?.inside ?? false,
+    alarmed: (id) => alarmed.has(id),
+    outline: { left: 0, right: 0 },
+    clear(id, at) {
+      const own = units.get(id.split('/')[0]!)!;
+      const u = own.live || !own.item.parentId ? own : units.get(own.item.parentId)!;
+      const from = rig.camera.position;
+      if (own.covered) return faces(u);
+      toward.copy(at).sub(from);
+      const far = toward.length();
+      eye.set(from, toward.normalize());
+      // Points lie on or just inside what they name
+      eye.far = far - Math.max(0.05, u.radius * 0.05);
+      const between = (m: THREE.Mesh): boolean => {
+        const look = m.material as THREE.Material;
+        if (look.transparent) return false;
+        const cuts = look.clippingPlanes;
+        return eye.intersectObject(m, false).some((h) => !cuts?.length || !cuts.every((p) => p.distanceToPoint(h.point) < 0));
+      };
+      const { statics, moving, inside } = u.meshes;
+      const shown = (m: THREE.Mesh): boolean => { for (let n: THREE.Object3D | null = m; n && n !== plant; n = n.parent) if (!n.visible) return false; return solidPiece(m); };
+      return ![...statics, ...moving, ...inside].some((m) => shown(m) && between(m))
+        && ![...units.values()].some((o) => o !== u && o !== own && !o.item.parentId && !o.item.inline && o.radius > 1.4 && blocked(o.shapes, from.x, from.y, from.z, at.x, at.y, at.z, ray));
+    },
+  };
+  /** Does the camera look into the opening of this machine? */
+  const faces = (u: Unit): boolean => !!u.machine.removes?.(rig.camera.position.x - u.item.position[0], rig.camera.position.z - u.item.position[2]);
   function labelPass(force: boolean): void {
     movePipeLabels();
     alarmed.clear();
-    for (const a of Object.values(sim.state.activeAlarms)) if (a.clearedAt === null) alarmed.add(a.itemId);
-    labels.update(rig.camera, width, height, solids, (id) => (pickOf.get(id)?.exposed ?? false), (id) => units.get(id)?.inside ?? false, (id) => alarmed.has(id), force);
+    for (const a of Object.values(sim.state.activeAlarms)) for (const id of [a.itemId, ...(a.also ?? [])]) alarmed.add(id);
+    for (const [id, f] of Object.entries(sim.state.faults)) if (f.stage === 'running') alarmed.add(FAULTS[id as FaultId].itemId);
+    sight.outline.left = Infinity; sight.outline.right = -Infinity;
+    if (named) for (let i = 0; i < 8; i++) {
+      probe.set(i & 1 ? namedBox.max.x : namedBox.min.x, i & 2 ? namedBox.max.y : namedBox.min.y, i & 4 ? namedBox.max.z : namedBox.min.z).project(rig.camera);
+      const x = (probe.x * 0.5 + 0.5) * width;
+      sight.outline.left = Math.min(sight.outline.left, x); sight.outline.right = Math.max(sight.outline.right, x);
+    }
+    labels.update(rig.camera, width, height, sight, force);
   }
   function frame(now: number): void {
     const passed = Math.max(0, (now - last) / 1000);
@@ -595,7 +671,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       canvas.removeEventListener('pointerdown', onDown); canvas.removeEventListener('pointermove', onMove);
       canvas.removeEventListener('pointerup', onUp); canvas.removeEventListener('pointerleave', onLeave);
       tearDown();
-      selectLine.dispose(); hoverLine.dispose(); tintMaterials.forEach((m) => m.dispose());
+      selectLine.dispose(); hoverLine.dispose(); tintMaterials.forEach((m) => m.dispose()); ghostLook.dispose(); ghosts.forEach((m) => m.dispose());
       labels.dispose(); rig.dispose();
       renderer.dispose();
       canvas.remove();
