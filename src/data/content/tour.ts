@@ -16,7 +16,7 @@ export interface TourStop {
   /** Two to four short sentences: what happens to our tonne here */
   readonly text: string;
   /** How long it stays */
-  readonly stay: string;
+  readonly stay?: string;
   readonly stage: Stage;
   /** The pieces of our tonne this stop is about. The rest is summed up in one line */
   readonly here: readonly PieceId[];
@@ -41,7 +41,7 @@ export const STOPS: readonly TourStop[] = [
   { title: 'A tonne arrives', item: 'weighbridge', pipe: 'haul-feed', stage: 'fresh', here: ['feed'],
     text: `A tractor brings a trailer of feed, and the weighbridge weighs it. We follow one tonne (1,000 kg) of it through the plant. It is a mix of napier grass, cattle dung and press mud, the cake left over when sugar cane juice is cleaned.`,
     stay: `About ${d('weighTime')} minutes` },
-  { title: 'Waiting under a roof', item: 'feed-bunker', pipe: 'bunker-to-shredder', stage: 'fresh', here: ['feed'],
+  { title: 'Waiting under a roof', item: 'feed-bunker', pipe: 'bunker-to-shredder', open: true, stage: 'fresh', here: ['feed'],
     text: 'Each kind of feed has its own bay in the bunker. The bacteria further on need the same meal every day, even when no trailer comes. A loader takes a little from each bay.',
     stay: `About ${d('bunkerStay')} day` },
   { title: 'Cut into short pieces', item: 'shredder', pipe: 'shredder-to-conveyor', open: true, stage: 'fresh', here: ['feed'],
@@ -63,7 +63,7 @@ export const STOPS: readonly TourStop[] = [
     text: 'Gas from both tanks collects under a soft inner sheet that rises and falls. Bacteria work day and night, but machines sometimes stop. The gas holder evens this out.',
     stay: `A few hours. A full holder has room for ${n(BALANCE.holderHours, 1)} hours of gas` },
   { title: 'Side branch: the flare', item: 'flare', pipe: 'flare-line', stage: 'stored', here: ['gas', 'surplus'],
-    text: `When the gas holder is nearly full, spare gas is burned here. Methane warms the climate far more than the carbon dioxide that burning makes, so it must not escape. On a normal day almost nothing of our tonne ends up here.`,
+    text: `When the gas holder is nearly full, spare gas is burned here. Methane that escapes warms the climate far more than the carbon dioxide from burning it. On a normal day almost nothing of our tonne ends up here.`,
     stay: 'Spare gas burns at once' },
   { title: 'Washing out the bad smell', item: 'h2s-scrubber', pipe: 'blower-to-scrubber', open: true, stage: 'washed', here: ['gas', 'sulphur'],
     text: `A blower pushes the gas up through falling liquid in this tower, the scrubber. The liquid takes out hydrogen sulphide (H2S), a poisonous gas that smells of rotten eggs and eats steel. The amount is tiny, but it matters.`,
@@ -72,10 +72,10 @@ export const STOPS: readonly TourStop[] = [
     text: `Some washed gas turns off here and is burned to heat water. The hot water keeps the digesters at ${d('digesterTemp')} °C. The plant warms itself with about ${pct(BALANCE.boilerGas / BALANCE.rawTotal)}% of its own gas.`,
     stay: 'The gas burns at once' },
   { title: 'Cooled, dried and polished', item: 'carbon-filter', pipe: 'cooler-to-carbon', open: true, stage: 'dried', here: ['gas', 'water', 'sulphur'],
-    text: `On the way here the gas was cooled to about ${d('chilledGasTemp')} °C, so its water turned into drops and drained away. Now it passes grains of activated carbon, a very porous charcoal. The grains hold on to the last traces of hydrogen sulphide.`,
+    text: `On the way here the gas was cooled to about ${d('chilledGasTemp')} °C, so most of its water drained away. Now it passes grains of activated carbon, a porous charcoal. They catch the last traces of hydrogen sulphide.`,
     stay: 'It passes straight through' },
   { title: 'Methane and carbon dioxide part', item: 'vpsa-vessel-a', pipe: 'compressor-to-vpsa', open: true, stage: 'upgraded', here: ['cbg', 'offGas'],
-    text: `A compressor squeezes the gas into four vessels full of beads. The beads grip carbon dioxide and let methane pass. This is called vacuum pressure swing adsorption (VPSA). The gas that passes is ${pct(d('cbgCH4'))}% methane.`,
+    text: `A compressor squeezes the gas into four vessels full of beads. The beads grip carbon dioxide and let methane pass. This is vacuum pressure swing adsorption (VPSA). The gas that passes is ${pct(d('cbgCH4'))}% methane.`,
     stay: `The vessels take turns. One full round lasts ${d('vpsaCycle')} minutes` },
   { title: 'Side branch: the off-gas', item: 'vacuum-pump', pipe: 'offgas-line', open: true, stage: 'upgraded', here: ['offGas'],
     text: `A vacuum pump sucks the carbon dioxide off the beads, and a tall stack lets it out. Our tonne releases about ${n(PER_TONNE.offGasCO2)} kg of carbon dioxide here. The grass took this carbon from the air while it grew. About ${n(PER_TONNE.offGasCH4, 1)} kg of methane slips out too, which is a real loss.`,
@@ -89,13 +89,13 @@ export const STOPS: readonly TourStop[] = [
   { title: 'Back to the digestate', item: 'separator', pipe: 'digestate-to-separator', open: true, stage: 'pressed', here: ['fibre', 'manure', 'returned'],
     text: 'Now the part that did not become gas. A slow screw presses the digestate against a sieve. Damp fibre comes out at the end, and thin liquid runs through the holes.',
     stay: 'It passes straight through' },
-  { title: 'Returning what we borrowed', item: 'liquid-tank', pipe: 'recycle-suction', open: true, stage: 'pressed', here: ['returned', 'manure'],
-    text: `The liquid collects in this tank. A pump sends ${kg('pressed', 'returned')} kg back to the mixing tank, the same amount our tonne borrowed there. It saves fresh water and brings bacteria to the next tonne.`,
-    stay: `Up to ${n(BALANCE.liquidTankDays)} days` },
+  { title: 'Returning what we borrowed', item: 'recycle-pump', pipe: 'recycle-line', open: true, stage: 'pressed', here: ['returned', 'manure'],
+    text: `The liquid collects in the large tank beside this pump. The pump sends ${kg('pressed', 'returned')} kg back to the mixing tank, as much as our tonne borrowed there. It saves fresh water and brings bacteria to the next tonne.`,
+    stay: `Up to ${n(BALANCE.liquidTankDays)} days in the tank` },
   { title: 'Back to the fields', item: 'digestate-loading', pipe: 'liquid-export', stage: 'pressed', here: ['fibre', 'manure'],
     text: `Tankers fetch the liquid manure here, and lorries take the fibre from its store. Nitrogen, phosphorus and potassium, the food of plants, are still in them. Farmers spread them on fields, where new grass can grow.`,
     stay: `Fibre waits up to ${n(d('solidsStoreCapacity') / BALANCE.solids)} days for a lorry` },
   { title: 'Kept safe all the way', item: 'esd-panel', pipe: 'esd-loop', open: true, stage: 'pressed', here: end.pieces.map((p) => p.id),
-    text: `Gas detectors and red stop buttons all over the site report to this panel. If gas leaks or someone presses a button, it shuts the gas valves and stops the machines. That is the end of the tour, and this is where our tonne went.`,
-    stay: 'The panel watches day and night' },
+    text: `Gas detectors and red stop buttons all over the site report to this panel. If gas leaks or someone presses a button, it shuts the gas valves and stops the machines. Below is where our tonne went.`,
+  },
 ];
