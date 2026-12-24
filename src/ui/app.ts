@@ -25,6 +25,7 @@ import { sidePanel } from './sidePanel';
 import type { LeftTab, RightTab, UiState } from './store';
 import { createStore, isItem, parseHash, toHash } from './store';
 import { plantStage } from './stage';
+import { guidedTour } from './tour';
 
 /** Below this window width only one side panel is open at a time */
 const NARROW = 1180;
@@ -63,11 +64,12 @@ export function startApp(root: HTMLElement): App {
 
   const app: App = {
     sim, store, trends, alarms: () => alarms, plant: () => plant,
-    select(id, { fly = true, reveal = true }: SelectOptions = {}) {
+    select(id, { fly = true, reveal = true, pipe }: SelectOptions = {}) {
       const { rightTab, view } = store.state;
       store.set({ selected: id, rightTab: id ? 'item' : rightTab === 'item' ? 'overview' : rightTab, ...(id && reveal ? openSide('right') : {}) });
       plant?.select(id);
-      diagram.select(id);
+      diagram.select(id, pipe);
+      if (pipe) plant?.highlightConnection(pipe);
       if (id && fly && view === 'plant') plant?.flyTo(id);
     },
     flyTo(id) {
@@ -79,7 +81,7 @@ export function startApp(root: HTMLElement): App {
       const before = app.opened(id);
       const next = { ...before, ...patch };
       opened.set(id, next);
-      if (store.state.view !== 'plant') app.flyTo(id);
+      if (store.state.view !== 'plant' && patch.cutaway !== false) app.flyTo(id);
       if (patch.cutaway !== undefined) plant?.setCutaway(id, next.cutaway);
       if (patch.exploded !== undefined) plant?.setExploded(id, next.exploded);
       // Go to the side that opens; and the pieces need more room than the machine, so step back once when they start to move
@@ -122,10 +124,12 @@ export function startApp(root: HTMLElement): App {
 
   const diagramHost = h('div', { class: 'diagram-stage' });
   const views = ([['plant', '3D plant'], ['diagram', 'Flow diagram']] as const).map(([view, text]) => ({ view, b: button(text, () => store.set({ view }), { class: 'btn' }) }));
-  // The guided tour (src/ui/tour.ts, stage 6) adds its button next to Help
+  const tour = guidedTour(app);
   const header = h('header', { class: 'app-header' }, h('h1', { text: 'CBG Plant Explorer' }), h('div', { class: 'segment', role: 'group', 'aria-label': 'View' }, ...views.map((v) => v.b)),
-    h('p', { id: 'edu-label', text: 'Educational model. Not for design or safety use.' }), h('div', { class: 'header-tools' }, button('Help', () => openHelp(root), { class: 'btn' }, icon('help'))));
-  root.replaceChildren(header, h('div', { class: 'work' }, left.el, h('main', { class: 'stage' }, stage.el, diagramHost, toast), right.el), bottom.el, alarmVoice);
+    h('p', { id: 'edu-label', text: 'Educational model. Not for design or safety use.' }), h('div', { class: 'header-tools' }, tour.button, button('Help', () => openHelp(root), { class: 'btn' }, icon('help'))));
+  const main = h('main', { class: 'stage' }, stage.el, diagramHost, tour.offer, toast);
+  for (const touch of ['pointerdown', 'wheel']) main.addEventListener(touch, () => tour.hold(), { passive: true });
+  root.replaceChildren(header, h('div', { class: 'work' }, left.el, tour.card, main, right.el), bottom.el, alarmVoice);
   const diagram = mountFlowDiagram(diagramHost, {
     flows: sim.flows,
     onSelect: (id) => app.select(id, { fly: false, reveal: innerWidth >= WIDE || store.state.open.diagram.right }),
@@ -170,6 +174,7 @@ export function startApp(root: HTMLElement): App {
     left.update();
     right.update();
     bottom.update();
+    tour.update();
     right.setTab('alarms', { count: alarms.active.length });
     if (store.state.view === 'diagram') diagram.update();
     if (alarms.fresh.length) alarmVoice.textContent = alarms.fresh.map((a) => a.message).join('. ');
@@ -220,6 +225,10 @@ export function startApp(root: HTMLElement): App {
     stage.ready(got);
     syncSettings();
     syncMotion();
+    if (tour.active()) {
+      store.set({ view: 'plant' });
+      return tour.again();
+    }
     // Draw the open item again, now with the buttons that need the 3D view
     const { selected } = store.state;
     if (!selected) return;
