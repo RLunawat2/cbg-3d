@@ -15,6 +15,17 @@ export function dishedEnd(r: number, y: number, up: boolean, steps = isHigh() ? 
 /** Closed pressure vessel body with dished ends. `h` is the total height; it stands on its lowest point at y = 0. */
 export const dishedVessel = (r: number, h: number, paint: Paint): Geo =>
   revolve([...dishedEnd(r, r / 2, false), ...dishedEnd(r, h - r / 2, true)], paint, { crease: 0.9 });
+/** Outer profile of a dishedVessel whose lowest point is at height `y`, or only the piece between two heights. */
+export const dishedPiece = (r: number, h: number, y: number, from = -Infinity, to = Infinity): Array<[number, number]> => [
+  ...(from > y ? [[r, from] as [number, number]] : []), ...[...dishedEnd(r, y + r / 2, false), ...dishedEnd(r, y + h - r / 2, true)].filter((p) => p[1] > from && p[1] < to), ...(to < y + h ? [[r, to] as [number, number]] : []),
+];
+/** Outline of its cut wall, `t` thick, for Kit.section. */
+export const vesselWall = (r: number, h: number, t: number, y: number, from = -Infinity, to = Infinity): Array<[number, number]> =>
+  [...dishedPiece(r, h, y, from, to), ...dishedPiece(r - t, h - 2 * t, y + t, from, to).reverse()];
+/** Ring that joins two halves of a vessel of radius r. */
+export const girth = (r: number, y: number, out = 0.06, h = 0.03, paint: Paint = 'steel'): Geo => put(revolve([[r, 0], [r + out, 0], [r + out, h], [r, h]], paint), 0, y);
+/** Outline of what lies in the dished bottom of that vessel, up to height `top`. */
+export const vesselFill = (r: number, top: number, y = 0): Array<[number, number]> => [...dishedEnd(r, y + r / 2, false).filter((q) => q[1] < top - 0.005), [r, top], [0, top]];
 /** The same lying down along x, centred on the origin. */
 export const lyingVessel = (r: number, length: number, paint: Paint): Geo => put(dishedVessel(r, length, paint), length / 2, 0, 0, 0, 0, Math.PI / 2);
 

@@ -1,25 +1,73 @@
 /** Gas cleaning section: condensate trap to carbon filter. Part keys match src/data/content/explain/cleaning.ts. */
 import type { Vec3 } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
-import { axialFan, box, casing, cyl, disc, dishedVessel, gauge, join, knob, ladder, legs, louvre, lyingVessel, manhole, mix, motor, plinth, put, repeat, revolve, rod, saddle, sightGlass, skid, skirt, transmitter, tube } from '../parts';
+import type { MediumId } from '../../data/media';
+import { roundCorners } from '../core/route';
+import { MAT, axialFan, bar, boltCircle, box, casing, cyl, disc, dishedPiece, dishedVessel, gauge, girth, join, knob, ladder, louvre, lyingVessel, manhole, mix, motor, plinth, polar, put, repeat, revolve, rod, saddle, sheet, sign, skid, skirt, transmitter, tube, vesselFill, vesselWall, wallRing, wrap } from '../parts';
 import type { Paint } from '../parts';
 import { Kit, SPIN } from './kit';
+import { stream } from './stream';
 import type { MachineBuilder } from './types';
 
 const CLEAN = MEDIA['clean-biogas'].colour as Paint;
 
+/** Pale tints of what passes through, for drops inside machines. */
+const tone = (m: MediumId, pale = 0.35): Paint => mix(MEDIA[m].colour as Paint, 'white', pale);
+/** Pad of fine wire inside a round vessel, with its weave on the cut faces. */
+function meshPad(k: Kit, r: number, y: number, h: number, up: Vec3): void {
+  const wire = Array.from({ length: Math.round(r / 0.055) }, (_, i) => 0.03 + i * 0.055).flatMap((x) => [-1, 1].map((s) => bar([x - (s * h) / 2.4, y + 0.01, 0], [x + (s * h) / 2.4, y + h - 0.01, 0], 0.016, 0.007, 'steelDark')));
+  k.add('demister', put(cyl(r, h, 'stainless'), 0, y), { role: 'inside', shell: true, explode: up });
+  const faces = k.section('demister', join(sheet([[0, y], [r, y], [r, y + h], [0, y + h]], 'stainless'), ...wire), { explode: up });
+  k.add('demister', put(wallRing(r + 0.012, 0.03, 0.05, 'steelDark'), 0, y - 0.03), { role: 'inside', shell: true, explode: up });
+  for (const m of faces) k.label('demister', [r * 0.7, y + h / 2, 0], m);
+}
+
+/** Wide upright vessel where the gas slows down and turns up; a U-shaped pipe with standing water keeps the gas from leaving by the drain. */
 export const condensateTrap: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
-  k.add('shell', join(plinth(1.3, 0.08, 1.3), legs(0.38, 0.55, 4, 'galvanised', 0.06)));
-  k.add('shell', put(dishedVessel(0.46, 1.42, 'vessel'), 0, 0.36), { shell: true });
-  k.add('shell', put(revolve([[0.46, 0], [0.5, 0], [0.5, 0.05], [0.46, 0.05]], 'steel'), 0, 1.45));
-  k.lead('inlet-nozzle', 'in', [[0, 0.6, -0.3]]);
-  k.lead('outlet-nozzle', 'out', [[0.3, 1.4, 0]]);
-  k.lead('drain-seal', 'drain', [[0, 0.25, 0], [0, 0.45, 0]]);
-  k.add('sight-glass', put(sightGlass(0.44, 0.65, 1.2), 0, 0, 0, 0, -0.8));
-  k.add('demister', put(cyl(0.43, 0.12, 'steel'), 0, 1.2), { role: 'inside' });
-  k.add('water-pool', put(cyl(0.42, 0.22, 'water'), 0, 0.48), { role: 'inside' });
-  return k.finish({ cutFacing: 0.8 });
+  const [r, y0, h, split, pool] = [0.46, 0.22, 1.53, 1.12, 0.42];
+  const cut = mix('vessel', 'white', 0.45);
+  const water = MEDIA.condensate.colour as Paint;
+  const top: Vec3 = [0, 1.25, 0];
+  k.add('shell', join(plinth(1.3, 0.08, 1.4), ...[0.55, 2.5, 3.9, 5.5].map((a) => join(bar(polar(a, r + 0.02, 0.08), polar(a, r + 0.02, 0.75), 0.07, 0.07, 'galvanised'), put(box(0.16, 0.02, 0.16, 'steel'), ...polar(a, r + 0.02, 0.08))))));
+  k.add('shell', join(revolve(dishedPiece(r, h, y0, 0, split), 'vessel', { crease: 0.9 }), girth(r, split - 0.035)), { shell: true });
+  k.add('shell', join(revolve(dishedPiece(r, h, y0, split), 'vessel', { crease: 0.9 }), girth(r, split + 0.005), put(boltCircle(r + 0.035, split + 0.035, 14, 0.012), 0, 0), wrap(put(sign(ctx.item.tag ?? '', 0.13, 'machineDark'), 0, 1.3), r + 0.012, 1.15)), { shell: true, explode: top });
+  k.section('shell', sheet(vesselWall(r, h, 0.03, y0, 0, split), cut));
+  k.section('shell', sheet(vesselWall(r, h, 0.03, y0, split), cut), { explode: top });
+  k.label('shell', [r - 0.01, 0.85, 0], k.edges('shell')[1]); k.label('shell', [r - 0.01, 0.85, 0], k.edges('shell')[0]);
+
+  k.lead('inlet-nozzle', 'in', [[0, 0.6, -0.36]]);
+  k.label('inlet-nozzle', [0, 0.62, -0.38]);
+  k.lead('outlet-nozzle', 'out', [[0.4, 1.4, 0]]);
+  k.label('outlet-nozzle', [0.5, 1.5, 0]);
+  k.explode('outlet-nozzle', top);
+  meshPad(k, r - 0.04, 1.16, 0.12, [0, 0.72, 0]);
+
+  k.add('water-pool', revolve(vesselFill(r - 0.035, pool, y0 + 0.03), water), { role: 'inside', shell: true });
+  k.section('water-pool', sheet(vesselFill(r - 0.035, pool, y0 + 0.03), mix(water, 'steelDark', 0.2)));
+  k.label('water-pool', [0.1, pool, -0.2]);
+  // Gauge: a glass tube beside the vessel, water in it as high as inside
+  const [gx, , gz] = polar(2.75, r, 0);
+  const g = polar(2.75, r + 0.1, 0);
+  k.add('sight-glass', join(...[0.36, 0.95].map((y) => join(rod([gx, y, gz], [g[0], y, g[2]], 0.016, 'steel', 6), put(box(0.05, 0.05, 0.05, 'brass'), g[0], y - 0.025, g[2]))), rod([g[0], 0.38, g[2]], [g[0], pool, g[2]], 0.018, 'water', 8)));
+  k.add('sight-glass', rod([g[0], 0.38, g[2]], [g[0], 0.94, g[2]], 0.025, 'white', 10), { material: MAT.glass });
+  k.label('sight-glass', [g[0], 0.7, g[2]]);
+  // Water seal. The loop is as deep as the gas pressure can push water, so it must rise above the pool by that much
+  const crest = pool + 0.2;
+  const loop: Vec3[] = [[0, y0 + 0.02, 0], [0, 0.13, 0], [-0.24, 0.13, 0], [-0.24, 0.13, 0.52], [-0.24, crest, 0.52], [0, crest, 0.52], [0, 0.25, 0.52], ctx.item.ports.drain!.pos];
+  k.lead('drain-seal', 'drain', [[0, 0.25, 0.54]]);
+  k.add('drain-seal', tube(roundCorners(loop, 0.05, 4), 0.03, 'white', { seg: 10 }), { material: MAT.glass });
+  k.add('drain-seal', join(tube(roundCorners(loop.slice(0, 5).concat([[-0.12, crest, 0.52]]), 0.05, 4), 0.02, 'water', { seg: 8 }), rod([-0.12, crest, 0.52], [-0.12, crest + 0.16, 0.52], 0.014, 'steel', 6)));
+  k.label('drain-seal', [-0.24, 0.4, 0.55]);
+  k.explode('drain-seal', [0, 0, 0.45]);
+
+  const gas = stream(k, 'inlet-nozzle', [ctx.item.ports.in!.pos, [0, 0.62, -0.12], [0, 1.5, 0.02], ctx.item.ports.out!.pos], { count: 46, size: 0.022, from: tone('raw-biogas', 0.2), to: tone('raw-biogas', 0.55), change: [0.35, 0.7], spread: 0.2, bend: 0.3 });
+  const fall = stream(k, 'water-pool', [[0, 0.72, -0.02], [0, pool, 0]], { count: 26, size: 0.014, from: tone('condensate', 0.1), spread: [0.36, 0.05, 0.36], pinch: false, long: 2, speed: 0.35 });
+  const drip = stream(k, 'demister', [[0, 1.12, 0], [0, pool, 0]], { count: 16, size: 0.012, from: tone('condensate', 0.1), spread: [0.38, 0.02, 0.38], pinch: false, long: 2, speed: 0.35 });
+  return k.finish({
+    cutFacing: 1.2, cutAngle: 2.4, labelAnchor: [0, 2, 0],
+    update: (f) => { const { rawGas, condensate } = f.sim.flows; gas(rawGas.fraction, f); fall(condensate.fraction, f); drip(condensate.fraction, f); },
+  });
 };
 
 /** Two-lobe gas blower: a thick housing with two figure-of-eight rotors. */

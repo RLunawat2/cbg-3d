@@ -23,6 +23,7 @@ import { Rig } from './nav';
 import { MAT } from './parts';
 import type { Geo } from './parts';
 import { isBuried, PipeSet } from './pipes';
+import { findSupports } from './core/supports';
 import { buildSite, INNER_TREES, SKY } from './site';
 import type { Site } from './site';
 
@@ -351,6 +352,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   const cameraAngle = (): number => Math.atan2(rig.camera.position.z - rig.target.z, rig.camera.position.x - rig.target.x);
   function leaveWalk(): void { if (rig.leaveWalk()) options.onMode?.('orbit'); }
 
+  const supports = findSupports(EQUIPMENT, CONNECTIONS);
   function flyTo(id: string): void {
     const b = boundsOf(id);
     if (!b) return;
@@ -370,6 +372,8 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const family = new Set([id, u?.item.parentId, ...(u ? (children.get(id) ?? []).map((c) => c.id) : [])]);
     const blockers = [...units.values()].filter((o) => !family.has(o.item.id) && !o.machine.enclosed && o.radius > 0.5).flatMap((o) => o.shapes);
     for (const [x, z] of INNER_TREES) blockers.push({ kind: 'cyl', x, y: 0, z, r: 2.6, h: 8 });
+    for (const p of supports.portals) for (const z of [p.z0, p.z1]) blockers.push({ kind: 'cyl', x: p.x, y: 0, z, r: 0.3, h: p.beams[p.beams.length - 1]! });
+    for (const p of supports.posts) if (p.top > 2) blockers.push({ kind: 'cyl', x: p.x, y: 0, z: p.z, r: 0.2, h: p.top });
     // A part on a big machine must not be hidden by that machine
     const parent = u?.item.parentId ? units.get(u.item.parentId) : undefined;
     const opened = u && u.cutTo > 0 ? u : parent && (parent.cutTo > 0 || u!.machine.enclosed) ? parent : undefined;

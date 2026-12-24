@@ -94,9 +94,8 @@ export class Kit {
   /** Show what a wall is made of, or how full a tank is: the same flat piece (see sheet()) on both cut faces. */
   section(key: string, geo: Geo, o: AddOptions = {}): THREE.Mesh[] {
     return this.edges(key).map((to, i) => {
-      const m = this.add(key, geo, { role: 'inside', material: MAT.shell, to, ...o });
-      m.position.z += i ? -0.012 : 0.012; // just proud of the sliced edge, or the two would flicker
-      return m;
+      const [x, y, z] = o.at ?? [0, 0, 0];
+      return this.add(key, geo, { role: 'inside', material: MAT.shell, to, ...o, at: [x, y, z + (i ? -0.012 : 0.012)] }); // just proud of the sliced edge, or the two would flicker
     });
   }
   /** Where the name of a part points when the machine is open. Without this it is the top of the part. Give several to use the first one in sight. */
