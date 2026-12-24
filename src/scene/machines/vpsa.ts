@@ -9,13 +9,11 @@ import {
   MAT, box, chance, colourOf, controlValve, cyl, disc, dishedCut, dishedVessel, drop, follower, gauge, isHigh, join, manhole, mix, pipeRadius, pipeRun, place, plinth, polar, put, repeat, revolve, rod, sheet, sign, transmitter, wrap,
 } from '../parts';
 import type { Geo, Paint } from '../parts';
-import { CARBON_DIOXIDE, medium, METHANE, spread, streams } from './gas';
+import { ATM, beadFace, CARBON_DIOXIDE, clamp, dialAngle, medium, METHANE, pressureDial, spread, streams } from './gas';
 import type { Stream } from './gas';
 import { Kit } from './kit';
 import type { MachineBuilder } from './types';
 
-const clamp = (x: number, lo = 0, hi = 1): number => Math.min(hi, Math.max(lo, x));
-const ATM = 1.013;
 
 /** How high the beads are full, 0 to 1 of the bed. The engine gives how much they hold; seen from outside that is a border that climbs and sinks. */
 export function frontOf(sim: Sim, i: number): number {
@@ -26,11 +24,6 @@ export function frontOf(sim: Sim, i: number): number {
   return clamp(Math.max((v.loading - empty) / Math.max(0.01, most - empty), sim.state.bedResidual[i]!));
 }
 
-/** Dial from -1 to 7 bar(g); the part below zero, vacuum, is marked in the colour of carbon dioxide. */
-const NEEDLE = (barA: number): number => 1.2 - (2.4 * clamp(barA - ATM + 1, 0, 8)) / 8;
-const dial = (r: number): Geo => join(gauge(r, 0.02).body, put(revolve([[r * 0.68, 0.016], [r * 0.86, 0.016]].reverse() as Array<[number, number]>, 'steelDark', { from: -1.2 - Math.PI / 2, sweep: 2.4 }), 0, 0, 0, Math.PI / 2),
-  put(revolve([[r * 0.66, 0.018], [r * 0.88, 0.018]].reverse() as Array<[number, number]>, CARBON_DIOXIDE, { from: -1.2 - Math.PI / 2, sweep: 0.3 }), 0, 0, 0, Math.PI / 2));
-
 export const vpsaVessel: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
   const high = isHigh();
@@ -40,7 +33,7 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
   const [bottom, top] = [ctx.item.ports.bottom!.pos[1], ctx.item.ports.top!.pos[1]];
   const wall = 0.035;
 
-  k.add('support-legs', join(cyl(0.62, 0.08, 'plinth'), ...[0, 1, 2, 3].map((i) => { const a = (i * Math.PI) / 2 + Math.PI / 4; return join(put(box(0.09, 0.62, 0.09, 'galvanised'), 0.43 * Math.cos(a), 0.08, 0.43 * Math.sin(a), 0, -a), put(box(0.2, 0.02, 0.2, 'steel'), 0.43 * Math.cos(a), 0.08, 0.43 * Math.sin(a), 0, -a)); })));
+  k.add('support-legs', join(cyl(0.62, 0.08, 'plinth'), ...[0, 1, 2, 3].map((i) => { const a = (i * Math.PI) / 2 + Math.PI / 4; return join(put(box(0.09, 0.47, 0.09, 'galvanised'), 0.43 * Math.cos(a), 0.08, 0.43 * Math.sin(a), 0, -a), put(box(0.2, 0.02, 0.2, 'steel'), 0.43 * Math.cos(a), 0.08, 0.43 * Math.sin(a), 0, -a)); })));
   // ---- steel vessel with welds, hatches, letter, and on two sides a board that shows how high the beads are full
   const board = (a: number): Geo => put(join(box(0.24, y1 - y0 + 0.08, 0.02, 'steelDark'), put(box(0.17, y1 - y0, 0.02, METHANE), 0, 0.04, 0.006)), (r + 0.035) * Math.cos(a), y0 - 0.04, (r + 0.035) * Math.sin(a), 0, Math.PI / 2 - a);
   const sides = [1.02, -Math.PI / 2] as const;
@@ -68,15 +61,7 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
   k.section('bed', sheet([[0, y0], [r - wall, y0], [r - wall, y1], [0, y1]], mix('beads', 'steelDark', 0.35)));
   k.label('bed', [r * 0.55, (y0 + y1) / 2, 0], k.edges('bed')[0]);
   k.label('bed', [0, 2, r - wall]); k.label('bed', [0, 2, -r + wall]);
-  // Beads on the cut faces, drawn much larger than the real ones of about 2 mm
-  const size = high ? 0.031 : 0.05;
-  const spots: Array<readonly [number, number]> = [];
-  for (let row = 0, y = y0 + size; y < y1 - size * 0.6; row++, y += size * 1.72) for (let x = size * (row % 2 ? 2 : 1); x < r - wall - size * 0.7; x += size * 2) spots.push([x, y]);
-  const beads = k.edges('bed').map((to, e) => {
-    const m = k.add('bed', put(revolve([[1, 0], [0.74, 0.62], [0, 0.95]], 'white', { seg: high ? 8 : 6, crease: 2 }), 0, 0, 0, e ? -Math.PI / 2 : Math.PI / 2), { role: 'inside', material: MAT.shell, to, count: spots.length }) as THREE.InstancedMesh;
-    spots.forEach(([x, y], i) => { place(m, i, x, y, e ? -0.014 : 0.014, size); m.setColorAt(i, colourOf('beads')); });
-    return m;
-  });
+  const beads = k.edges('bed').map((to, e) => beadFace(k, 'bed', 0, r - wall, y0, y1, ['beads', full], { to, z: e ? -0.014 : 0.014, back: !!e }));
 
   // ---- pipes: a spreader at the bottom, a collector at the top
   const nozzleIn = (key: string, port: string, y: number, dir: 1 | -1) => {
@@ -90,7 +75,7 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
 
   // ---- gauge on the crown with a dial on both sides
   const [gy, gr] = [foot + tall + 0.24, 0.17];
-  k.add('pressure-gauge', join(rod([0, foot + tall - 0.02, 0], [0, gy - gr, 0], 0.02, 'steel'), put(cyl(0.05, 0.03, 'steelDark'), 0, foot + tall - 0.01), put(dial(gr), 0, gy, 0.03), put(dial(gr), 0, gy, -0.03, 0, Math.PI)));
+  k.add('pressure-gauge', join(rod([0, foot + tall - 0.02, 0], [0, gy - gr, 0], 0.02, 'steel'), put(cyl(0.05, 0.03, 'steelDark'), 0, foot + tall - 0.01), put(pressureDial(gr), 0, gy, 0.03), put(pressureDial(gr), 0, gy, -0.03, 0, Math.PI)));
   const needles = [0, Math.PI].map((ry) => { const n = k.add('pressure-gauge', gauge(gr).needle, { role: 'moving', at: [0, gy, ry ? -0.03 : 0.03] }); n.rotation.order = 'YXZ'; n.rotation.y = ry; return n; });
   k.label('pressure-gauge', [0, gy + gr, 0]);
   k.explode('pressure-gauge', [0, 3.9, 0]);
@@ -119,7 +104,7 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
       const front = toFront(frontOf(sim, index), dt);
       const y = y0 + front * (y1 - y0);
       fills.scale.y = Math.max(0.001, front);
-      for (const n of needles) n.rotation.z = NEEDLE(v.pressure);
+      for (const n of needles) n.rotation.z = dialAngle(v.pressure);
       if (!f.inside) return;
       loaded.scale.y = Math.max(0.001, y - y0);
       const [up, out, back] = [toUp(v.valves.feed ? sim.flows.upgradingGas.fraction : 0, dt), toOut(v.valves.blowdown ? 1 : v.valves.vacuum ? 1 - 0.75 * v.stepProgress : 0, dt) * Math.min(1, sim.flows.offGas.fraction), toBack(v.valves.repressurise ? sim.flows.productGas.fraction : 0, dt)];
@@ -133,11 +118,7 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
       });
       if (Math.abs(front - painted) > 0.002) {
         painted = front;
-        const [fresh, taken] = [colourOf('beads'), colourOf(full)];
-        for (const m of beads) {
-          spots.forEach(([, by], i) => m.setColorAt(i, colour.copy(fresh).lerp(taken, front > 0.96 ? 1 : front < 0.02 ? 0 : clamp(0.5 + (y - by) / 0.22))));
-          m.instanceColor!.needsUpdate = true;
-        }
+        for (const paint of beads) paint((by) => (front > 0.96 ? 1 : front < 0.02 ? 0 : 0.5 + (y - by) / 0.22));
       }
       dots.forEach((m, e) => {
         const z = e ? -0.06 : 0.06;
@@ -295,10 +276,9 @@ export const vpsaPressureMeter: MachineBuilder = (ctx) => {
   k.add('pressure-tap', join(rod([0, Y.product - ctx.item.position[1], 0], [0, 0.16, 0], 0.022, 'stainless'), put(disc(0.035, 0.1, 'brass'), -0.05, 0.06), put(box(0.09, 0.012, 0.02, 'safety'), 0.02, 0.1), put(box(0.2, 0.02, 0.2, 'steel'), 0, 0)));
   k.add('sensor-head', put(revolve([[0, 0], [0.075, 0], [0.09, 0.02], [0.09, 0.05], [0.075, 0.07], [0, 0.07]], 'brass'), 0, 0.16));
   k.add('display', put(transmitter(0.3, 'machine'), 0, 0.22));
-  const g = dial(0.1);
-  k.add('display', put(g, 0.2, 0.32, 0)); k.add('display', rod([0, 0.19, 0], [0.2, 0.22, 0], 0.012, 'steel', 6));
+  k.add('display', put(pressureDial(0.1), 0.2, 0.32, 0)); k.add('display', rod([0, 0.19, 0], [0.2, 0.22, 0], 0.012, 'steel', 6));
   const needle = k.add('display', gauge(0.1).needle, { role: 'moving', at: [0.2, 0.32, 0] });
   k.explode('display', [0, 0.45, 0]); k.explode('sensor-head', [0, 0.2, 0]);
   k.label('pressure-tap', [0, 0.06, 0.03]); k.label('sensor-head', [0, 0.2, 0.09]); k.label('display', [0, 0.5, 0.05]);
-  return k.finish({ labelAnchor: [0, 0.8, 0], update: (f) => { needle.rotation.z = NEEDLE(f.sim.flows.upgradingGas.fraction > 0.004 ? f.sim.controls.vpsaPressure + ATM : ATM); } });
+  return k.finish({ labelAnchor: [0, 0.8, 0], update: (f) => { needle.rotation.z = dialAngle(f.sim.flows.upgradingGas.fraction > 0.004 ? f.sim.controls.vpsaPressure + ATM : ATM); } });
 };

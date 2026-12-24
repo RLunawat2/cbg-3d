@@ -23,7 +23,7 @@ export const dispatch: ExplanationSet = {
       'Gas from the buffer tank enters one of two towers filled with drying beads.',
       'Water vapour sticks to the beads, and methane passes by.',
       `The gas leaves with only about ${d('cbgMoisture')} milligrams of water per cubic metre and flows on to the gas analyser.`,
-      'Before the beads are full, valves switch the gas over to the other tower.',
+      `Before the beads are full, after about ${d('dryerTurn')} hours, valves switch the gas over to the other tower.`,
       'The first tower is warmed, so that its beads give up their water. Then it cools and waits for its next turn.',
     ],
     parts: [

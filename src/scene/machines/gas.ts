@@ -1,19 +1,30 @@
 /** Gas looks the same in every machine: dots in two colours, one for each gas, and collars that run along the pipes. */
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import type { Vec3 } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
 import { newSample, RoutePath, roundCorners } from '../core/route';
 import { markerStep } from '../flow';
-import { colourOf, follower, mix, pipeRadius, place, revolve } from '../parts';
-import type { Paint } from '../parts';
+import { colourOf, follower, gauge, isHigh, join, MAT, mix, pipeRadius, place, put, revolve } from '../parts';
+import type { Geo, Paint } from '../parts';
 import type { Kit } from './kit';
 
+export const clamp = (x: number, lo = 0, hi = 1): number => Math.min(hi, Math.max(lo, x));
+/** Pressure of the outside air, bar */
+export const ATM = 1.013;
 export const medium = (m: keyof typeof MEDIA): Paint => MEDIA[m].colour as Paint;
 /** Methane has the green of the product and carbon dioxide the purple of the off-gas, everywhere */
 export const METHANE = mix(medium('biomethane'), 'white', 0.32);
 export const CARBON_DIOXIDE = mix(medium('off-gas'), 'white', 0.22);
 /** Evenly spread 0..1, so that any share of the dots can be given the second colour */
 export const spread = (i: number): number => (i * 0.618034 + 0.31) % 1;
+
+/** Dial from -1 to 7 bar(g), facing +z; the part below zero, vacuum, is marked in the colour of carbon dioxide. */
+export function pressureDial(r: number): Geo {
+  const arc = (r0: number, r1: number, z: number, paint: Paint, sweep: number): Geo => put(revolve([[r * r1, z], [r * r0, z]], paint, { from: -1.2 - Math.PI / 2, sweep }), 0, 0, 0, Math.PI / 2);
+  return join(gauge(r, 0.02).body, arc(0.68, 0.86, 0.016, 'steelDark', 2.4), arc(0.66, 0.88, 0.018, CARBON_DIOXIDE, 0.3));
+}
+/** Turn of its needle for a pressure in bar(a) */
+export const dialAngle = (barA: number): number => 1.2 - (2.4 * clamp(barA - ATM + 1, 0, 8)) / 8;
 
 export interface Stream { readonly points: readonly Vec3[]; readonly dn: number; readonly paint: Paint }
 /**
@@ -48,5 +59,22 @@ export function streams(k: Kit, key: string, list: readonly Stream[], every = 0.
       }
     });
     m.instanceMatrix.needsUpdate = true;
+  };
+}
+
+/**
+ * Beads on a cut face, drawn much larger than the real ones of about 2 mm, in the x-y plane at height z of `to` (or of the part). Seen from +z, or
+ * from -z with `back`. The returned function colours them by height: 0 = first paint, 1 = second.
+ */
+export function beadFace(k: Kit, key: string, x0: number, x1: number, y0: number, y1: number, paints: readonly [Paint, Paint], o: { to?: THREE.Object3D; z?: number; back?: boolean } = {}): (t: (y: number) => number, second?: Paint) => void {
+  const size = isHigh() ? 0.031 : 0.05;
+  const spots: Array<readonly [number, number]> = [];
+  for (let row = 0, y = y0 + size; y < y1 - size * 0.6; row++, y += size * 1.72) for (let x = x0 + size * (row % 2 ? 2 : 1); x < x1 - size * 0.7; x += size * 2) spots.push([x, y]);
+  const m = k.add(key, put(revolve([[1, 0], [0.74, 0.62], [0, 0.95]], 'white', { seg: isHigh() ? 8 : 6, crease: 2 }), 0, 0, 0, o.back ? -Math.PI / 2 : Math.PI / 2), { role: 'inside', material: MAT.shell, count: spots.length, ...(o.to ? { to: o.to } : {}) }) as THREE.InstancedMesh;
+  spots.forEach(([x, y], i) => { place(m, i, x, y, o.z ?? 0, size); m.setColorAt(i, colourOf(paints[0])); });
+  const colour = new THREE.Color();
+  return (t, second = paints[1]) => {
+    spots.forEach(([, y], i) => m.setColorAt(i, colour.copy(colourOf(paints[0])).lerp(colourOf(second), clamp(t(y)))));
+    m.instanceColor!.needsUpdate = true;
   };
 }

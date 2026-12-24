@@ -10,6 +10,7 @@ import * as digestion from './digestion';
 import * as dispatch from './dispatch';
 import * as feed from './feed';
 import * as fitted from './fitted';
+import * as hp from './hpCompressor';
 import * as inline from './inline';
 import * as safety from './safety';
 import type { BuildContext, Machine, MachineBuilder } from './types';
@@ -23,7 +24,7 @@ export const BUILDERS_BY_ID: Readonly<Record<string, MachineBuilder>> = {
   'fire-water-tank': safety.fireWaterTank, 'condensate-pit': cleaning.condensatePit, 'mixing-agitator': feed.mixingAgitator,
   'feed-pump': feed.feedPump, 'digestate-pump': digestate.digestatePump, 'recycle-pump': digestate.recyclePump, 'fire-pump': safety.firePump,
   'air-dosing-blower': digestion.airDosingBlower, 'biogas-blower': cleaning.biogasBlower,
-  'feed-compressor': upgrading.feedCompressor, 'hp-compressor': dispatch.hpCompressor, 'instrument-air-compressor': upgrading.instrumentAirCompressor,
+  'feed-compressor': upgrading.feedCompressor, 'hp-compressor': hp.hpCompressor, 'instrument-air-compressor': upgrading.instrumentAirCompressor,
   'feed-tractor': feed.feedTractor, 'cascade-truck': dispatch.cascadeTruck, 'electrical-panel': safety.electricalPanel, 'esd-panel': safety.esdPanel,
   'pt-vpsa': vpsa.vpsaPressureMeter,
 };
@@ -32,7 +33,7 @@ export const BUILDERS_BY_TYPE: Partial<Record<EquipmentType, MachineBuilder>> = 
   digester: tanks.digester, agitator: tanks.agitator, 'heating-coil': tanks.heatingCoil, boiler: digestion.boiler, pump: digestion.smallPump, 'gas-holder': digestion.gasHolder,
   scrubber: cleaning.scrubber, 'heat-exchanger': cleaning.gasCooler, chiller: cleaning.chiller, filter: cleaning.carbonFilter,
   'vpsa-vessel': vpsa.vpsaVessel, 'valve-skid': vpsa.vpsaValveSkid, 'vacuum-pump': upgrading.vacuumPump, stack: upgrading.offgasStack,
-  dryer: dispatch.gasDryer, analyser: dispatch.gasAnalyser, intercooler: dispatch.hpIntercoolers, cascade: dispatch.cascade, 'filling-point': dispatch.fillingPoint,
+  dryer: dispatch.gasDryer, analyser: dispatch.gasAnalyser, intercooler: hp.hpIntercoolers, cascade: dispatch.cascade, 'filling-point': dispatch.fillingPoint,
   separator: digestate.separator, store: digestate.solidsStore, 'loading-point': digestate.digestateLoading,
   flare: safety.flare, building: safety.controlRoom, hydrant: safety.hydrant, 'gas-detector': safety.gasDetector, estop: safety.stopButton,
   'valve-isolation': inline.valve, 'valve-control': inline.valve, 'valve-check': inline.valve, 'valve-shutdown': inline.valve, 'valve-relief': inline.safetyValve,

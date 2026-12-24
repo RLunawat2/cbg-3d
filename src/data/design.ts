@@ -103,6 +103,7 @@ export const DESIGN = {
   cascadeWaterVolume: c('P-09', 3000, 'litres'),
   cbgDensityAtFill: c('P-10', 0.195, 'kg/litre'),
   cbgMoisture: c('P-11', 5, 'mg/m3'),
+  dryerTurn: c('P-12', 8, 'h'),
 
   // Digestate
   separatorCapture: c('S-01', 0.55, 'fraction of TS'),
