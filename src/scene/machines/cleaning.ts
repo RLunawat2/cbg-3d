@@ -5,8 +5,8 @@ import type { Vec3 } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
 import type { MediumId } from '../../data/media';
 import { roundCorners } from '../core/route';
-import { MAT, axialFan, bar, boltCircle, box, casing, chance, colourOf, cyl, disc, dishedPiece, dishedVessel, drop, follower, gauge, girth, isHigh, join, knob, ladder, louvre, lyingVessel, manhole, mix, motor, place, plinth, polar, prism, put, repeat, revolve, rod, saddle, shade, sheet, sign, skid, skirt, transmitter, tube, vesselFill, vesselWall, wallRing, wrap } from '../parts';
-import type { Paint } from '../parts';
+import { MAT, axialFan, ball, bar, boltCircle, box, casing, chance, colourOf, cyl, disc, dishedPiece, drop, follower, gauge, girth, isHigh, join, ladder, lyingVessel, manhole, mix, motor, place, plinth, polar, prism, put, revolve, rod, saddle, shade, sheet, sign, skid, skirt, tube, vesselFill, vesselWall, wallRing, wrap } from '../parts';
+import type { Geo, Paint } from '../parts';
 import { markerStep } from '../flow';
 import { Kit, SPIN } from './kit';
 import { puffs, stream } from './stream';
@@ -405,32 +405,126 @@ export const chiller: MachineBuilder = (ctx) => {
   });
 };
 
+/** Water from two drains collects here until the float starts the pump. Half of the cover is a clear pane, so the water can be seen. */
 export const condensatePit: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
-  k.add('walls', join(put(box(1.6, 0.52, 0.16, 'concrete'), 0, 0, 0.72), put(box(1.6, 0.52, 0.16, 'concrete'), 0, 0, -0.72), put(box(0.16, 0.52, 1.6, 'concrete'), 0.72, 0), put(box(0.16, 0.52, 1.6, 'concrete'), -0.72, 0), put(box(1.4, 0.04, 1.4, 'water'), 0, 0.2)));
-  k.add('cover', join(put(box(1.5, 0.05, 1.5, 'steel'), 0, 0.52), put(box(0.6, 0.03, 0.6, 'steelDark'), 0.3, 0.57, 0.3), put(box(0.16, 0.03, 0.03, 'safety'), 0.3, 0.6, 0.3)), { explode: [0, 1, 0] });
-  k.nozzles('inlet-pipes', 0.2);
-  k.add('sump-pump', join(put(cyl(0.12, 0.3, 'machineDark'), -0.2, 0.2, -0.2), put(transmitter(0.35), -0.45, 0.57, -0.45)));
-  return k.finish({ labelAnchor: [0, 1, 0] });
+  const water = MEDIA.condensate.colour as Paint;
+  k.add('walls', join(...[0, 1, 2, 3].map((i) => put(box(i % 2 ? 1.6 : 1.28, 0.5, 0.16, 'concrete'), 0, 0, 0.72).rotateY((i * Math.PI) / 2)), box(1.4, 0.06, 1.4, 'concreteDark')));
+  k.add('cover', join(...[0, 1, 2, 3].map((i) => put(box(1.5, 0.04, 0.09, 'steelDark'), 0, 0.5, 0.7).rotateY((i * Math.PI) / 2)), put(box(0.09, 0.04, 1.4, 'steelDark'), -0.15, 0.5), put(box(0.55, 0.035, 1.4, 'steel'), -0.45, 0.5), rod([-0.62, 0.56, 0.4], [-0.62, 0.56, 0.6], 0.012, 'safety', 6), put(sign(ctx.item.tag ?? '', 0.11, 'steelDark'), -0.45, 0.545, 0.1, -Math.PI / 2)));
+  k.add('cover', put(box(0.8, 0.02, 1.32, 'white'), 0.29, 0.515), { material: MAT.glass });
+  k.lead('inlet-pipes', 'in1', [[-0.52, 0.25, 0]]);
+  k.lead('inlet-pipes', 'in2', [[0.52, 0.25, 0]]);
+  k.lead('sump-pump', 'out', [[0, 0.4, -0.25], [0.1, 0.4, -0.25], [0.1, 0.3, -0.25]]);
+  k.add('sump-pump', join(put(cyl(0.12, 0.03, 'steelDark'), 0.1, 0.06, -0.25), put(cyl(0.1, 0.2, 'machine'), 0.1, 0.09, -0.25), put(cyl(0.07, 0.04, 'machineDark'), 0.1, 0.29, -0.25), tube([[0.06, 0.32, -0.25], [0, 0.42, -0.3], [-0.2, 0.46, -0.4]], 0.012, 'rubber', { seg: 5 })));
+  const pool = k.add('water', put(box(1.28, 0.02, 1.28, water), 0, -0.02), { role: 'moving', at: [0, 0.2, 0] });
+  // Float on a short arm from a post: it lifts with the water
+  k.add('float-switch', rod([0.42, 0.06, -0.35], [0.42, 0.47, -0.35], 0.014, 'steel', 6));
+  const arm = k.add('float-switch', join(rod([0, 0, 0], [0, 0, 0.36], 0.009, 'steel', 6), put(ball(0.07, 'safety'), 0, 0, 0.4)), { role: 'moving', at: [0.42, 0.3, -0.35] });
+  let [level, emptying] = [0.2, false];
+  return k.finish({
+    labelAnchor: [0, 1, 0],
+    update: (f) => {
+      const { fraction } = f.sim.flows.condensate;
+      // The float starts the pump at the top mark and stops it at the bottom one
+      if (level > 0.33) emptying = true; else if (level < 0.13) emptying = false;
+      level += f.dt * (emptying ? -0.03 : 0.012 * Math.min(1, fraction));
+      pool.position.y = level;
+      arm.rotation.x = Math.asin((0.3 - level) / 0.42);
+    },
+  });
 };
 
-/** Two carbon beds, one after the other, on one frame. */
+/** Two carbon beds, one after the other, on one frame. Used-up carbon turns pale from the top of the first bed to the bottom of the second. */
 export const carbonFilter: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
-  const [r, xs] = [0.62, [-0.78, 0.78]];
-  k.add('shell', join(plinth(3.5, 0.1, 1.7), ...xs.map((x) => put(skirt(r * 0.95, 0.75, 'machineDark'), x, 0.1))));
+  const [r, y0, h, low, high, neck] = [0.62, 0.6, 2.35, 1.15, 2.3, 2.42]; // the bed lies between low and high
+  const xs = [-0.78, 0.78] as const;
+  const up: Vec3 = [0, 2.5, 0];
+  const cut = mix('vessel', 'white', 0.45);
+  const both = (half: Array<[number, number]>, paint: Paint) => join(sheet(half, paint), sheet(half.map(([x, y]): [number, number] => [-x, y]).reverse(), paint));
+  const slab = (w: number, a: number, b: number, paint: Paint) => sheet([[-w, a], [w, a], [w, b], [-w, b]], paint);
+  k.add('shell', plinth(3.5, 0.1, 1.7));
   for (const x of xs) {
-    k.add('shell', put(dishedVessel(r, 2.35, 'vessel'), x, 0.6), { shell: true });
-    k.add('shell', join(...[1.1, 2.45].map((y) => put(revolve([[r, 0], [r + 0.03, 0], [r + 0.03, 0.06], [r, 0.06]], 'vesselBand'), x, y))), { shell: true });
-    k.add('bed', put(cyl(r - 0.04, 1.2, 'carbon'), x, 1.15), { role: 'inside' });
-    k.add('support-grid', put(cyl(r - 0.03, 0.05, 'steel'), x, 1.08), { role: 'inside' });
-    k.add('gas-distributor', put(cyl(0.3, 0.05, 'stainless'), x, 2.6), { role: 'inside' });
-    k.add('emptying-hatch', manhole(0.17, [x, 1.25, r - 0.05], [0, 0, 1]));
-    k.add('fill-hatch', manhole(0.17, [x + 0.28, 2.72, 0.1], [0.3, 1, 0.1]), { explode: [0, 0.6, 0] });
+    k.add('shell', put(join(skirt(r * 0.95, 0.75, 'machineDark'), revolve(dishedPiece(r, h, y0 - 0.1, 0, neck - 0.1), 'vessel', { crease: 0.9 }), girth(r, 1, 0.03, 0.06, 'vesselBand'), girth(r, neck - 0.145)), x, 0.1), { shell: true });
+    k.add('shell', put(join(revolve(dishedPiece(r, h, y0, neck), 'vessel', { crease: 0.9 }), girth(r, neck + 0.005), put(boltCircle(r + 0.035, neck + 0.035, 16, 0.013), 0, 0)), x), { shell: true, explode: up });
+    k.add('fill-hatch', manhole(0.15, [x + (x > 0 ? 0.3 : -0.3), 2.8, -0.16], [x > 0 ? 0.35 : -0.35, 1, -0.2]), { explode: [0, 3.1, 0] });
+    k.add('emptying-hatch', manhole(0.16, [x + Math.sign(x) * (r - 0.05) * Math.cos(0.5), low + 0.16, -(r - 0.05) * Math.sin(0.5)], [Math.sign(x) * Math.cos(0.5), 0, -Math.sin(0.5)]), { explode: [Math.sign(x) * 0.4, 0, -0.2] });
+    k.add('support-grid', join(put(wallRing(r - 0.03, 0.05, 0.05, 'steel'), x, low - 0.055), ...Array.from({ length: 8 }, (_, i) => { const q = -(i * (r - 0.08)) / 8; const w = Math.sqrt((r - 0.06) ** 2 - q * q); return bar([x - w, low - 0.03, q], [x + w, low - 0.03, q], 0.022, 0.045, 'steel'); })), { role: 'inside', shell: true, explode: [0, 1.2, 0] });
+    k.add('gas-distributor', put(join(cyl(0.44, 0.025, 'stainless'), ...[-0.3, 0, 0.3].map((q) => rod([q, 0, 0], [q, 0.2, 0], 0.012, 'steel', 6))), x, 2.5), { role: 'inside', shell: true, explode: [0, 2.05, 0] });
   }
-  k.lead('inlet-nozzle', 'in', [[-0.78, 3.2, 0], [-0.78, 2.9, 0]], CLEAN);
-  // From the bottom of the first bed up to the top of the second
-  k.add('shell', tube([[-0.78, 0.62, 0], [-0.78, 0.42, 0], [-0.7, 0.36, 0], [-0.1, 0.36, 0], [0, 0.46, 0], [0, 3.1, 0], [0.1, 3.2, 0], [0.7, 3.2, 0], [0.78, 3.1, 0], [0.78, 2.9, 0]], 0.08, CLEAN));
-  k.lead('outlet-nozzle', 'out', [[0.78, 0.5, 0], [0.78, 0.7, 0]], CLEAN);
-  return k.finish({ cutFacing: Math.PI / 2, cutAngle: 2.2, cutCentre: [0, 0, -0.35], labelAnchor: [0, 3.8, 0] });
+  k.add('shell', put(sign(ctx.item.tag ?? '', 0.17, 'machineDark'), -0.78, 1.75, r + 0.01), { shell: true });
+  k.section('shell', put(join(both(vesselWall(r, h, 0.03, y0, 0, neck), cut), both([[r * 0.88, 0.13], [r * 0.95, 0.13], [r * 0.95, 0.75], [r * 0.88, 0.75]], 'machineDark')), 0.78));
+  k.section('shell', put(both(vesselWall(r, h, 0.03, y0, neck), cut), 0.78), { explode: up });
+  for (const e of k.edges('shell')) k.label('shell', [0.78 + r - 0.01, 1.9, 0], e);
+  for (const m of k.section('support-grid', put(join(slab(r - 0.04, low - 0.055, low - 0.03, 'steelDark'), ...Array.from({ length: 13 }, (_, i) => put(box(0.03, 0.03, 0.02, 'steel'), (i - 6) * 0.09, low - 0.03))), 0.78), { explode: [0, 1.2, 0] })) k.label('support-grid', [1.1, low - 0.03, 0], m);
+  // Holes show as dark dots along the edge of the plate
+  for (const m of k.section('gas-distributor', put(join(slab(0.44, 2.5, 2.53, 'stainless'), ...Array.from({ length: 9 }, (_, i) => put(box(0.035, 0.03, 0.012, 'steelDark'), (i - 4) * 0.095, 2.5))), 0.78), { explode: [0, 2.05, 0] })) k.label('gas-distributor', [0.95, 2.515, 0], m);
+  for (const x of xs) { k.label('emptying-hatch', [x + Math.sign(x) * 0.62, low + 0.2, -0.28]); k.label('fill-hatch', [x + Math.sign(x) * 0.36, 2.96, -0.16], k.part('fill-hatch').children[x > 0 ? 1 : 0]); }
+
+  const pipe = CLEAN;
+  k.lead('inlet-nozzle', 'in', [[-0.78, 3.2, 0], [-0.78, 2.9, 0]], pipe);
+  k.label('inlet-nozzle', [-1.2, 3.28, 0.02]);
+  k.explode('inlet-nozzle', up);
+  // From the bottom of the first bed up to the top of the second, with a small tap for a sample half way
+  k.add('crossover', join(tube(roundCorners([[-0.78, 0.68, 0], [-0.78, 0.36, 0], [0, 0.36, 0], [0, 3.2, 0], [0.78, 3.2, 0], [0.78, 2.9, 0]], 0.2, 5), 0.08, pipe), rod([0, 1.4, 0.06], [0, 1.4, 0.2], 0.018, 'steel', 6), put(box(0.09, 0.02, 0.025, 'safety'), 0, 1.42, 0.17)), { explode: [0, 0, -1.2] });
+  k.lead('outlet-nozzle', 'out', [[0.78, 0.5, 0], [0.78, 0.68, 0]], pipe);
+  k.label('outlet-nozzle', [1.35, 0.58, 0.03]);
+
+  // Each bed is drawn full of used carbon, with the fresh part a hair in front of it, so only heights change
+  const used = mix('beads', 'carbon', 0.15);
+  const depth = high - low;
+  const w = r - 0.035;
+  const GRAINS = isHigh() ? 260 : 100;
+  const [dark, pale] = [colourOf(mix('carbon', 'white', 0.18)), colourOf(mix('beads', 'white', 0.25))];
+  const beds = xs.map((x, i) => {
+    // The first cut face is the east one
+    const o = { role: 'inside', material: MAT.shell, to: k.edges('bed')[1 - i]!, explode: [0, 1.4, 0] } as const;
+    const z = i ? 1 : -1;
+    const face = (out: number, geo: Geo) => k.add('bed', put(geo, 0.78), { ...o, at: [0, low, z * out] });
+    const lump = (paint: Paint, q: number) => k.add('bed', put(cyl(q, 1, paint), x), { role: 'inside', shell: true, at: [0, low, 0], explode: [0, 1.4, 0] });
+    const old = [face(0.01, slab(w, 0, 1, used)), lump(used, w)];
+    const good = [face(0.014, join(slab(w, 0, 0.88, 'carbon'), shade(slab(w, 0.88, 1, 'carbon'), 'carbon', used, (_x, y) => (y - 0.88) / 0.12))), lump('carbon', w + 0.002)];
+    const grains = k.add('bed', ball(1, 'white', 6), { ...o, material: MAT.solid, at: [0, low, z * 0.016], count: GRAINS }) as THREE.InstancedMesh;
+    k.label('bed', [0.78 + (i ? 0.3 : -0.3), 0.55, 0], old[0]);
+    return { old, good, grains };
+  });
+
+  const [clean, foul] = [tone('clean-biogas', 0.35), tone('raw-biogas', 0.1)];
+  // Where along its way through each vessel the gas gets rid of its H2S
+  const washed: Array<[number, number]> = [[0, 1], [0, 1]];
+  const drops = { count: 60, size: 0.026, from: foul, to: clean, spread: [0.48, 0.05, 0.4] as Vec3, bend: 0.25, speed: 0.45 };
+  const ways = xs.map((x): Vec3[] => [[x, 2.95, 0.1], [x, 0.7, 0.1]]);
+  const gas = ways.map((way, i) => stream(k, i ? 'outlet-nozzle' : 'inlet-nozzle', way, { ...drops, change: washed[i]! }));
+  const [toUsed, toFull] = [follower(1.2), follower(2)];
+  return k.finish({
+    cutFacing: Math.PI / 2, cutAngle: 3.1, labelAnchor: [0, 3.8, 0],
+    update: (f) => {
+      if (!f.inside) return;
+      const { state, readings, flows } = f.sim;
+      // During a change the old carbon runs out first, then fresh carbon goes in
+      const left = state.carbonChange / 3;
+      const top = depth * Math.max(0.01, toFull(left > 0 ? Math.abs(2 * left - 1) : 1, f.dt));
+      const share = toUsed(left > 0 && left < 0.5 ? 0 : Math.min(1, readings.carbonUsed / 100), f.dt);
+      const slips = readings.h2sCarbon > d('carbonH2SAlarm');
+      beds.forEach((b, i) => {
+        const front = top * (1 - Math.min(1, Math.max(0, share * 2 - i)));
+        for (const m of b.old) { m.scale.y = top; m.visible = top - front > 0.005; }
+        for (const m of b.good) { m.scale.y = Math.max(0.001, front); m.visible = front > 0.005; }
+        for (let g = 0; g < GRAINS; g++) {
+          const y = chance(g, 3 + i) * depth;
+          place(b.grains, g, 0.78 + (2 * chance(g, 1 + i) - 1) * (w - 0.02), y, 0, y < top - 0.01 ? 0.008 + 0.008 * chance(g, 5) : 0);
+          b.grains.setColorAt(g, y > front - 0.12 * chance(g, 6) ? pale : dark);
+        }
+        b.grains.instanceMatrix.needsUpdate = true;
+        b.grains.instanceColor!.needsUpdate = true;
+        // The gas is clean once it is past the front. A used-up bed cleans nothing, and what follows a good one is clean from the start
+        const at = (2.95 - low - front) / 2.25;
+        const spent = front < 0.02;
+        const before = i > 0 && share < 0.5;
+        washed[i]![0] = before ? -1 : spent || (i > 0 && slips) ? 2 : at;
+        washed[i]![1] = before ? -0.5 : spent || (i > 0 && slips) ? 3 : at + 0.12;
+        gas[i]!(flows.upgradingGas.fraction, f);
+      });
+    },
+  });
 };

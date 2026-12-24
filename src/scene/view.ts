@@ -220,7 +220,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     const open = u.live;
     // The outline stands still, so turning pieces are left out; a soft roof only shifts a little
     const still = u.meshes.moving.filter((m) => m.material === MAT.shell);
-    const list = [...(u.meshes.statics.length ? u.meshes.statics : u.meshes.moving), ...still, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter(solidPiece);
+    const list = [...(u.meshes.statics.length ? u.meshes.statics : u.meshes.moving), ...still, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter((m) => solidPiece(m) && m.material !== MAT.glass); // a pane must stay clear
     // A cut or exploded machine is outlined by its present pieces, except the sliced shells, which would draw over the opening
     const use = u.cut > 0 ? list.filter((m) => m.material === MAT.solid && !u.meshes.inside.includes(m)) : list;
     const baked = bake(g, use);

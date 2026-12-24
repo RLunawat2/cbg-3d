@@ -1,8 +1,8 @@
 /** Digestion section: boiler, pumps, blower, gas holder. The digesters and what is in them are in digester.ts. */
 import type { Vec3 } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
-import { blower, box, casing, centrifugalPump, cyl, disc, domeProfile, isHigh, join, lyingVessel, mix, plinth, put, repeat, revolve, rod, saddle, skid, tube, wallRing } from '../parts';
-import type { Paint } from '../parts';
+import { MAT, blower, boltCircle, box, casing, cyl, disc, domeProfile, follower, impeller, isHigh, join, lyingVessel, mix, motor, plinth, put, repeat, revolve, rod, saddle, skid, tube, wallRing } from '../parts';
+import type { Geo, Paint } from '../parts';
 import { Kit, SPIN } from './kit';
 import type { MachineBuilder } from './types';
 
@@ -25,29 +25,50 @@ export const boiler: MachineBuilder = (ctx) => {
   return k.finish({ cutFacing: 1.2, labelAnchor: [0, 3.6, 0], shapes: [{ kind: 'box', x: -0.4, y: 1.5, z: z + 0.1, hx: 2.8, hy: 1.4, hz: 1.2 }, { kind: 'cyl', x: -2.2, y: 2.4, z, r: 0.3, h: 3.6 }, { kind: 'box', x: 0, y: 1.1, z: -1.55, hx: 2.8, hy: 0.6, hz: 0.25 }] });
 };
 
-export const smallPump: MachineBuilder = (ctx) => {
-  const k = new Kit(ctx);
-  const [l, h, d] = ctx.item.size;
-  const p = centrifugalPump(l, d, h * 0.5);
-  k.add('base', p.base);
-  k.add('pump-housing', p.casing, { shell: true });
-  k.add('pump-housing', put(cyl(0.05, h * 0.4, 'steel'), l * 0.26, h * 0.6));
-  k.add('motor', p.motor, { explode: [-0.5, 0, 0] });
-  k.parts.casing = k.part('pump-housing');
-  const s = k.add('impeller', join(p.shaft, put(disc(h * 0.22, 0.05, 'stainless'), l * 0.27)), { role: 'moving', at: p.shaftAt });
-  return k.finish({ update: (f) => { s.rotation.x += f.dt * f.speed * SPIN.fast; } });
+/** Round housing with a clear front, lying along +x: ring, back plate and pane, so the wheel inside can be seen turning. */
+const clearHousing = (k: Kit, key: string, R: number, w: number, set: (g: Geo) => Geo): void => {
+  k.add(key, set(join(put(wallRing(R, w, R * 0.09, 'machine'), 0, -w / 2), put(cyl(R, 0.02, 'machineDark'), 0, -w / 2), put(boltCircle(R * 0.95, w / 2, 8, 0.008), 0, 0), put(wallRing(R * 1.05, 0.02, R * 0.16, 'machine'), 0, w / 2 - 0.02))));
+  k.add(key, set(put(cyl(R * 0.92, 0.01, 'white'), 0, w / 2 - 0.015)), { material: MAT.glass });
 };
 
+/** Centrifugal pump: water enters in the middle of the wheel at +x and is thrown out through the top. */
+export const smallPump: MachineBuilder = (ctx) => {
+  const k = new Kit(ctx);
+  const [l, h, w] = ctx.item.size;
+  const axis = h * 0.5;
+  const R = Math.min(axis - 0.1, w * 0.38);
+  const x = l * 0.26;
+  const deep = R * 0.62;
+  const m = motor(R * 0.7, l * 0.4, axis - 0.1);
+  k.add('base', join(skid(l * 0.96, w * 0.8, 0.1), put(box(R * 0.4, axis - R * 0.8 - 0.1, R * 1.2, 'machineDark'), x, 0.1)));
+  k.add('motor', put(m.body, -l * 0.04, axis), { explode: [-0.5, 0, 0] });
+  const housing = ctx.item.parentId === 'boiler' ? 'pump-housing' : 'casing';
+  clearHousing(k, housing, R, deep, (g) => put(g, x, axis, 0, 0, 0, -Math.PI / 2));
+  // Suction in the middle of the pane, discharge up from the rim
+  k.add(housing, join(rod([x + deep / 2 - 0.02, axis, 0], [l * 0.5, axis, 0], 0.042, 'machine'), rod([x, axis + R * 0.9, 0], [x, axis + R + 0.05, 0], 0.045, 'machine')));
+  k.add('shaft-seal', join(put(disc(0.05, 0.03, 'brass'), x - deep / 2 - 0.035, axis), put(disc(0.035, 0.02, 'safety'), x - deep / 2 - 0.055, axis)));
+  const wheel = k.add('impeller', join(put(m.shaft, -(x + l * 0.04)), impeller(R * 0.8, deep * 0.6).rotateY(Math.PI / 2)), { role: 'moving', at: [x, axis, 0] });
+  return k.finish({ update: (f) => { wheel.rotation.x += f.dt * f.speed * SPIN.fast; } });
+};
+
+/** Small air blower with a flap in its outlet that only opens while air is pushed through. */
 export const airDosingBlower: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
-  const b = blower(1.2, 1, 0.5, 0.34, 'machine');
-  k.add('base', b.base);
-  k.add('blower-housing', b.casing, { shell: true });
-  k.add('motor', b.motor, { explode: [0, 0, -0.6] });
-  const w = k.add('impeller', b.impeller, { role: 'inside', at: b.impellerAt });
-  k.lead('outlet', 'out', [[0.15, 0.7, 0], [0.15, 0.7, 0.16]]);
-  k.add('air-filter', join(put(cyl(0.13, 0.26, 'claddingDark'), -0.32, 0.74, 0.16), put(cyl(0.16, 0.03, 'steelDark'), -0.32, 1.0, 0.16), rod([-0.32, 0.5, 0.16], [-0.32, 0.76, 0.16], 0.04, 'steel')));
-  return k.finish({ cutFacing: Math.PI / 2, update: (f) => { w.rotation.z -= f.dt * f.speed * SPIN.fast; } });
+  const [axis, R, z] = [0.52, 0.27, 0.16];
+  k.add('base', join(plinth(1.3, 0.06, 1.1), put(skid(1.1, 0.9, 0.1), 0, 0.06), put(box(0.24, 0.16, 0.2, 'machineDark'), -0.1, 0.14, z)));
+  clearHousing(k, 'blower-housing', R, 0.2, (g) => put(g, -0.1, axis, z, Math.PI / 2));
+  k.add('motor', put(motor(0.14, 0.34, axis - 0.16).body, -0.1, axis, z - 0.14, 0, -Math.PI / 2, 0), { explode: [0, 0, -0.6] });
+  const wheel = k.add('impeller', impeller(R * 0.8, 0.12), { role: 'moving', at: [-0.1, axis, z] });
+  k.add('blower-housing', rod([-0.1, 0.7, z], [0.18, 0.7, z], 0.04, 'machine'));
+  k.lead('outlet', 'out', [[0.5, 0.7, 0], [0.5, 0.7, z], [0.38, 0.7, z]], MEDIA.air.colour as Paint);
+  // Clear piece of pipe with the flap inside
+  k.add('non-return-flap', join(...[0.18, 0.36].map((x) => put(disc(0.075, 0.02, 'steelDark'), x, 0.7, z)), rod([0.23, 0.745, z - 0.05], [0.23, 0.745, z + 0.05], 0.008, 'steelDark', 6)));
+  k.add('non-return-flap', rod([0.2, 0.7, z], [0.36, 0.7, z], 0.056, 'white'), { material: MAT.glass });
+  const flap = k.add('non-return-flap', put(disc(0.044, 0.01, 'safety'), 0, -0.046), { role: 'moving', at: [0.23, 0.745, z] });
+  // Filter beside the wheel: air goes in at its middle
+  k.add('air-filter', join(rod([-0.1, axis, z + 0.1], [-0.1, axis, z + 0.24], 0.04, 'steel'), put(cyl(0.11, 0.2, 'claddingDark'), -0.1, axis, z + 0.24, Math.PI / 2), ...[0.27, 0.32, 0.37, 0.42].map((q) => put(cyl(0.12, 0.012, 'steelDark'), -0.1, axis, z + q, Math.PI / 2))));
+  const open = follower(3);
+  return k.finish({ update: (f) => { wheel.rotation.z -= f.dt * f.speed * SPIN.fast; flap.rotation.z = 1.25 * open(f.speed > 0.01 ? 1 : 0, f.dt); } });
 };
 
 export const gasHolder: MachineBuilder = (ctx) => {
