@@ -15,10 +15,10 @@ export function openHelp(host: HTMLElement): void {
     h('div', { class: 'help-body' },
       h('p', { class: 'lead', text: 'This model shows one plant that turns grass, dung and press mud into compressed biogas (CBG), a vehicle fuel. Click any machine or pipe to learn what it does.' }),
       h('h3', { text: 'Good first steps' }),
-      h('ol', null, ...['Open the primary digester from the equipment list. It is the heart of the plant.', 'In Controls, double the feed, choose a fast time speed, and watch the trends.', 'In Faults, start a problem and decide what to do about it.'].map((t) => h('li', { text: t }))),
+      h('ol', null, ...['Take the guided tour. It follows one tonne of feed through the whole plant.', 'Open the primary digester from the equipment list. It is the heart of the plant.', 'In Controls, double the feed, choose a fast time speed, and watch the trends.', 'In Faults, start a problem and decide what to do about it.'].map((t) => h('li', { text: t }))),
       h('h3', { text: '3D view: looking around' }), lines(VIEW_HELP.orbit), h('h3', { text: '3D view: walking' }), lines(VIEW_HELP.walk),
       h('h3', { text: 'Flow diagram' }), table([['Drag', 'Move the drawing'], ['Scroll', 'Zoom in and out'], ['Tab, then Enter', 'Go through the boxes and open one']]),
-      h('h3', { text: 'Keyboard' }), table([['/', 'Go to the equipment search'], ['Arrow keys', 'Move through a list or between tabs'], ['Enter', 'Open the chosen item'], ['Esc', 'Close the item and show the plant overview']]),
+      h('h3', { text: 'Keyboard' }), table([['/', 'Go to the equipment search'], ['Arrow keys', 'Move through a list or between tabs'], ['Enter', 'Open the chosen item'], ['Esc', 'Close the item and show the plant overview, or end the tour'], ['Left and right arrows', 'Go through the stops during the tour']]),
       h('h3', { text: 'Units' }), table(UNIT_HELP),
       h('h3', { text: 'What this model is not' }),
       h('p', { text: 'It is for learning. Sizes, limits and responses are typical or assumed values. Never use it to design, run or make safety decisions about a real plant.' })));
