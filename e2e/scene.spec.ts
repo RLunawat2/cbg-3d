@@ -160,6 +160,33 @@ test('the glide takes about 1.2 seconds and never goes under ground', async ({ p
   expect(r.ms).toBeLessThan(2200);
 });
 
+test('the cutaway of every major machine visibly opens it', async ({ page }) => {
+  await open(page, 'paused&reduced');
+  const shut = await page.evaluate(async (ids) => {
+    const v = window.__view;
+    v.setLabels({ equipment: false, pipes: false });
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [160, 100];
+    const g = c.getContext('2d', { willReadFrequently: true })!;
+    const shot = async () => { await new Promise((f) => setTimeout(f, 60)); v.renderOnce(); g.drawImage(v.canvas, 0, 0, 160, 100); return g.getImageData(0, 0, 160, 100).data; };
+    const out: string[] = [];
+    for (const [id, around] of ids) {
+      if (around) v.setCutaway(around, true); // the app opens the building or tank around it by itself
+      v.setCutaway(id, true);
+      v.flyTo(id);
+      const cut = await shot();
+      v.setCutaway(id, false);
+      const whole = await shot();
+      let spots = 0;
+      for (let i = 0; i < cut.length; i += 4) if (Math.abs(cut[i]! - whole[i]!) + Math.abs(cut[i + 1]! - whole[i + 1]!) + Math.abs(cut[i + 2]! - whole[i + 2]!) > 40) spots++;
+      if (around) v.setCutaway(around, false);
+      if (spots < 80) out.push(`${id}: ${spots}`);
+    }
+    return out;
+  }, EQUIPMENT.filter((i) => i.major).map((i) => [i.id, i.parentId] as const));
+  expect(shut).toEqual([]);
+});
+
 test('cutaway, exploded view, part tint, flow filter and highlight all change the picture and undo cleanly', async ({ page }) => {
   await open(page, 'paused&reduced');
   await page.evaluate(() => { window.__view.setLabels({ equipment: false, pipes: false }); window.__view.flyTo('primary-digester'); });

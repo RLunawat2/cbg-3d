@@ -1,18 +1,7 @@
 # Progress
-**Paused 25 Dec 2026** at the user's usage limit. `main` is the tested version: all machines in detail, app, guided tour.
+**All six stages are finished (26 Dec 2026).** Nothing is in progress. What is known to be incomplete is under Known gaps.
 
-**To resume**
-1. Critics' fixes, unfinished and untested, are on branches `stage5-fix1` (views, labels, feed, digestate) and `stage5-fix2` (VPSA, compressors, gas cleaning, live values), checked out in `.claude/worktrees/fix1` and `fix2`. Finish, test and merge them. If those folders are gone, the branches still have the work.
-2. Check that all nine faults and every control visibly change the plant.
-3. Measure and trim performance (about 500k triangles in the overview).
-4. Final audit against "Finished when" in SPEC.md.
-
-**Critics' must-fixes still open in `main`**
-- VPSA: let-down and vacuum share one off-gas pipe (needs its own let-down line); "Carbon dioxide held" reads about 35% when the beads look full; no flow marks on the closed skid's off-gas pipe; with vessel C shut off, nobody is shown cleaning during its turn.
-- Live values: after an emergency stop, vessels still say "Cleaning gas" and the vacuum pump reports vacuum. With trucks off, a loaded truck still stands at the filling point.
-- Chiller: vapour pipe ends in the air. Blower: motor hidden, gears cover the lobes. Scrubber: a pipe and a beam block the cutaway.
-- Shredder and stone trap: feed hangs in the air at zero feed; shredder "Motor" name points at the discs. Bunker sign floats in the cutaway. Liquid tank: inlet and recycle outlet not visible.
-- Labels: names of other things sit on open machines; a pipe's name can cover a selected small item; lines cross the compressor's gauge panel.
+Audit: `npm test` (units), `npm run e2e` (browser: every item opens with text, every major cutaway visibly opens, tour, faults, layouts), `npm run e2e:changes` (about 4 minutes: every fault and control visibly changes the plant). Speed at 1440x900 on an Intel Arc 140V: 98 to 118 fps high, 120 low.
 
 | Stage | Status | Commit / notes |
 |---|---|---|
@@ -25,7 +14,7 @@
 | 5b Digestion rest + cleaning | done | |
 | 5c Upgrading + dispatch | done | |
 | 5d Digestate + safety | done | |
-| 6 Faults, tour, performance, audit | tour done; fault check, performance and audit open | |
+| 6 Faults, tour, performance, audit | done | |
 
 ## How the data is shaped (read before using it)
 - **`src/data/design.ts`**: `DESIGN.key = { value, unit, id }`, shorthand `d('key')`. A test compares every value with its row in `assumptions.md`, so change both.
@@ -72,16 +61,12 @@ Never write to `sim.state`. `readings`, `flows`, `machines`, `valves` and `vesse
 - One source (S18) gives a much higher raw gas flow for 5 t/day; see the end of `assumptions.md`.
 - Equipment sizes not listed in `assumptions.md` are assumed typical sizes.
 - The diagram leaves out drains, instrument air, cables, the fire main, and most instruments; a note on it says so in general terms.
-- Pipe supports and the pipe rack structure are not in the data; Stage 3 should add them along routes at about 5 m.
-- Layout: let-down gas and vacuum gas from the VPSA share one off-gas line; many real plants use two.
 - Layout: the CBG cascade has a hand shut-off valve but no automatic shutdown valve on its outlet, and it fills trucks as if by a single bank. The explanation text says so.
 - Layout: the scrubber's fresh water and used liquid pipes are left out; the text says so.
-- 3D: only the feed tractor and loader drive; the gas truck stands still. Vehicles have a plain dark patch as shadow. With reduced motion the camera does not follow the tractor.
 - 3D: the bunker heaps show the recipe, not a stock: the engine has none. Water tank and soaking tank levels are fixed for the same reason.
-- 3D: only the primary digester with what is on it and the feed section are at final quality. Leaks and faults of other machines have no visuals yet. 46 explanation part keys have no 3D piece yet; the test "has a 3D piece for every part" lists them.
-- 3D: the secondary digester already shares the new builder, but its relief valve and sensors still stand in the middle of the roof, and some of its part names point at pieces the usual cut removes (stage 5b).
 - 3D: measured on an Intel Arc 140V only; no touch walking.
-- App: the guided tour has a marked place beside Help but is not built (stage 6).
 - App: power cables only say "Power on"; the engine has one total for the gas machines.
 - App: below about 1,410 px wide, or with a side panel open, the flow diagram must be dragged to see all of it.
 - Digester: the roof is a single membrane without a support blower, to match the text. In a very crowded view an alarm label can push a part name aside.
+- 3D: the VPSA valve skid stays small on screen with both side panels open; cabinet names in the electrical room show only when close; the gas truck drives only at 1 minute per second or slower; the fibre lorry and tanker fade in and out.
+- The critics' fixes were checked by the coordinator in pictures and tests, not by a second critic round. Not tested with a screen reader.

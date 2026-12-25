@@ -4,7 +4,7 @@ Read `docs/PROGRESS.md` first (current state, next step), then `docs/SPEC.md` (a
 
 ## Commands
 - `npm run dev` → http://localhost:5180 (5173 belongs to another program; never touch it)
-- `npm run typecheck` · `npm test` (Vitest) · `npm run e2e` (Playwright with installed Edge, on a fresh build at 5181; run it alone, timings suffer beside other work) · `npm run check` (all)
+- `npm run typecheck` · `npm test` (Vitest) · `npm run e2e` (Playwright with installed Edge, on a fresh build at 5181; run it alone, timings suffer beside other work) · `npm run e2e:changes` (4 min: faults and controls visibly change the plant) · `npm run check` (all but that)
 
 ## Folder map
 - `src/data/equipment.ts` the ONE file with equipment IDs, positions, sizes, connections
