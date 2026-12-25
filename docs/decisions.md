@@ -49,3 +49,5 @@
 | 46 | 5a | One load is 8 t and the empty tractor with trailer 7 t (F-26, F-27) | Needed for the weighbridge display; assumed |
 | 47 | 5a | Rotor offset in the feed pump is drawn larger than real; every second pocket is darker | The travelling pockets can then be followed by eye |
 | 48 | 5a | The cutaway button shows for every item that can be opened, not only major ones | Valves and flow meters now have an inside to show |
+| 49 | Hindi | Looked up by the English sentence at display time, instead of keys in the code or a second set of content files | The code and content stay as they are, numbers stay tied to the plant data, and a test finds every gap |
+| 50 | Hindi | Advice for a gas leak now says to walk away across the wind and wait upwind, in both languages | "Against the wind" could lead someone downwind straight into the leak |

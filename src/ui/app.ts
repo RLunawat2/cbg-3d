@@ -2,7 +2,7 @@
 import type { PlantView } from '../scene/api';
 import { createSim } from '../sim';
 import type { FaultId } from '../sim';
-import { inHindi } from '../data/i18n';
+import { inHindi, tr } from '../data/i18n';
 import { bottomBar } from './bottomBar';
 import type { App, Opened, SelectOptions } from './context';
 import { button, h, setAttr, setText, show } from './dom';
@@ -181,7 +181,7 @@ export function startApp(root: HTMLElement): App {
     tour.update();
     right.setTab('alarms', { count: alarms.active.length });
     if (store.state.view === 'diagram') diagram.update();
-    if (alarms.fresh.length) setText(alarmVoice, alarms.fresh.map((a) => `${a.message}.`).join(' '));
+    if (alarms.fresh.length) setText(alarmVoice, alarms.fresh.map((a) => tr(`${a.message}.`)).join(' '));
   }
   const tick = createTick({
     step: (dt) => sim.step(dt * sim.controls.timeSpeed), paused: () => store.state.simPaused, refresh,

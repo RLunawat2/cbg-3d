@@ -274,7 +274,7 @@ export const safety: ExplanationSet = {
     steps: [
       'A driver or a filler sees a leaking hose or hears a loud hiss and pushes the button.',
       'The high-pressure compressor stops, and so does the filling of the truck.',
-      'The stored gas stays in its cylinders. Everyone walks away against the wind and waits for the all-clear.',
+      'The stored gas stays in its cylinders. Everyone walks away across the wind, never through the gas. They meet on the side the wind comes from and wait for the all-clear.',
     ],
     parts: [
       { key: 'button', name: 'Red button', does: 'Starts the shutdown.' },
@@ -514,7 +514,7 @@ export const safety: ExplanationSet = {
       { key: 'post', name: 'Post', does: 'Holds the sensor downwind of the holder. The sensor sits low, because raw biogas does not rise like pure methane.' },
     ],
     failures: [
-      { name: 'The wind hides a leak', sign: 'People smell rotten eggs, but the reading stays low.', cause: 'On some days the wind turns and blows the gas away from this post.', action: 'Believe the smell. Leave the area against the wind and raise the alarm.' },
+      { name: 'The wind hides a leak', sign: 'People smell rotten eggs, but the reading stays low.', cause: 'On some days the wind turns and blows the gas away from this post.', action: 'Believe the smell. Raise the alarm and walk away across the wind, never towards the holder. Then wait on the side the wind comes from.' },
     ],
     ifRemoved: 'A tear in the skin of the holder would go unseen until somebody smelled it. No other detector stands downwind of it this close.',
     learnMore: [
@@ -578,7 +578,7 @@ export const safety: ExplanationSet = {
       { key: 'warning-lamp', name: 'Warning lamp', does: 'Warns people on the spot not to go nearer.' },
     ],
     failures: [
-      { name: 'Out of date', sign: 'The sticker shows that the last test is overdue.', cause: 'The check was forgotten. Sensors slowly lose their strength.', action: 'Have it tested with gas of a known strength now, and write down the next date.' },
+      { name: 'Out of date', sign: 'The sticker shows that the next test is overdue.', cause: 'The check was forgotten. Sensors slowly lose their strength.', action: 'Have it tested with gas of a known strength now, and write down the next date.' },
     ],
     ifRemoved: `A fine jet of ${CBG} cannot be seen, and after cleaning it has hardly any smell. People could walk straight into it.`,
     learnMore: [

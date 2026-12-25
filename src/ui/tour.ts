@@ -119,7 +119,7 @@ export function guidedTour(app: App): Tour {
     setText(title, s.title);
     setText(text, s.text);
     show(stay, !!s.stay);
-    stay.replaceChildren(h('strong', { text: 'Stays: ' }), `${s.stay ?? ''}.`);
+    stay.replaceChildren(h('strong', { text: 'Stays: ' }), tr(`${s.stay ?? ''}.`));
     rows.replaceChildren(...here.flatMap((p) => row(p, s)), ...(here.length < pieces.length ? [h('dt', { class: 'help', text: 'Everything else from it' }), h('dd', { class: 'help', text: `${amount(rest)} kg` })] : []));
     const added = [[joined.recycled, 'borrowed liquid'], [joined.water, 'fresh water'], [joined.air, 'air']] as const;
     const extra = added.filter(([x]) => x > 0).map(([x, what]) => `${amount(x)} kg of ${what}`);

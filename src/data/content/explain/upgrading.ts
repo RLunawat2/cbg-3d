@@ -211,7 +211,7 @@ export const upgrading: ExplanationSet = {
       { name: 'Wet beads', sign: 'Carbon dioxide slips through this vessel sooner than through the others.', cause: 'The gas cooler failed, and water now fills the pores.', action: 'Repair the cooling first. Then specialists dry or replace the beads.' },
       { name: 'Oil on the beads', sign: 'The vessel holds a little less carbon dioxide every week.', cause: 'The oil separator of the feed compressor is worn, so oil mist reaches the beads.', action: 'Replace the separator filter. Beads that are coated with oil have to be replaced as well.' },
     ],
-    ifRemoved: 'One turn in every four would have no vessel to clean the gas. After vessel D the gas would have to wait, or pass on uncleaned.',
+    ifRemoved: 'The other three would have to share the round. Each would have less time to refresh its beads, so the unit could clean only about three-quarters of the gas.',
     learnMore: [
       { title: 'Why carbon dioxide sticks and methane does not', text: 'Molecules can cling to a surface. This is called adsorption. Carbon dioxide molecules are a little slimmer than methane molecules, and their electric charge is spread unevenly, so the pore walls pull on them much more. Under pressure more molecules crowd against the walls, and more of them stick.' },
       { title: 'What the beads are', text: `They are not a chemical that gets used up. Common choices are zeolite (a mineral full of tiny cages), silica gel and special carbon. The bed here is about ${d('vpsaBedDepth')} m deep in a vessel about ${d('vpsaVesselDiameter')} m wide.` },
@@ -239,7 +239,7 @@ export const upgrading: ExplanationSet = {
       { name: 'Not at full pressure in time', sign: 'The pressure on the valve skid dips each time B takes over.', cause: 'The small build-up valve opens too little, or another valve on B leaks.', action: 'Have the valves of B checked. A sudden jump in pressure lifts the beads and grinds them.' },
       { name: 'Carbon dioxide slips through at the end of the turn', sign: 'The product gets poorer for a short while before each change to C.', cause: 'More gas is coming in than the bed can handle in one turn.', action: 'Send less gas to upgrading, or raise the pressure a little so that the beads hold more.' },
     ],
-    ifRemoved: 'When vessel A was full, no fresh vessel would be ready behind it. Product gas would come in bursts, with a gap after every turn of A.',
+    ifRemoved: 'Vessel C would have to take over straight after A. The other three could manage only with less gas, because each of them would clean more often and rest less.',
     learnMore: [
       { title: 'Why the pressure is built up slowly', text: 'If B were opened to full pressure in one go, gas would rush in like a gust of wind. It would lift the beads and rub them to dust. Slow filling protects them and also keeps the product pressure steady.' },
       { title: 'Why it switches before it is full', text: `The border between full and fresh beads is called the front. When the front reaches the top, carbon dioxide breaks through into the product. The controller therefore switches early. On a normal day only about ${pct(d('vpsaSpareCapacity'))}% of the capacity is used.` },
@@ -293,7 +293,7 @@ export const upgrading: ExplanationSet = {
       { name: 'Pressure let down too fast', sign: 'A loud rush of gas each time, and fine dust in the vacuum pump.', cause: 'The let-down valve opens too quickly, so the beads jump and grind each other.', action: 'Specialists slow the valve down and check how many beads are left.' },
       { name: 'Product valve does not shut tightly', sign: 'More methane shows up in the off-gas while D is being emptied.', cause: 'A worn valve lets product gas flow back into D, and the vacuum pump takes it away.', action: 'Have the valve seat replaced. Until then methane is lost in every round.' },
     ],
-    ifRemoved: 'The circle would not close. Vessel A would have to take over straight after C, before its beads were empty and its pressure was back.',
+    ifRemoved: 'After C it would be A\'s turn again at once, with less time to refresh its beads. Less gas could be cleaned, and the surplus would burn in the flare.',
     learnMore: [
       { title: 'Where the lost methane goes', text: `The spaces between the beads are full of gas when the pressure is let down, and that gas goes out with the carbon dioxide. This is the main reason why about ${pct(d('methaneRecovery'))}% of the methane is kept, and not all of it. The share that is kept is called recovery.` },
       { title: 'A trick used in many real plants', text: 'A full vessel can first be joined to an empty one, so that they share their pressure. This is called pressure equalisation. It saves methane and electricity. This model leaves it out, so that the four steps stay easy to follow.' },

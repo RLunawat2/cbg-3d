@@ -68,11 +68,11 @@ test('Hindi: controls, trends, alarms, help, diagram, walking and the emergency 
   for (const id of [null, 'gas-holder', 'gas-main', 'at-h2s', 'agitator-p1']) { await page.evaluate((x) => window.cbg.select(x), id); await look(); }
   none(found);
 });
-test('Hindi: every fault from start to end', async ({ page }) => {
+for (const third of [0, 1, 2]) test(`Hindi: every fault from start to end, part ${third + 1}`, async ({ page }) => {
   await hindi(page);
   const found = new Set<string>();
   const look = async () => { for (const t of await left(page)) found.add(t); };
-  for (const id of FAULT_IDS) {
+  for (const id of FAULT_IDS.filter((_, i) => i % 3 === third)) {
     await page.evaluate((x) => { window.cbg.restart(); window.cbg.openFault(x); }, id);
     await look();
     await page.locator('.faults .primary').first().click();

@@ -8,7 +8,7 @@ Read `docs/PROGRESS.md` first (current state, next step), then `docs/SPEC.md` (a
 
 ## Folder map
 - `src/data/equipment.ts` the ONE file with equipment IDs, positions, sizes, connections
-- `src/data/content/` explanation text only, by section
+- `src/data/content/` explanation text only, by section; Hindi in `hi/`, looked up by the English text (see PROGRESS)
 - `src/sim/` engine; pure TypeScript, no DOM, no Three.js
 - `src/scene/parts/` shared pipe, valve, tank, motor builders; `src/scene/machines/` one builder per machine
 - `src/ui/` DOM panels, controls, tour

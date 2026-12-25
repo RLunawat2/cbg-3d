@@ -135,7 +135,7 @@ export const digestate: ExplanationSet = {
     failures: [
       { name: 'Too full', sign: 'The level reading climbs towards the top.', cause: 'Tankers cannot come, often because fields are too wet or crops are standing.', action: 'Find another place to take the liquid. If there is none, the plant has to feed less.' },
       { name: 'Too empty', sign: 'The recycle flow becomes unsteady and the pump is noisy.', cause: 'Too much was taken away by tankers.', action: 'Stop loading until the level is back. Fresh water can help the mixing tank for a while.' },
-      { name: 'Gas under the cover', sign: 'A personal gas alarm near the vent or hatch.', cause: 'The liquid still gives off a little methane and hydrogen sulphide (H2S), which is poisonous.', action: 'Move away upwind. Nobody opens or enters the tank without a trained crew and gas meters.' },
+      { name: 'Gas under the cover', sign: 'A personal gas alarm near the vent or hatch.', cause: 'The liquid still gives off a little methane and hydrogen sulphide (H2S), which is poisonous.', action: 'Move away from the tank across the wind, then stay on the side the wind comes from. Nobody opens or enters the tank without a trained crew and gas meters.' },
     ],
     ifRemoved: 'Tankers would have to stand under the separator day and night. If one came late, the separator would stop. The mixing tank would lose its recycled liquid and need far more fresh water.',
     learnMore: [
@@ -225,7 +225,7 @@ export const digestate: ExplanationSet = {
     ],
     failures: [
       { name: 'Spill during loading', sign: 'Brown liquid runs over the paving.', cause: 'The coupling was not locked, or the tanker was overfilled.', action: 'Close the valve, keep the spill out of the rain drains and wash it into a collecting pit.' },
-      { name: 'Driver feels unwell', sign: 'Headache or dizziness near the open lid of the tanker.', cause: 'Moving the liquid sets free hydrogen sulphide (H2S), a poisonous gas.', action: 'Raise the alarm, get everyone upwind and call for medical help. Nobody leans over the lid to help, because rescuers are often the next to collapse.' },
+      { name: 'Driver feels unwell', sign: 'Headache or dizziness near the open lid of the tanker.', cause: 'Moving the liquid sets free hydrogen sulphide (H2S), a poisonous gas.', action: 'Raise the alarm, get everyone away from the lid and out of the wind that blows from it, and call for medical help. Nobody leans over the lid to help, because rescuers are often the next to collapse.' },
     ],
     ifRemoved: `The liquid tank would be full after about ${n(BALANCE.liquidTankDays)} days, even if it started empty. The plant can reuse only part of its liquid. With no way out for the rest, it would have to stop feeding.`,
     learnMore: [

@@ -1,5 +1,5 @@
 # Progress
-**All six stages are finished (26 Dec 2026).** Nothing is in progress. What is known to be incomplete is under Known gaps.
+**All six stages and the Hindi version are finished (26 Dec 2026).** Nothing is in progress. What is known to be incomplete is under Known gaps.
 
 Audit: `npm test` (units), `npm run e2e` (browser: every item opens with text, every major cutaway visibly opens, tour, faults, layouts), `npm run e2e:changes` (about 4 minutes: every fault and control visibly changes the plant). Speed at 1440x900 on an Intel Arc 140V: 98 to 118 fps high, 120 low.
 
@@ -15,6 +15,12 @@ Audit: `npm test` (units), `npm run e2e` (browser: every item opens with text, e
 | 5c Upgrading + dispatch | done | |
 | 5d Digestate + safety | done | |
 | 6 Faults, tour, performance, audit | done | |
+
+## Hindi (`src/data/i18n.ts`)
+- English is the only place where text is written. Hindi is looked up by the English text when something is shown, with numbers as slots: "About 37 °C" is the key "About {1}". So numbers can never differ between the languages.
+- **After changing or adding an English text**: `npx vitest run hindi` names every missing and every outdated entry; put the Hindi into `src/data/content/hi/*.json` (`ui.json` holds the words of the interface). Words and style: `docs/hindi-glossary.md`.
+- Panels get it for free through `h`, `setText`, `setAttr`. Text that skips these (canvas, `replaceChildren`, joined sentences) needs `tr` or `fill`. `HINDI_LIST=1 npx playwright test hindi` lists English left on screen.
+- `tools/hindi-join.py` turns numbered translation lists into the JSON files.
 
 ## How the data is shaped (read before using it)
 - **`src/data/design.ts`**: `DESIGN.key = { value, unit, id }`, shorthand `d('key')`. A test compares every value with its row in `assumptions.md`, so change both.
@@ -69,4 +75,5 @@ Never write to `sim.state`. `readings`, `flows`, `machines`, `valves` and `vesse
 - App: below about 1,410 px wide, or with a side panel open, the flow diagram must be dragged to see all of it.
 - Digester: the roof is a single membrane without a support blower, to match the text. In a very crowded view an alarm label can push a part name aside.
 - 3D: the VPSA valve skid stays small on screen with both side panels open; cabinet names in the electrical room show only when close; the gas truck drives only at 1 minute per second or slower; the fibre lorry and tanker fade in and out.
+- Hindi: changing the language reloads the page, so the plant starts again at day 1. Units and tags stay in Latin letters, and signs painted on machines stay English. No Hindi-speaking plant engineer has read the texts.
 - The critics' fixes were checked by the coordinator in pictures and tests, not by a second critic round. Not tested with a screen reader.
