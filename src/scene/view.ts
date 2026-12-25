@@ -648,7 +648,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       const b = lineBounds(u.item.id);
       const area = areaOf(u === open && u.apart > 0 ? openBox : { min: { x: b.minX, y: b.minY, z: b.minZ }, max: { x: b.maxX, y: b.maxY, z: b.maxZ } });
       // Of an open machine only what sits in or on it is named across it, not a pump beside it
-      if (area) sight.kept.push({ area, own: (id) => { const o = units.get(id.split('/')[0]!); return !!o && (o === u || (o.item.parentId === u.item.id && (u !== open || (o.item.position[1] > 0.1 && u.shapes.some((s) => contains(s, ...o.item.position, 0.6)))))); } });
+      if (area) sight.kept.push({ area, own: (id) => { const o = units.get(id.split('/')[0]!); return !!o && (o === u || (o.item.parentId === u.item.id && (u !== open || o.machine.enclosed || o.machine.through || (o.item.position[1] > 0.1 && u.shapes.some((s) => contains(s, ...o.item.position, 0.6)))))); } });
       for (const m of u.meshes.moving.concat(u.meshes.always)) if ((m.material as THREE.Material).name === 'screen') { const d = cornersOf(m); if (d) sight.displays.push(d); }
     }
     labels.update(rig.camera, width, height, sight, force);

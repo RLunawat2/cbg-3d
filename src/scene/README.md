@@ -66,6 +66,12 @@ Match this for every major machine:
 - `pieces.ts`: loose feed as one swarm that follows the recipe, and `runLamp()` for a switch box.
 - `lineValves.ts`: hand valves, non-return valves and magnetic meters. They hold their own piece of pipe (`holdsPipe`), so the line is drawn with a gap there and the inside can be seen.
 
+## Looking into an open machine (shared, nothing to do per machine)
+- `see.ts`: whatever stands between the camera and the box of the open machine is drawn see-through, for every Lambert material marked with `mayGiveWay()`. `flyTo` first looks for a free side within 45 degrees of the opening.
+- Names of other items and pipes never lie over the open machine or the selected item (`kept` in `labels.ts`); alarms do. Lines of part names pass behind every `screen()`.
+- An open machine has no outline; a closed one has it only round its silhouette (stencil).
+- Falling feed fades away when the machine stops: multiply its size by a `follower` of the running state.
+
 ## Budget
 Under 250 draw calls high, 150 low, at any named view (now about 20 to 60). Aim for about 15,000 triangles per major machine closed in high (the digester has 15,000 closed; opening it adds 19,000, half of it small instanced pieces) and a third of that in low: high quality also builds the low version for far away. `view.stats()` shows both.
 

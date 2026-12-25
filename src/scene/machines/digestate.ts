@@ -271,16 +271,16 @@ export const liquidTank: MachineBuilder = (ctx) => {
     const dir = polar(portAngle(p), 1, 0);
     // The condensate pipe comes in square to the site, not to the wall
     const end: Vec3 = port === 'condensate' ? [p.pos[0], p.pos[1], p.pos[2] - 1.1] : [p.pos[0] - dir[0] * 0.95, p.pos[1], p.pos[2] - dir[2] * 0.95];
-    k.lead(key, port, port === 'in' ? [end, [end[0], end[1] - 0.9, end[2]]] : [end]);
+    k.lead(key, port, [end]);
   }
   k.label('inlet-pipe', [-R + 0.95, 2.62, 0]); k.label('recycle-outlet', [-R + 0.95, 0.66, 0]); k.label('export-outlet', [R - 0.95, 0.66, 0]); k.label('export-outlet', ports.out!.pos);
   const pale = mix(THIN, 'white', 0.45);
-  const arriving = k.swarm('inlet-pipe', drop(mix(DIGESTATE, 'white', 0.25)), 18, 0.12, (u, i, at) => { at[0] = -R + 0.95 + 3.2 * u * chance(i, 1); at[1] = 1.7 - 0.9 * u; at[2] = -0.12 - 0.5 * u * chance(i, 2); });
+  const arriving = k.swarm('inlet-pipe', drop(mix(DIGESTATE, 'white', 0.55)), 18, 0.12, (u, i, at) => { at[0] = -R + 0.95 + 3.2 * u * chance(i, 1); at[1] = 2.58 - 0.9 * u * u; at[2] = -0.12 - 0.5 * u * chance(i, 2); });
   const leaving = k.swarm('export-outlet', drop(pale), 16, 0.12, (u, i, at) => { const v = (1 - u) ** 1.5; at[0] = R - 0.95 - 3.4 * v; at[1] = 0.6 + 1.6 * v * chance(i, 3); at[2] = -0.12 - 0.3 * v; });
   const back = k.swarm('recycle-outlet', drop(pale), 14, 0.1, (u, i, at) => { const v = (1 - u) ** 1.5; at[0] = -R + 0.95 + 2.6 * v; at[1] = 0.6 + 0.7 * v * chance(i, 4); at[2] = -0.12 - 0.5 * v * chance(i, 5); });
   const [level, a, b, c] = [follower(1.5), follower(1.5), follower(1.5), follower(1.5)];
   return k.finish({
-    cutFacing: mid, cutAngle: 3.1, labelAnchor: [0, 7.2, 0], shapes: [{ kind: 'cyl', x: 0, y: 0, z: 0, r: R, h: 6 }],
+    cutFacing: mid, cutAngle: 3.135, labelAnchor: [0, 7.2, 0], shapes: [{ kind: 'cyl', x: 0, y: 0, z: 0, r: R, h: 6 }],
     update: (f) => {
       const { flows, readings } = f.sim;
       const now = level(floor + (Math.min(105, readings.liquidTankLevel) / 100) * d('liquidTankDepth'), f.dt);

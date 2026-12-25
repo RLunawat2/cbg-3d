@@ -86,7 +86,7 @@ export class FlowMarkers {
     const collar = withDetail(detail, () => chevrons(detail === 'high' ? 6 : 3));
     // Cut feed: a soft heap of short bits. Long feed: stalks that stick out on all sides
     const bed = (): Geo => ball(0.72, 'white', 8).scale(1, 0.5, 1);
-    const cut = withDetail(detail, () => join(bed(), ...Array.from({ length: detail === 'high' ? 22 : 8 }, (_, i) => { const [a, r] = [i * 2.4, 0.95 * Math.sqrt(chance(i, 3))]; const [x, z, q] = [r * Math.cos(a), r * Math.sin(a), i * 1.7]; const y = 0.02 + 0.36 * Math.sqrt(1 - r * r); return rod([x - 0.13 * Math.cos(q), y, z - 0.13 * Math.sin(q)], [x + 0.13 * Math.cos(q), y + 0.05, z + 0.13 * Math.sin(q)], 0.05, 'white', 3); })));
+    const cut = withDetail(detail, () => join(bed().scale(0.75, 0.7, 0.75), ...Array.from({ length: detail === 'high' ? 40 : 12 }, (_, i) => { const [a, r] = [i * 2.4, 1.2 * Math.sqrt((i + 0.5) / (detail === 'high' ? 40 : 12))]; const [x, z, q] = [r * Math.cos(a), r * Math.sin(a), i * 1.7]; const y = 0.03 + 0.3 * Math.max(0, 1 - r * r); return rod([x - 0.13 * Math.cos(q), y, z - 0.13 * Math.sin(q)], [x + 0.13 * Math.cos(q), y + 0.05, z + 0.13 * Math.sin(q)], 0.05, 'white', 3); })));
     const uncut = withDetail(detail, () => join(bed(), ...Array.from({ length: detail === 'high' ? 9 : 4 }, (_, i) => { const [a, y] = [i * 2.4, 0.05 + 0.3 * chance(i, 1)]; const [dx, dz] = [1.25 * Math.cos(a), 1.25 * Math.sin(a)]; return rod([-dx, y, -dz], [dx, y + 0.25 * (chance(i, 2) - 0.3), dz], 0.05, 'white', 3); })));
     this.arrows = new THREE.InstancedMesh(cone, this.material, Math.max(1, arrows));
     this.collars = new THREE.InstancedMesh(collar, this.material, Math.max(1, arrows));
