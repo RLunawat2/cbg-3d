@@ -249,6 +249,14 @@ These make the live model in `src/sim/` behave sensibly. Almost all are assumed:
 | M-50 | Antifoam added in one treatment | 50 | kg | – | assumed |  |
 | M-51 | Sodium bicarbonate added in one treatment | 12000 | kg | – | assumed | Given every day until the pH is back above 7.15, for at most 8 days |
 
+## Guided tour
+| ID | Parameter | Value | Unit | Source | Status | Note |
+|---|---|---|---|---|---|---|
+| T-01 | Time a loaded trailer stands on the weighbridge | 5 | min | – | assumed | Only shown in the tour; not used in the simulation |
+| T-02 | Time feed waits in the bunker | 1 | day | – | assumed | Only shown in the tour. The engine keeps no feed stock |
+
+The amounts in the tour are the results below divided by the 175 t/day of fresh feed (C-01), worked out in `src/data/tonne.ts`. Other stays come from the results below or from volume ÷ flow. The stay in the scrubber (about 3 minutes) takes the tower from `equipment.ts` as empty, with gas at 37 °C and blower pressure.
+
 ## Calculated results (`src/data/balance.ts`)
 | ID | Result | Value | Unit | How |
 |---|---|---|---|---|

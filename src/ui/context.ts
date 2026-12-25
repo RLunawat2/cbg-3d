@@ -10,6 +10,8 @@ export interface SelectOptions {
   readonly fly?: boolean;
   /** Open the details panel even in the diagram (default true) */
   readonly reveal?: boolean;
+  /** Light this connection too */
+  readonly pipe?: string;
 }
 export interface Opened { cutaway: boolean; exploded: number }
 export interface App {

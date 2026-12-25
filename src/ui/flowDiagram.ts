@@ -92,7 +92,8 @@ const SYMBOL_PATHS: Record<SymbolKind, string> = {
 
 export interface FlowDiagram {
   dispose(): void;
-  select(id: string | null): void;
+  /** With `line`, only that line of the item is lit */
+  select(id: string | null, line?: string): void;
   /** Follow the simulation: dash speed and the flow in words */
   update(): void;
   /** Stops the moving dashes */
@@ -204,6 +205,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
 
   // Details panel and highlighting
   let selected: string | null = null;
+  let onlyLine: string | undefined;
   const sectionName = (it: EquipmentItem) => SECTIONS.find((s) => s.id === it.section)!.name;
   const paragraph = (cls: string, text: string) => {
     const n = document.createElement('p');
@@ -223,7 +225,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
     const line = isConnection(id) ? getConnection(id) : null;
     const lines = line ? [line] : id ? connectionsOf(id) : [];
     const box = id && !line ? drawnItem(id) : id;
-    const litLines = new Set(lines.map((q) => q.id));
+    const litLines = new Set(onlyLine && id === selected ? [onlyLine] : lines.map((q) => q.id));
     const litItems = new Set(lines.flatMap((q) => [drawnItem(q.from.item), drawnItem(q.to.item), ...q.inline.map((n) => n.item)]));
     // Something that is not on the drawing, such as a hydrant, dims nothing
     world.classList.toggle('has-focus', box !== null && (itemEls.has(box) || lineEls.has(box)));
@@ -263,8 +265,10 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
   const showFlow = () => {
     if (shownLine) live.textContent = flowText(options.flows[shownLine.flowKey]);
   };
-  function select(id: string | null): void {
+  function select(id: string | null, line?: string): void {
     selected = id;
+    onlyLine = line;
+    if (line) touched = false; // led by the tour: bring it into view
     show(id);
     if (!touched) fit();
   }
@@ -287,6 +291,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
     const lit = selected && !isConnection(selected) ? NODES[drawnItem(selected)] : undefined;
     if (lit) tx = Math.min(tx, Math.max(w - DIAGRAM.width * scale, w / 2 - lit[0] * scale));
     ty = Math.max(0, (h - DIAGRAM.height * scale) / 2);
+    if (lit) ty = Math.min(ty, Math.max(h - DIAGRAM.height * scale, h / 2 - lit[1] * scale));
     apply();
   }
   function zoomBy(factor: number, cx = view.clientWidth / 2, cy = view.clientHeight / 2): void {

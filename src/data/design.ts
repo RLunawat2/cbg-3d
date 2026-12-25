@@ -186,6 +186,10 @@ export const DESIGN = {
   leakToLEL: c('M-49', 4.4, '% LEL per Nm3/h methane'),
   antifoamDose: c('M-50', 50, 'kg'),
   bufferDose: c('M-51', 12000, 'kg'),
+
+  // Guided tour: stays that nothing else in the data gives
+  weighTime: c('T-01', 5, 'min'),
+  bunkerStay: c('T-02', 1, 'day'),
 } as const satisfies Record<string, DesignConstant>;
 
 export type DesignKey = keyof typeof DESIGN;

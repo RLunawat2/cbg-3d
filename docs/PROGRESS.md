@@ -1,5 +1,18 @@
 # Progress
-**Now:** Stage 5a, feed machines. **Next:** 5b digestion rest and gas cleaning, 5c upgrading and dispatch, 5d digestate and safety, then 6. One subagent at a time, working on branch `stage5`; the coordinator commits and merges into `main` when all checks pass. Working style ponytail full.
+**Paused 25 Dec 2026** at the user's usage limit. `main` is the tested version: all machines in detail, app, guided tour.
+
+**To resume**
+1. Critics' fixes, unfinished and untested, are on branches `stage5-fix1` (views, labels, feed, digestate) and `stage5-fix2` (VPSA, compressors, gas cleaning, live values), checked out in `.claude/worktrees/fix1` and `fix2`. Finish, test and merge them. If those folders are gone, the branches still have the work.
+2. Check that all nine faults and every control visibly change the plant.
+3. Measure and trim performance (about 500k triangles in the overview).
+4. Final audit against "Finished when" in SPEC.md.
+
+**Critics' must-fixes still open in `main`**
+- VPSA: let-down and vacuum share one off-gas pipe (needs its own let-down line); "Carbon dioxide held" reads about 35% when the beads look full; no flow marks on the closed skid's off-gas pipe; with vessel C shut off, nobody is shown cleaning during its turn.
+- Live values: after an emergency stop, vessels still say "Cleaning gas" and the vacuum pump reports vacuum. With trucks off, a loaded truck still stands at the filling point.
+- Chiller: vapour pipe ends in the air. Blower: motor hidden, gears cover the lobes. Scrubber: a pipe and a beam block the cutaway.
+- Shredder and stone trap: feed hangs in the air at zero feed; shredder "Motor" name points at the discs. Bunker sign floats in the cutaway. Liquid tank: inlet and recycle outlet not visible.
+- Labels: names of other things sit on open machines; a pipe's name can cover a selected small item; lines cross the compressor's gauge panel.
 
 | Stage | Status | Commit / notes |
 |---|---|---|
@@ -8,11 +21,11 @@
 | 2 Simulation, app shell and readouts | done | `src/sim/`, `src/ui/`; shots in `docs/shots/stage2-*.png` |
 | 3 Whole plant, pipes, navigation | done | `src/scene/` (read its README.md); shots in `docs/shots/stage3-*.png`; 12-52 draw calls |
 | 4 Primary digester (quality standard) | done | passed an independent critic after two rounds; `machines/digester.ts`, `fitted.ts`; shots `stage4-*.png`; the bar is in `src/scene/README.md` |
-| 5a Feed | built, not committed | `yard.ts`, `haulage.ts`, `feed.ts`, `feedPump.ts`, `lineValves.ts` (all hand and non-return valves, liquid flow meters); shots `stage5a-*.png` |
-| 5b Digestion rest + cleaning | – | |
-| 5c Upgrading + dispatch | – | |
-| 5d Digestate + safety | – | |
-| 6 Faults, tour, performance, audit | – | |
+| 5a Feed | done | `yard.ts`, `haulage.ts`, `feed.ts`, `feedPump.ts`, `lineValves.ts` (all hand and non-return valves, liquid flow meters); shots `stage5a-*.png` |
+| 5b Digestion rest + cleaning | done | |
+| 5c Upgrading + dispatch | done | |
+| 5d Digestate + safety | done | |
+| 6 Faults, tour, performance, audit | tour done; fault check, performance and audit open | |
 
 ## How the data is shaped (read before using it)
 - **`src/data/design.ts`**: `DESIGN.key = { value, unit, id }`, shorthand `d('key')`. A test compares every value with its row in `assumptions.md`, so change both.
