@@ -4,15 +4,15 @@
  */
 import * as THREE from 'three';
 import { CONNECTIONS, getItem } from '../data/equipment';
-import type { Connection } from '../data/equipment';
+import type { Connection, Vec3 } from '../data/equipment';
 import { MEDIA } from '../data/media';
 import type { MediumId } from '../data/media';
 import type { Sim } from '../sim';
 import { newSample } from './core/route';
 import type { RoutePath } from './core/route';
 import { FEED_PAINTS, feedOf, shares } from './core/recipe';
-import { ball, chance, colourOf, join, mix, pipeRadius, revolve, rod, withDetail } from './parts';
-import type { Detail, Paint } from './parts';
+import { ball, chance, colourOf, faces, join, mix, pipeRadius, revolve, rod, withDetail } from './parts';
+import type { Detail, Geo, Paint } from './parts';
 import { mayGiveWay } from './see';
 import { isBelt, isBuried, onPath } from './pipes';
 
@@ -44,12 +44,22 @@ function gapsOf(c: Connection, path: RoutePath): number[] {
   return c.inline.map(({ item, at }) => (getItem(item).type === 'gas-detector' || getItem(item).type === 'estop' ? -10 : onPath(c, path, at)));
 }
 
+/** Four arrow marks round a pipe of radius 1 along +y, tips up. `n` = steps per half mark */
+export function chevrons(n: number): Geo {
+  const at = (i: number, y: number): Vec3 => { const a = (i * Math.PI) / (4 * n); return [Math.cos(a), y, Math.sin(a)]; };
+  return faces(Array.from({ length: 8 * n }, (_, i) => {
+    const tip = (k: number): number => 0.45 - 0.75 * Math.abs(((k / n) % 2) - 1); // 1 in the middle of a mark
+    const [p, q] = [tip(i), tip(i + 1)];
+    return [at(i, p - 0.4), at(i, p), at(i + 1, q), at(i + 1, q - 0.4)] as const;
+  }), 'white');
+}
+
 export class FlowMarkers {
   readonly group = new THREE.Group();
   readonly count: number;
   private readonly tracks: Track[] = [];
   private readonly arrows: THREE.InstancedMesh;
-  /** Up close the markers are collars round the pipe; pointed heads would cut into it */
+  /** Up close the markers are arrow marks lying on the pipe, like the painted ones on real pipework */
   private readonly collars: THREE.InstancedMesh;
   private readonly lumps: THREE.InstancedMesh;
   private readonly material = mayGiveWay(new THREE.MeshLambertMaterial({ name: 'markers' }));
@@ -70,7 +80,7 @@ export class FlowMarkers {
     this.count = arrows + lumps;
     // Arrow head along +y, tip up
     const cone = withDetail(detail, () => revolve([[0, -0.5], [1, -0.5], [1, -0.38], [0.1, 0.5], [0, 0.5]], 'white', { seg: detail === 'high' ? 14 : 7 }));
-    const collar = withDetail(detail, () => revolve([[0, -0.5], [1, -0.5], [1, -0.38], [0.66, 0.5], [0, 0.5]], 'white', { seg: detail === 'high' ? 18 : 8 }));
+    const collar = withDetail(detail, () => chevrons(detail === 'high' ? 6 : 3));
     // Tuft of cut feed: a soft heap with stalks sticking out
     const lumpGeo = withDetail(detail, () => join(ball(0.72, 'white', 8).scale(1, 0.5, 1), ...Array.from({ length: detail === 'high' ? 9 : 4 }, (_, i) => { const [a, y] = [i * 2.4, 0.05 + 0.3 * chance(i, 1)]; const [dx, dz] = [Math.cos(a), Math.sin(a)]; return rod([-dx * 0.95, y, -dz * 0.95], [dx * 0.95, y + 0.25 * (chance(i, 2) - 0.3), dz * 0.95], 0.06, 'white', 3); })));
     this.arrows = new THREE.InstancedMesh(cone, this.material, Math.max(1, arrows));
@@ -130,8 +140,9 @@ export class FlowMarkers {
         let w = show && edge > 0 ? r * edge : 0;
         // Frame with y along the pipe (arrows) or y up (lumps)
         const near = !t.lump && r < t.radius * 1.25;
-        if (near && w * 0.62 < t.pipe) w = 0; // a shrinking collar would cut into its pipe
-        const l = w * (t.lump ? 1 : 2.7);
+        // A mark keeps its size, or it would sink into the pipe
+        if (near) w = w > 0.5 * r ? t.pipe * 1.05 + 0.004 : 0;
+        const l = w * (t.lump || near ? 1 : 2.7);
         const e = (t.lump ? this.lumps : near ? this.collars : this.arrows).instanceMatrix.array as Float32Array;
         if (!t.lump) (near ? this.arrows : this.collars).instanceMatrix.array.fill(0, k, k + 15);
         const [yx, yy, yz] = t.lump ? [0, 1, 0] : [s.dx * way, s.dy * way, s.dz * way];

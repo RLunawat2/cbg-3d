@@ -220,18 +220,16 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   const solidPiece = (o: THREE.Object3D): o is THREE.Mesh => o instanceof THREE.Mesh && o.visible && !(o instanceof THREE.InstancedMesh) && !ghosts.includes(o.material as THREE.Material) && o.name !== OUTLINE;
   function outlineOf(id: string | null, line: Outline): void {
     const u = id ? units.get(id) : undefined;
-    if (!u) { line.clear(); return; }
+    // An open machine shows by itself that it is chosen, and lines round every piece would hide its inside
+    if (!u || u.live) { line.clear(); return; }
     const g = u.machine.group;
     g.updateMatrixWorld(true);
     if (u.machine.roams) { line.follow(u.meshes.always.filter((m) => solidPiece(m) && m.material === MAT.solid)); return; }
-    const open = u.live;
     // The outline stands still, so turning pieces are left out; a soft roof only shifts a little
     const still = u.meshes.moving.filter((m) => m.material === MAT.shell);
-    const list = [...(u.meshes.statics.length ? u.meshes.statics : u.meshes.moving), ...still, ...u.meshes.always, ...(open ? u.meshes.inside : [])].filter((m) => solidPiece(m) && m.material !== MAT.glass); // a pane must stay clear
-    // A cut or exploded machine is outlined by its present pieces, except the sliced shells, which would draw over the opening
-    const use = u.cut > 0 ? list.filter((m) => m.material === MAT.solid && !u.meshes.inside.includes(m)) : list;
+    const list = [...(u.meshes.statics.length ? u.meshes.statics : u.meshes.moving), ...still, ...u.meshes.always].filter((m) => solidPiece(m) && m.material !== MAT.glass); // a pane must stay clear
     const { carrier } = u.machine;
-    const baked = bake(carrier ?? g, use);
+    const baked = bake(carrier ?? g, list);
     if (carrier) line.show(baked, undefined, carrier); else line.show(baked, g.matrixWorld);
     baked?.dispose();
   }
@@ -339,7 +337,12 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   }
   const openBox = new THREE.Box3();
   /** All pieces of the open machine as they stand now. Its rough shapes are not enough: a piece outside them would turn see-through */
-  function gaugeOpen(): void { const u = openUnit(); if (u) openBox.setFromObject(u.machine.group); }
+  function gaugeOpen(): void {
+    const u = openUnit();
+    if (!u) return;
+    openBox.setFromObject(u.machine.group);
+    openBox.min.y = Math.max(openBox.min.y, 0.15); // above the slab, or the ground in front would give way too
+  }
   /** What stands in front of the open machine gives way, unless the camera is far off */
   function lookIn(): void {
     const u = openUnit();
@@ -415,7 +418,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
     rig.goTo(findViewpoint(b, blockers, lens(), {
       azimuth: facing ?? (u && u.item.type in SIDE ? SIDE[u.item.type]! - (u.item.rotation * Math.PI) / 180 : outward !== undefined && small ? outward : rig.flying ? 1.05 : cameraAngle() * 0.35 + 1.05 * 0.65),
       // Leave room beside an open machine for the names of its parts
-      fill: small ? 0.42 : span <= 12 ? 0.66 : u && (u.cutTo > 0 || u.apartTo > 0) && rig.camera.aspect < 1.3 ? 0.74 : 0.9, minDistance: small ? (opened === u ? 1.5 : 2.6) : 3.2, only: facing !== undefined,
+      fill: small ? 0.42 : span > 8 && u && (u.cutTo > 0 || u.apartTo > 0) && rig.camera.aspect < 1.3 ? 0.74 : span <= 12 ? 0.66 : 0.9, minDistance: small ? (opened === u ? 1.5 : 2.6) : 3.2, only: facing !== undefined,
     }));
     dirty = true;
   }
@@ -641,7 +644,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       const b = lineBounds(u.item.id);
       const area = areaOf(u === open && u.apart > 0 ? openBox : { min: { x: b.minX, y: b.minY, z: b.minZ }, max: { x: b.maxX, y: b.maxY, z: b.maxZ } });
       // Of an open machine only what sits in or on it is named across it, not a pump beside it
-      if (area) sight.kept.push({ area, own: (id) => { const o = units.get(id.split('/')[0]!); return !!o && (o === u || (o.item.parentId === u.item.id && (u !== open || u.shapes.some((s) => contains(s, ...o.item.position, 0.6))))); } });
+      if (area) sight.kept.push({ area, own: (id) => { const o = units.get(id.split('/')[0]!); return !!o && (o === u || (o.item.parentId === u.item.id && (u !== open || (o.item.position[1] > 0.1 && u.shapes.some((s) => contains(s, ...o.item.position, 0.6)))))); } });
       for (const m of u.meshes.moving.concat(u.meshes.always)) if ((m.material as THREE.Material).name === 'screen') { const d = cornersOf(m); if (d) sight.displays.push(d); }
     }
     labels.update(rig.camera, width, height, sight, force);
