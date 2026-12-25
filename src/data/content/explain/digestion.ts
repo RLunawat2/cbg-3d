@@ -162,7 +162,7 @@ export const digestion: ExplanationSet = {
     likeThis: 'The weighted valve on a pressure cooker, plus a second one that works the other way round.',
     steps: [
       `On a normal day both discs rest on their seats and the valve is shut. The gas presses with only about ${n(d('gasHolderPressure'))} mbar (millibar, a thousandth of a bar).`,
-      `If the pressure reaches about ${n(d('pvrvPressure'))} mbar, the gas lifts the pressure disc and escapes upwards.`,
+      `If the pressure reaches about ${n(d('pvrvPressure'))} mbar, the gas lifts the pressure disc and escapes all round, under the rain cap.`,
       'When the pressure drops again, the weight of the disc closes it.',
       `If gas is drawn out faster than it is made, the roof space comes under suction. At about ${n(Math.abs(d('pvrvVacuum')))} mbar of suction, the vacuum disc opens and lets outside air in.`,
       'The valve needs no electricity and no person, so it also works in a power cut.',
@@ -173,7 +173,7 @@ export const digestion: ExplanationSet = {
       { key: 'vacuum-disc', name: 'Vacuum disc', does: 'Opens to let air in.' },
       { key: 'disc-weights', name: 'Disc weights', does: 'Set the pressure at which each disc moves.' },
       { key: 'seats', name: 'Seats', does: 'Smooth rings that the discs close against.' },
-      { key: 'vent-outlet', name: 'Vent outlet', does: 'Sends escaping gas upwards, away from the roof.' },
+      { key: 'vent-outlet', name: 'Vent outlet', does: 'Lets escaping gas out all round, under the rain cap. The wind carries it away from the roof.' },
       { key: 'rain-cap', name: 'Rain cap', does: 'Keeps rain, leaves and birds out.' },
       { key: 'roof-flange', name: 'Mounting ring', does: 'The gas-tight joint between the valve and the roof.' },
     ],
@@ -576,7 +576,7 @@ export const digestion: ExplanationSet = {
       { key: 'housing', name: 'Housing', does: 'Holds the discs beside the foot of the dome.' },
       { key: 'pressure-disc', name: 'Pressure disc', does: 'Lifts to let gas out.' },
       { key: 'vacuum-disc', name: 'Vacuum disc', does: 'Opens to let air in.' },
-      { key: 'vent-outlet', name: 'Vent outlet', does: 'Sends escaping gas upwards, where the wind can thin it out.' },
+      { key: 'vent-outlet', name: 'Vent outlet', does: 'Lets escaping gas out all round, under a rain cap. The wind carries it away and thins it out.' },
     ],
     failures: [
       { name: 'Opens although a flare exists', sign: 'The relief alarm sounds and the gas detector near the holder may react.', cause: 'The store is full, and the flare did not light or its control valve did not open.', action: 'Keep everyone away and upwind. Cut gas production, and get the flare working before anything else.' },

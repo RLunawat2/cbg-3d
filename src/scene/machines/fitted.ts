@@ -1,8 +1,9 @@
 /** Things fitted to tanks: valves that protect a soft roof, and sensors that reach through a wall or roof. */
 import * as THREE from 'three';
 import { getItem } from '../../data/equipment';
+import type { Vec3 } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
-import { MAT, ball, boltCircle, box, casing, cyl, follower, gauge, hoop, join, lay, mix, polar, put, revolve, rod, sheet, transmitter, tube } from '../parts';
+import { MAT, aim, ball, boltCircle, box, casing, cyl, follower, gauge, hoop, join, lay, mix, polar, put, revolve, rod, sheet, transmitter, tube } from '../parts';
 import type { Geo, Paint } from '../parts';
 import { bagHeight } from './digestion';
 import { Kit } from './kit';
@@ -145,9 +146,10 @@ const roofSensor: MachineBuilder = (ctx) => {
     // Dial from 0 to 40 mbar
     ...(needle ? { update: (f) => { needle!.rotation.z = 1.2 - 2.4 * Math.min(1, Math.max(0, slow(f.sim.readings[item.id === 'pt-holder' ? 'holderPressure' : 'primaryPressure'], f.dt) / 40)); } } : {}),
   });
-  // Cable down the outside of the dome, and sound pulses that run to the inner sheet and back
-  const R = tank.size[0] / 2 + 0.03;
-  k.add('cable', tube(Array.from({ length: 15 }, (_, i) => { const a = 0.03 + i * 0.129; return polar(-0.9, R * Math.sin(a), R * Math.cos(a) - R); }), 0.035, 'rubber', { seg: 6 }));
+  // Thin cable in clips down the outside of the dome, and sound pulses that run to the inner sheet and back
+  const R = tank.size[0] / 2 + 0.02;
+  const down = (a: number): Vec3 => polar(-0.9, R * Math.sin(a), R * Math.cos(a) - R);
+  k.add('cable', join(tube([[0.05, h * 0.6, 0], ...Array.from({ length: 24 }, (_, i) => down(0.05 + i * 0.077))], 0.014, 'steelDark', { seg: 6 }), ...Array.from({ length: 22 }, (_, i) => aim(put(box(0.07, 0.022, 0.03, 'galvanised'), 0, -0.006), polar(-0.9, Math.sin(0.09 + i * 0.077), Math.cos(0.09 + i * 0.077)), down(0.09 + i * 0.077)))));
   k.label('cable', polar(-0.9, R * Math.sin(0.4), R * Math.cos(0.4) - R));
   const pulse = k.add('antenna', hoop(1, 0.12, mix('brass', 'white', 0.4), { seg: 20 }), { role: 'inside', count: 4 }) as THREE.InstancedMesh;
   let gone = 0;

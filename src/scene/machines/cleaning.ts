@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { d } from '../../data/design';
 import type { Vec3 } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
-import { roundCorners } from '../core/route';
+import { newSample, RoutePath, roundCorners } from '../core/route';
+import { CONTROL_SPECS } from '../../sim';
 import { MAT, axialFan, ball, bar, boltCircle, box, casing, chance, colourOf, cyl, disc, dishedPiece, drop, follower, gauge, girth, isHigh, join, ladder, lyingVessel, manhole, mix, motor, place, plinth, polar, prism, put, revolve, rod, saddle, shade, sheet, sign, skid, skirt, tube, vesselFill, vesselWall, wallRing, wrap } from '../parts';
 import type { Geo, Paint } from '../parts';
 import { markerStep } from '../flow';
@@ -31,16 +32,16 @@ export const condensateTrap: MachineBuilder = (ctx) => {
   const top: Vec3 = [0, 1.25, 0];
   k.add('shell', join(plinth(1.3, 0.08, 1.4), ...[0.55, 2.5, 3.9, 5.5].map((a) => join(bar(polar(a, r + 0.02, 0.08), polar(a, r + 0.02, 0.75), 0.07, 0.07, 'galvanised'), put(box(0.16, 0.02, 0.16, 'steel'), ...polar(a, r + 0.02, 0.08))))));
   k.add('shell', join(revolve(dishedPiece(r, h, y0, 0, split), 'vessel', { crease: 0.9 }), girth(r, split - 0.035)), { shell: true });
-  k.add('shell', join(revolve(dishedPiece(r, h, y0, split), 'vessel', { crease: 0.9 }), girth(r, split + 0.005), put(boltCircle(r + 0.035, split + 0.035, 14, 0.012), 0, 0), wrap(put(sign(ctx.item.tag ?? '', 0.13, 'machineDark'), 0, 1.3), r + 0.012, 1.15)), { shell: true, explode: top });
+  k.add('lid', join(revolve(dishedPiece(r, h, y0, split), 'vessel', { crease: 0.9 }), girth(r, split + 0.005), put(boltCircle(r + 0.035, split + 0.035, 14, 0.012), 0, 0), wrap(put(sign(ctx.item.tag ?? '', 0.13, 'machineDark'), 0, 1.3), r + 0.012, 1.15)), { shell: true, explode: top });
   k.section('shell', sheet(vesselWall(r, h, 0.03, y0, 0, split), cut));
-  k.section('shell', sheet(vesselWall(r, h, 0.03, y0, split), cut), { explode: top });
+  for (const m of k.section('lid', sheet(vesselWall(r, h, 0.03, y0, split), cut), { explode: top })) k.label('lid', [r - 0.01, split + 0.2, 0], m);
   k.label('shell', [r - 0.01, 0.85, 0], k.edges('shell')[1]); k.label('shell', [r - 0.01, 0.85, 0], k.edges('shell')[0]);
 
   k.lead('inlet-nozzle', 'in', [[0, 0.6, -0.36]]);
   k.label('inlet-nozzle', [0, 0.62, -0.38]);
   k.lead('outlet-nozzle', 'out', [[0.4, 1.4, 0]]);
-  k.label('outlet-nozzle', [0.5, 1.5, 0]);
   k.explode('outlet-nozzle', top);
+  k.label('outlet-nozzle', [0.5, 1.5, 0], k.part('outlet-nozzle').children[0]); k.label('outlet-nozzle', [0.6, 1.4, 0], k.part('outlet-nozzle').children[0]);
   meshPad(k, r - 0.04, 1.16, 0.12, [0, 0.72, 0]);
 
   k.add('water-pool', revolve(vesselFill(r - 0.035, pool, y0 + 0.03), water), { role: 'inside', shell: true });
@@ -85,7 +86,7 @@ function lobeOutline(a: number): Array<[number, number]> {
 export const biogasBlower: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
   // Shafts lie one above the other, along z. y0 = middle between them; a = pitch radius; depth = half the length of the lobes
-  const [y0, a, depth] = [0.95, 0.17, 0.2];
+  const [y0, a, depth] = [0.95, 0.17, 0.15];
   const bore = a * 1.56;
   k.add('casing', join(plinth(2.1, 0.1, 1.9), put(skid(1.9, 1.5, 0.16), 0, 0.1), put(box(0.86, 0.18, 0.4, 'machineDark'), 0, 0.26)));
   // The casing is two equal halves, turned half round to each other; the gaps at the sides are the inlet and the outlet chamber
@@ -93,8 +94,13 @@ export const biogasBlower: MachineBuilder = (ctx) => {
   const arc = Array.from({ length: bends + 1 }, (_, i): [number, number] => { const t = 0.075 - (i / bends) * (0.075 + Math.PI - 0.387); return [bore * Math.cos(t), -a + bore * Math.sin(t)]; });
   const half: Array<[number, number]> = [[-0.47, -0.51], [0.47, -0.51], [0.47, 0.03], [0.42, 0.03], [0.42, -0.15], ...arc, [-0.42, -0.27], [-0.47, -0.27]];
   const shellHalf = (turn: number) => join(put(prism(half, 2 * depth, 'machine'), 0, y0, 0, 0, 0, turn), put(prism(half, 0.004, mix('machine', 'white', 0.4)), 0, y0, depth + 0.002, 0, 0, turn));
-  k.add('casing', join(shellHalf(0), shellHalf(Math.PI), put(box(0.94, 1.02, 0.035, 'machineDark'), 0, y0 - 0.51, -depth - 0.02),
+  k.add('casing', join(shellHalf(0), shellHalf(Math.PI), // Case round the gears at the far end
+    put(box(0.6, 0.96, 0.03, 'machineDark'), 0, y0 - 0.48, -depth - 0.24), ...[-1, 1].flatMap((s) => [put(box(0.03, 0.96, 0.2, 'machineDark'), s * 0.285, y0 - 0.48, -depth - 0.135), put(box(0.6, 0.03, 0.2, 'machineDark'), 0, y0 + s * 0.465 - 0.015, -depth - 0.135)]),
+    // Shelf for the motor
+    put(box(0.66, 0.04, 0.56, 'machineDark'), 0, y0 + 0.53, -0.04),
     ...[-0.3, 0, 0.3].flatMap((x) => [0, 1].map((s) => put(box(0.03, 0.05, 2 * depth, 'machine'), x, y0 + (s ? 0.51 : -0.56))))));
+  // Clear rear wall, so that the gears show behind the lobes
+  k.add('casing', put(box(0.94, 1.02, 0.035, 'white'), 0, y0 - 0.51, -depth - 0.02), { material: MAT.glass });
   const cover = join(put(box(0.94, 1.02, 0.03, 'machine'), 0, y0 - 0.51, depth + 0.02), put(casing(0.46, 0.8, 0.15, 'machineDark', 0.05), 0, y0 - 0.4, depth + 0.11),
     ...[[-0.42, -0.45], [0.42, -0.45], [-0.42, 0], [0.42, 0], [-0.42, 0.45], [0.42, 0.45], [0, 0.46], [0, -0.46]].map(([x, y]) => rod([x!, y0 + y!, depth + 0.03], [x!, y0 + y!, depth + 0.06], 0.016, 'steelDark', 6)), put(sign(ctx.item.tag ?? '', 0.13, 'white'), 0, y0 - 0.06, depth + 0.19));
   k.add('casing', cover, { shell: true, explode: [0, 0, 1.5] });
@@ -106,27 +112,33 @@ export const biogasBlower: MachineBuilder = (ctx) => {
   const teeth = isHigh() ? 24 : 12;
   const gear = () => join(put(wallRing(a * 0.97, 0.05, 0.035, 'brass'), 0, 0, 0, Math.PI / 2), put(cyl(0.05, 0.07, 'brass'), 0, 0, -0.01, Math.PI / 2), ...[0, 1, 2].map((i) => put(box(a * 0.85, 0.025, 0.03, 'brass'), 0, -0.0125, 0.025).translate(a * 0.45, 0, 0).rotateZ(i * 2.094)),
     ...Array.from({ length: teeth }, (_, i) => put(box(0.018, 0.016, 0.05, 'brass'), a * 0.99, -0.008, 0.025).rotateZ((i * 2 * Math.PI) / teeth)));
+  const [BELT, my] = [-depth - 0.31, y0 + 0.85]; // plane of the belt, and height of the motor shaft
   const turning = [1, -1].map((s) => {
     const at: Vec3 = [0, y0 + s * a, 0];
     // At a quarter turn from each other
     const turn = s > 0 ? 0 : Math.PI / 2;
     const lobe = k.add('lobes', put(join(prism(lobeOutline(a), 2 * depth - 0.02, 'stainless'), put(prism(lobeOutline(a * 0.9), 0.004, mix('stainless', 'white', 0.4)), 0, 0, depth - 0.008)), 0, 0, 0, 0, 0, turn), { role: 'inside', at });
-    k.add('lobes', put(cyl(0.032, 0.66, 'steelDark'), at[0], at[1], -0.3, Math.PI / 2), { role: 'inside' });
+    k.add('lobes', rod([at[0], at[1], s > 0 ? BELT - 0.03 : -0.42], [at[0], at[1], 0.27], 0.032, 'steelDark'), { role: 'inside' });
     k.label('lobes', s > 0 ? [-0.1, 0.1, depth] : [0.1, 0.1, depth], lobe);
-    const wheel = k.add('timing-gears', put(gear(), 0, 0, 0, 0, 0, turn), { role: 'inside', at: [at[0], at[1], depth + 0.09], explode: [0, 0, 0.85] });
+    const wheel = k.add('timing-gears', put(gear(), 0, 0, 0, 0, 0, turn), { role: 'inside', at: [at[0], at[1], -depth - 0.15], explode: [0, 0, -0.35] });
     k.add('shaft-seals', join(...[depth + 0.02, -depth - 0.09].map((z) => put(cyl(0.055, 0.045, 'safety'), at[0], at[1], z, Math.PI / 2))), { role: 'inside' });
     return { lobe, wheel, s };
   });
   k.explode('lobes', [0, 0, 0.5]);
-  k.label('timing-gears', [0, 0, 0.05], turning[0]!.wheel);
+  // The lobes hide now one side of the gears and now the other
+  for (const x of [-0.15, 0.15, 0]) for (const s of [1, -1]) k.label('timing-gears', [x, y0 + s * (x ? a : a + 0.15), -depth - 0.09]);
   k.label('shaft-seals', [0.04, y0 - a, depth + 0.066]); k.label('shaft-seals', [-0.04, y0 + a, depth + 0.066]);
   k.explode('shaft-seals', [0, 0, 0.66]);
-  k.add('motor', put(motor(0.2, 0.42, y0 - a - 0.26).body, 0, y0 - a, -0.42, 0, -Math.PI / 2, 0));
-  k.explode('motor', [0, 0, -0.9]);
-  k.label('motor', [0.15, y0 - a + 0.14, -0.5]); k.label('motor', [0.08, y0 - a + 0.28, -0.6]);
-  const joint = k.add('coupling', join(put(cyl(0.085, 0.06, 'steelDark'), 0, 0, 0.005, Math.PI / 2), put(cyl(0.085, 0.06, 'steelDark'), 0, 0, -0.075, Math.PI / 2), put(cyl(0.07, 0.03, 'safety'), 0, 0, -0.02, Math.PI / 2), ...[0, 1, 2, 3].map((i) => put(box(0.03, 0.02, 0.13, 'safety'), 0, 0.08, 0).rotateZ(i * 1.571))), { role: 'moving', at: [0, y0 - a, -0.32] });
-  k.explode('coupling', [0, 0, -0.4]);
-  k.label('coupling', [0.07, 0.05, 0], joint); k.label('coupling', [-0.07, 0.05, 0], joint);
+  // Motor on top, where it can be seen and reached; a belt behind it drives the upper shaft
+  k.add('motor', join(put(motor(0.2, 0.46, my - y0 - 0.57).body, 0, my, -0.28, 0, Math.PI / 2, 0), rod([0, my, -0.28], [0, my, BELT - 0.03], 0.03, 'steel')));
+  k.explode('motor', [0, 0.5, 0]);
+  k.label('motor', [0.1, my + 0.17, 0]); k.label('motor', [0, my, 0.18]);
+  const pulleys = [y0 + a, my].map((y) => k.add('coupling', join(put(wallRing(0.15, 0.05, 0.03, 'steelDark'), 0, 0, 0, Math.PI / 2), put(cyl(0.05, 0.05, 'steelDark'), 0, 0, 0, Math.PI / 2), ...[0, 1, 2].map((i) => put(box(0.28, 0.035, 0.03, 'steel'), 0, -0.0175, 0.025).rotateZ((i * Math.PI) / 3))), { role: 'moving', at: [0, y, BELT - 0.025] }));
+  k.add('coupling', join(...[-1, 1].map((s) => put(box(0.014, my - y0 - a, 0.044, 'rubber'), s * 0.157, y0 + a, BELT)), ...[[my, -Math.PI / 2], [y0 + a, Math.PI / 2]].map(([y, from]) => put(revolve([[0.15, -0.022], [0.164, -0.022], [0.164, 0.022], [0.15, 0.022]], 'rubber', { from: from! - Math.PI / 2, sweep: Math.PI }), 0, y!, BELT, Math.PI / 2)),
+    // Guard: a plate behind the belt with a rim round it, so that the belt can still be seen
+    put(box(0.5, my - y0 + 0.34, 0.015, 'safety'), 0, y0 - 0.06, BELT - 0.07), ...[-1, 1].map((s) => put(box(0.015, my - y0 + 0.34, 0.1, 'safety'), s * 0.25, y0 - 0.06, BELT - 0.02)), put(box(0.5, 0.015, 0.1, 'safety'), 0, my + 0.27, BELT - 0.02)));
+  k.explode('coupling', [0, 0, -0.9]);
+  k.label('coupling', [0.1, 0.1, 0.05], pulleys[1]); k.label('coupling', [0.22, my + 0.2, BELT - 0.06]); k.label('coupling', [-0.22, my + 0.2, BELT - 0.06]);
 
   const [raw, pressed] = [tone('raw-biogas', 0.45), tone('raw-biogas', 0.1)];
   const come = stream(k, 'inlet-nozzle', [ctx.item.ports.in!.pos, [-0.4, 0.8, 0], [-0.28, y0, 0.03]], { count: 14, size: 0.022, from: raw, spread: [0.03, 0.05, 0.12], pinch: false });
@@ -139,12 +151,12 @@ export const biogasBlower: MachineBuilder = (ctx) => {
   const [filled, tint] = [follower(2), new THREE.Color()];
   let turned = 0;
   return k.finish({
-    cutFacing: Math.PI / 2, cutAngle: 3.04, cutCentre: [0, 0, depth - 0.03], labelAnchor: [0, 1.85, 0], dispose: () => leak.material.dispose(),
+    cutFacing: Math.PI / 2, cutAngle: 3.04, cutCentre: [0, 0, depth - 0.03], labelAnchor: [0, 2.35, 0], dispose: () => leak.material.dispose(),
     update: (f) => {
       const { rawGas } = f.sim.flows;
       turned += f.dt * f.speed * SPIN.medium * 0.6;
       for (const t of turning) t.lobe.rotation.z = t.wheel.rotation.z = -t.s * turned;
-      joint.rotation.z = turned;
+      for (const w of pulleys) w.rotation.z = -turned;
       leak.update(f.sim.readings.leakFlow > 0 ? 0.5 + 0.5 * Math.min(1, f.sim.readings.leakFlow / d('leakFlow')) : 0, f);
       if (!f.inside) return;
       come(rawGas.fraction, f); leave(rawGas.fraction, f);
@@ -241,12 +253,25 @@ export const scrubber: MachineBuilder = (ctx) => {
   const { in: from, out: to } = ctx.item.ports;
   const gas = stream(k, 'gas-inlet', [from!.pos, [-0.1, 1.15, 0], [0, 6.1, 0], to!.pos], { count: 120, size: 0.034, from: tone('raw-biogas', 0.15), to: tone('clean-biogas', 0.35), change: [0.2, 0.62], spread: 0.62, bend: 0.5, speed: 0.55 });
   const fuel = stream(k, 'boiler-branch', [[0.05, 5.5, 0.2], ctx.item.ports.fuel!.pos], { count: 5, size: 0.022, from: tone('clean-biogas', 0.35), spread: 0.02 });
+  // Red specks are hydrogen sulphide, in proportion to the raw gas; most disappear in the packing and the share that slips through leaves with the gas
+  const way = new RoutePath(roundCorners([from!.pos, [-0.1, 1.15, 0], [0, 6.1, 0], to!.pos], 0.5, 5));
+  const s = newSample();
+  let [much, slips] = [0, 0];
+  const bad = k.swarm('packing', drop('warnRed'), 150, 0.05, (u, i, at) => {
+    way.sample(u * way.length, s);
+    const [a, r] = [i * 2.4, 0.62 * Math.sqrt(chance(i, 1)) * Math.min(1, u * 5, (1 - u) * 5)];
+    const here = chance(i, 2) < much && (u < 0.22 + 0.4 * chance(i, 3) || chance(i, 4) < slips);
+    at[0] = s.x + r * Math.cos(a); at[1] = here ? s.y : -9; at[2] = s.z + r * Math.sin(a); // out of sight under the ground
+  });
   const wash = stream(k, 'spray-nozzle', [[0, 4.75, 0], [0, pool, 0]], { count: 130, size: 0.018, from: water, spread: [0.68, 0.05, 0.68], pinch: false, long: 2.6, speed: 0.8 });
   return k.finish({
     cutFacing: 2.05, cutAngle: 2.18, labelAnchor: [0, h + 0.5, 0], shapes: [{ kind: 'cyl', x: 0, y: 0, z: 0, r: 0.98, h: 0.9 }, { kind: 'cyl', x: 0, y: 0.9, z: 0, r: r + 0.05, h: h - 0.9 }],
     update: (f) => {
       const wet = f.sim.machines['scrubber-pump']!.speed;
       mist.visible = wet > 0;
+      const { h2sRaw, h2sScrubbed } = f.sim.readings;
+      [much, slips] = [h2sRaw / CONTROL_SPECS.h2sLevel.max, h2sScrubbed / Math.max(1, h2sRaw)];
+      if (f.inside) bad((markerStep(f.sim.flows.rawGas.fraction, f.dt) * 0.55) / way.length, Math.min(1, f.sim.flows.rawGas.fraction * 5));
       gas(f.sim.flows.rawGas.fraction, f); fuel(f.sim.flows.boilerGas.fraction, f); wash(wet, f);
       if (f.inside) sump(pool, f);
     },
@@ -260,7 +285,8 @@ export const gasCooler: MachineBuilder = (ctx) => {
   const [y, r, half] = [1.1, 0.34, 0.62];
   const [cold, warm] = [MEDIA['chilled-water'].colour as Paint, mix(MEDIA['chilled-water'].colour as Paint, MEDIA['hot-water-return'].colour as Paint, 0.6)];
   const up: Vec3 = [0, 1.15, 0];
-  k.add('shell', join(plinth(2.5, 0.08, 1.2), ...[-0.42, 0.42].map((x) => put(saddle(r + 0.05, y - 0.08), x, 0.08))));
+  k.add('shell', plinth(2.5, 0.08, 1.2));
+  k.add('shell', join(...[-0.42, 0.42].map((x) => put(saddle(r + 0.05, y - 0.08), x, 0.08))), { shell: true });
   k.add('shell', join(put(disc(r + 0.05, 2 * half - 0.1, 'cladding'), -half + 0.05, y), ...[-0.3, 0, 0.3].map((x) => put(revolve([[r + 0.05, 0], [r + 0.062, 0], [r + 0.062, 0.03], [r + 0.05, 0.03]], 'claddingDark'), x, y, 0, 0, 0, -Math.PI / 2)), put(disc(r - 0.005, 2 * half - 0.01, 'steelDark'), -half + 0.005, y),
     put(sign(ctx.item.tag ?? '', 0.13, 'machineDark'), 0, y - 0.06, r + 0.055)), { shell: true, explode: up });
   const strip = (a: number, b: number, paint: Paint) => join(...[1, -1].map((s) => sheet(s > 0 ? [[0, y + a], [half - 0.03, y + a], [half - 0.03, y + b], [0, y + b]] : [[0, y - b], [half - 0.03, y - b], [half - 0.03, y - a], [0, y - a]], paint)));
@@ -303,10 +329,11 @@ export const gasCooler: MachineBuilder = (ctx) => {
   const needle = k.add('thermometer', dial.needle, { role: 'moving', at: [0.72, 1.87, 0.03], explode: up });
   k.label('thermometer', [0.72, 1.93, 0.05], face);
 
-  const [low, high, z] = [y - r + 0.08, y + r - 0.08, 0.13];
+  // In front of the tubes and never below the cut shell: the way bulges out with the bundle
+  const [low, high, z, out] = [y - 0.2, y + 0.2, 0.19, 0.27];
   const [damp, dry] = [tone('clean-biogas', 0.15), mix(tone('clean-biogas', 0.45), cold, 0.35)];
-  const gas = stream(k, 'gas-nozzles', [[-0.45, 1.6, z], [-0.45, low, z], [-0.15, low, z], [-0.15, high, z], [0.15, high, z], [0.15, low, z], [0.45, low, z], [0.45, 1.6, z]], { count: 90, size: 0.021, from: damp, to: dry, spread: [0.07, 0.03, 0.2], bend: 0.1, speed: 0.3 });
-  const rain = stream(k, 'drain', [[0, y + 0.2, 0.05], [0, y - r + 0.02, 0.05]], { count: 40, size: 0.0085, from: tone('condensate', 0.15), spread: [0.55, 0.14, 0.24], pinch: false, long: 2.2, speed: 0.22 });
+  const gas = stream(k, 'gas-nozzles', [[-0.45, 1.6, 0], [-0.45, high, z], [-0.45, y, out], [-0.45, low, z], [-0.15, low, z], [-0.15, y, out], [-0.15, high, z], [0.15, high, z], [0.15, y, out], [0.15, low, z], [0.45, low, z], [0.45, y, out], [0.45, high, z], [0.45, 1.6, 0]], { count: 90, size: 0.021, from: damp, to: dry, spread: [0.07, 0.02, 0.03], bend: 0.06, speed: 0.3 });
+  const rain = stream(k, 'drain', [[0, y + 0.2, 0.05], [0, y - r + 0.05, 0.05]], { count: 40, size: 0.0085, from: tone('condensate', 0.15), spread: [0.55, 0.14, 0.06], pinch: false, long: 2.2, speed: 0.22 });
   // Pale collars show which way the water goes
   const seen = rows.filter(([ty, tz]) => tz > 0.4 * Math.sqrt((r - 0.05) ** 2 - (ty - y) ** 2));
   const PER = isHigh() ? 4 : 3;
@@ -369,7 +396,7 @@ export const chiller: MachineBuilder = (ctx) => {
   line('expansion-valve', drain, liquid);
   line('expansion-valve', [[1.12, 0.4, -0.1], [1.12, 0.31, -0.1], [1.12, 0.31, -0.3], [-0.24, 0.31, -0.3]], liquid);
   line('expansion-valve', boil.slice(0, 4), cold);
-  line('refrigerant-compressor', boil.slice(5), vapour, 0.034);
+  line('refrigerant-compressor', boil.slice(4), vapour, 0.034);
   k.add('refrigerant-compressor', join(put(revolve([[0, 0], [0.2, 0], [0.21, 0.06], [0.21, 0.42], [0.15, 0.52], [0, 0.55]], 'machineDark', { crease: 0.9 }), cx, 0.25, cz), put(box(0.16, 0.14, 0.08, 'machine'), cx, 0.5, cz + 0.21), ...[0, 2.1, 4.2].map((a) => put(cyl(0.035, 0.04, 'rubber'), ...polar(a, 0.17, 0.22)).translate(cx, 0, cz))), { role: 'inside' });
   k.label('refrigerant-compressor', [cx - 0.05, 0.7, cz + 0.17]);
   // Narrow valve with its adjusting cap: hot side below, cold side above
@@ -408,26 +435,34 @@ export const condensatePit: MachineBuilder = (ctx) => {
   const k = new Kit(ctx);
   const water = MEDIA.condensate.colour as Paint;
   k.add('walls', join(...[0, 1, 2, 3].map((i) => put(box(i % 2 ? 1.6 : 1.28, 0.5, 0.16, 'concrete'), 0, 0, 0.72).rotateY((i * Math.PI) / 2)), box(1.4, 0.06, 1.4, 'concreteDark')));
-  k.add('cover', join(...[0, 1, 2, 3].map((i) => put(box(1.5, 0.04, 0.09, 'steelDark'), 0, 0.5, 0.7).rotateY((i * Math.PI) / 2)), put(box(0.09, 0.04, 1.4, 'steelDark'), -0.15, 0.5), put(box(0.55, 0.035, 1.4, 'steel'), -0.45, 0.5), rod([-0.62, 0.56, 0.4], [-0.62, 0.56, 0.6], 0.012, 'safety', 6), put(sign(ctx.item.tag ?? '', 0.11, 'steelDark'), -0.45, 0.545, 0.1, -Math.PI / 2)));
+  k.add('cover', join(...[0, 1, 2, 3].map((i) => put(box(1.5, 0.04, 0.09, 'steelDark'), 0, 0.5, 0.7).rotateY((i * Math.PI) / 2)), put(box(0.09, 0.04, 1.4, 'steelDark'), -0.15, 0.5), put(box(0.55, 0.035, 1.4, 'steel'), -0.45, 0.5), rod([-0.62, 0.56, 0.4], [-0.62, 0.56, 0.6], 0.012, 'safety', 6), put(sign(ctx.item.tag ?? '', 0.08, 'steelDark'), -0.45, 0.54, 0.1, -Math.PI / 2)));
   k.add('cover', put(box(0.8, 0.02, 1.32, 'white'), 0.29, 0.515), { material: MAT.glass });
-  k.lead('inlet-pipes', 'in1', [[-0.52, 0.25, 0]]);
-  k.lead('inlet-pipes', 'in2', [[0.52, 0.25, 0]]);
+  k.lead('inlet-pipes', 'in1', [[-0.02, 0.25, 0]]);
+  k.lead('inlet-pipes', 'in2', [[0.24, 0.25, 0]]);
   k.lead('sump-pump', 'out', [[0, 0.4, -0.25], [0, 0.28, -0.25]]);
-  k.add('sump-pump', join(put(cyl(0.12, 0.03, 'steelDark'), 0, 0.06, -0.25), put(cyl(0.1, 0.2, 'machine'), 0, 0.09, -0.25), put(cyl(0.07, 0.04, 'machineDark'), 0, 0.29, -0.25), tube([[0.05, 0.32, -0.25], [0.12, 0.42, -0.3], [0.3, 0.46, -0.45]], 0.012, 'rubber', { seg: 5 })));
+  k.add('sump-pump', join(put(cyl(0.12, 0.03, 'steelDark'), 0, 0.06, -0.25), put(cyl(0.1, 0.2, 'machine'), 0, 0.09, -0.25), put(cyl(0.07, 0.04, 'machineDark'), 0, 0.29, -0.25), tube([[0.05, 0.32, -0.25], [0.12, 0.42, -0.3], [0.3, 0.45, -0.45], [0.42, 0.45, -0.5], [0.42, 0.45, -0.66]], 0.012, 'rubber', { seg: 5 })));
   const pool = k.add('water', put(box(1.28, 0.02, 1.28, water), 0, -0.02), { role: 'moving', at: [0, 0.2, 0] });
   // Float on a short arm from a post: it lifts with the water
   k.add('float-switch', rod([0.42, 0.06, -0.35], [0.42, 0.47, -0.35], 0.014, 'steel', 6));
   const arm = k.add('float-switch', join(rod([0, 0, 0], [0, 0, 0.36], 0.009, 'steel', 6), put(ball(0.07, 'safety'), 0, 0, 0.4)), { role: 'moving', at: [0.42, 0.3, -0.35] });
-  let [level, emptying] = [0.2, false];
+  // Water falls from both pipes; the pool stays below them
+  const N = isHigh() ? 14 : 8;
+  const falling = k.add('inlet-pipes', drop(mix(water, 'white', 0.35)), { role: 'moving', count: 2 * N }) as THREE.InstancedMesh;
+  falling.visible = false;
+  let [level, emptying, gone] = [0.15, false, 0];
   return k.finish({
     labelAnchor: [0, 1, 0],
     update: (f) => {
       const { fraction } = f.sim.flows.condensate;
       // The float starts the pump at the top mark and stops it at the bottom one
-      if (level > 0.33) emptying = true; else if (level < 0.13) emptying = false;
+      if (level > 0.2) emptying = true; else if (level < 0.1) emptying = false;
       level += f.dt * (emptying ? -0.03 : 0.012 * Math.min(1, fraction));
       pool.position.y = level;
       arm.rotation.x = Math.asin((0.3 - level) / 0.42);
+      falling.visible = fraction > 0.004;
+      gone = (gone + f.dt * 0.7) % 1;
+      for (let i = 0; i < 2 * N; i++) { const u = (i / (2 * N) + gone) % 1; const s = i % 2 ? 1 : -1; place(falling, i, 0.11 + s * (0.12 - 0.05 * u), 0.25 - (0.25 - level) * u * u, 0.02 * (chance(i, 1) - 0.5), 0.014 * Math.min(1, u * 8), 0.026 * Math.min(1, u * 8)); }
+      falling.instanceMatrix.needsUpdate = true;
     },
   });
 };

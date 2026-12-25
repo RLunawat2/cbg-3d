@@ -50,7 +50,7 @@ One matte Lambert material for everything; the colour is in the geometry, chosen
 ## Animation
 `update({ dt, time, sim, speed, open })` runs every frame that is not paused; `dt` is 0 when paused, so multiply everything by it. Turn shafts at `speed * SPIN.slow|medium|fast`, never at true rpm. Ease towards new values with `follower()`, never jump or flash. Skip work on inside pieces while `f.inside` is false. Do not create objects in `update`.
 
-`stream(k, key, points, { count, size, from, to })` in `machines/stream.ts` sends drops of gas, water or smoke along a path through an open machine; `puffs()` shows escaping gas. Shutdown and control valves have a clear body: `hasClearBody` in `inline.ts` makes the pipe leave a gap there.
+`stream(k, key, points, { count, size, from, to })` in `machines/stream.ts` sends drops of gas, water or smoke along a path through an open machine; `puffs()` shows escaping gas. Shutdown and control valves have a clear body: `hasClearBody` in `equipment.ts` makes the pipe leave a gap there.
 
 ## Quality bar (the primary digester, `digester.ts` and `fitted.ts`)
 Match this for every major machine:

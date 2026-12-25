@@ -144,6 +144,7 @@ export const vacuumPump: MachineBuilder = (ctx) => {
   const exit: Vec3[] = [[xc, 0.5, 0.34], [xc, 0.36, 0.34], [-0.6, 0.36, 0.34]];
   k.add('outlet-silencer', join(bent(exit, 125, off), put(cyl(0.27, 0.95, 'claddingDark'), -0.85, 0.26, 0.34), put(revolve([[0.27, 0], [0.12, 0.14], [0, 0.14]], 'claddingDark'), -0.85, 1.21, 0.34), ...[0.45, 0.95].map((y) => put(revolve([[0.27, 0], [0.285, 0], [0.285, 0.05], [0.27, 0.05]], 'cladding'), -0.85, y, 0.34))));
   k.lead('outlet-silencer', 'out', [[-1.2, 1, 0], [-1.2, 1, 0.34], [-1.0, 1, 0.34]], off);
+  k.lead('outlet-silencer', 'letDown', [[-0.85, 1.28, 0.34]], off);
 
   k.explode('claw-rotors', [0, 0, 0.75]); k.explode('timing-gears', [0, 0, 0.15], 0.3); k.explode('motor', [0, 0, -0.7]); k.explode('coupling', [0, 0, -0.35]); k.explode('outlet-silencer', [-0.6, 0, 0.3]); k.explode('inlet-nozzle', [0.35, 0.4, 0]); k.explode('shaft-seals', [0, 0, 0.4], 0.2);
   k.label('claw-rotors', [xc - p, yc - 0.1, zf]); k.label('timing-gears', [xc - 0.05, yc + 0.08, 0.02]); k.label('shaft-seals', [xc + p, yc + 0.09, zb + 0.04]); k.label('casing', [xc + 0.48, yc - 0.25, zb + 0.01]); k.label('casing', [xc, 1.16, 0.3]);
@@ -161,19 +162,20 @@ export const vacuumPump: MachineBuilder = (ctx) => {
     update: (f) => {
       const s = f.dt * f.speed * SPIN.medium * 0.7;
       shaft.rotation.z -= s;
-      move(() => f.speed, f.dt);
+      const pumped = f.sim.flows.vacuumGas.fraction;
+      move(() => pumped, f.dt);
       if (!f.inside) return;
       angle += s;
       wheels[0]!.rotation.z = gears[0]!.rotation.z = angle;
       wheels[1]!.rotation.z = -angle;
       gears[1]!.rotation.z = -angle + PI / 20;
-      gone += f.dt * Math.min(1.2, f.speed) * 0.24;
+      gone += f.dt * Math.min(1.2, pumped) * 0.24;
       const share = f.sim.readings.offGasCH4 / 100;
       for (let i = 0; i < 2 * N; i++) {
         const way = ways[i % 2]!;
         const u = (i / (2 * N) + gone) % 1;
         way.sample(way.length * (1 - (1 - u) ** 1.7), at);
-        const w = Math.min(1, u * 10, (1 - u) * 10) * Math.min(1, f.speed * 5);
+        const w = Math.min(1, u * 10, (1 - u) * 10) * Math.min(1, pumped * 5);
         place(dots, i, at.x + 0.05 * (chance(i, 1) - 0.5), at.y, at.z + 0.05, 0.017 * w, 0.024 * w, at.dx, at.dy, at.dz);
         dots.setColorAt(i, colourOf(spread(i) < share ? METHANE : CARBON_DIOXIDE));
       }

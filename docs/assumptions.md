@@ -122,7 +122,7 @@ VPSA means vacuum pressure swing adsorption: a solid bed grips carbon dioxide un
 |---|---|---|---|---|---|---|
 | U-01 | Methane recovery | 0.97 | fraction | spec, S5 | sourced | S5: 1–5% methane lost. S18 states at least 93% |
 | U-02 | Adsorption pressure | 5 | bar(g) | S6, S5 | assumed | S6 slides: 4–8 bar; S5: about 6–10 bar for plain PSA |
-| U-03 | Vacuum during regeneration | 0.2 | bar(a) | – | assumed | No page we read states a plant value |
+| U-03 | Vacuum during regeneration | 0.2 | bar(a) | – | assumed | No page we read states a plant value. The app shows it as on a gauge: 0.2 − 1.013 = −0.8 bar(g) |
 | U-04 | Full cycle time per vessel | 12 | min | – | assumed | Four 3-minute steps; no source found |
 | U-05 | Number of vessels | 4 | vessels | S5 | sourced | S5: usually four to six in parallel |
 | U-06 | VPSA electricity | 0.26 | kWh/Nm3 raw gas | S6 | sourced | From the PSA row of the jumbled S6 table |
@@ -130,6 +130,7 @@ VPSA means vacuum pressure swing adsorption: a solid bed grips carbon dioxide un
 | U-08 | Adsorbent bed depth | 2 | m | – | assumed | |
 | U-09 | Adsorbent bulk density | 650 | kg/m3 | – | assumed | |
 | U-10 | Instrument air to VPSA valves | 10 | Nm3/h | – | assumed | |
+| U-11 | Part of the off-gas that leaves by its own pressure during let-down | 0.3 | fraction | – | assumed | The vacuum pump pulls out the rest. By M-34 the beads would free about half at the pressure of the outside air if they had longer than 3 minutes |
 
 ## Product and dispatch
 | ID | Parameter | Value | Unit | Source | Status | Note |

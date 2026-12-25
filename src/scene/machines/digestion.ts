@@ -111,8 +111,12 @@ export const boiler: MachineBuilder = (ctx) => {
   const pump = getItem('hot-water-pump');
   const [px, pz] = [pump.position[0] - ctx.item.position[0], pump.position[2] - ctx.item.position[2]];
   const [pl, ph] = pump.size;
+  // The pump stands at an angle, so that both its wheel and its motor can be seen
+  const tilt = (pump.rotation * Math.PI) / 180;
+  const along = (l: number, y: number): Vec3 => [px + l * Math.cos(tilt), y, pz - l * Math.sin(tilt)];
+  const [ex, , ez] = along(pl / 2 + 0.35, 0);
   k.add('headers', join(rod([-2.6, 1.55, -1.55], [2.6, 1.55, -1.55], 0.075, hot), rod([-2.6, 0.75, -1.55], [2.6, 0.75, -1.55], 0.075, cool),
-    tube(roundCorners([[1.2, 1.95, -0.3], [1.2, 1.95, -0.75], [2.82, 1.95, -0.75], [2.82, ph / 2, -0.75], [2.82, ph / 2, pz], [px + pl / 2, ph / 2, pz]], 0.16, 5), 0.055, hot), tube(roundCorners([[px + pl * 0.26, ph * 0.85, pz], [px + pl * 0.26, 1.55, pz], [px + pl * 0.26, 1.55, -1.55]], 0.14, 5), 0.055, hot),
+    tube(roundCorners([[1.2, 1.95, -0.3], [1.2, 1.95, ez], [ex, 1.95, ez], [ex, ph / 2, ez], along(pl / 2, ph / 2)], 0.16, 5), 0.055, hot), tube(roundCorners([along(pl * 0.26, ph * 0.85), along(pl * 0.26, 1.55), [along(pl * 0.26, 0)[0], 1.55, -1.55]], 0.14, 5), 0.055, hot),
     rod([-0.4, 0.95, -1.55 + 0.02], [-0.4, 0.95, -0.1], 0.055, cool), rod([-0.4, 0.75, -1.55], [-0.4, 0.95, -1.55], 0.055, cool), repeat(box(0.07, 1.42, 0.07, 'galvanised'), [[-2.55, 0.12, -1.55], [0.5, 0.12, -1.55], [2.55, 0.12, -1.55]])));
 
   const [fresh, tired] = [mix('flame', 'white', 0.25), mix('steel', 'white', 0.35)];

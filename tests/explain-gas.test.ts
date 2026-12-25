@@ -43,7 +43,7 @@ describe('explanations of cleaning, upgrading, dispatch and safety', () => {
   it('has enough steps, parts, failures and detail', () => {
     const outside = (n: number, min: number, max: number) => n < min || n > max;
     expect(offenders((e, id) => getItem(id).major
-      && (outside(e.steps.length, 4, 6) || outside(e.parts.length, 5, 10) || outside(e.failures.length, 2, 4) || outside(e.learnMore.length, 1, 4)))).toEqual([]);
+      && (outside(e.steps.length, 4, 6) || outside(e.parts.length, 5, 11) || outside(e.failures.length, 2, 4) || outside(e.learnMore.length, 1, 4)))).toEqual([]);
     expect(offenders((e, id) => !getItem(id).major
       && (outside(e.steps.length, 2, 3) || outside(e.parts.length, 2, 4) || outside(e.failures.length, 1, 2) || outside(e.learnMore.length, 0, 1)))).toEqual([]);
   });

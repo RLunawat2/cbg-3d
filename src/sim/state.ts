@@ -81,7 +81,7 @@ export interface Rates {
   feed: number; cotton: number; rejects: number; freshWater: number; slurry: number; transfer: number; digestate: number;
   separatedSolids: number; separatedLiquid: number; recycle: number; surplusLiquid: number;
   gas1: number; gas2: number; rawGas: number; boilerGas: number; flareGas: number; upgradingGas: number;
-  productGas: number; offGas: number; offSpecGas: number; compressedGas: number; fillGas: number;
+  productGas: number; offGas: number; letDownGas: number; vacuumGas: number; offSpecGas: number; compressedGas: number; fillGas: number;
   heat1: number; heat2: number; cooling: number; condensate: number; dosingAir: number; instrumentAir: number;
   vent: number; leak: number; ch4Made: number; solidsLoading: number;
 }
@@ -190,7 +190,7 @@ export const newLedger = (): Ledger => ({
 
 const zeroRates = (): Rates => ({
   feed: 0, cotton: 0, rejects: 0, freshWater: 0, slurry: 0, transfer: 0, digestate: 0, separatedSolids: 0, separatedLiquid: 0,
-  recycle: 0, surplusLiquid: 0, gas1: 0, gas2: 0, rawGas: 0, boilerGas: 0, flareGas: 0, upgradingGas: 0, productGas: 0, offGas: 0,
+  recycle: 0, surplusLiquid: 0, gas1: 0, gas2: 0, rawGas: 0, boilerGas: 0, flareGas: 0, upgradingGas: 0, productGas: 0, offGas: 0, letDownGas: 0, vacuumGas: 0,
   offSpecGas: 0, compressedGas: 0, fillGas: 0, heat1: 0, heat2: 0, cooling: 0, condensate: 0, dosingAir: 0, instrumentAir: 0,
   vent: 0, leak: 0, ch4Made: 0, solidsLoading: 0,
 });

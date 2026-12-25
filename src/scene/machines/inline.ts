@@ -22,8 +22,6 @@ export function onPipe(ctx: BuildContext): { k: Kit; dn: number } {
   k.root = frame;
   return { k, dn: ctx.on?.dn ?? 100 };
 }
-/** Items drawn with a clear body: the pipe leaves a gap there. */
-export const hasClearBody = (i: { readonly id: string; readonly type: string }): boolean => i.type === 'valve-shutdown' || i.type === 'valve-control' || i.id === 'v-upgrading-inlet' || i.id === 'ft-raw-gas';
 /** Valve body that can be looked into: solid flanges and a clear middle. Returns the radius of the middle. */
 function clearBody(k: Kit, dn: number): number {
   const [r, h] = [pipeRadius(dn), valveHalf(dn)];

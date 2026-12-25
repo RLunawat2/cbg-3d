@@ -18,6 +18,9 @@ const beadTonnes = ((Math.PI / 4) * d('vpsaVesselDiameter') ** 2 * d('vpsaBedDep
 const offGasCH4 = pct(BALANCE.offGasCH4Fraction);
 const offGasCO2 = pct(BALANCE.offGas.CO2 / d('densityCO2') / BALANCE.offGas.nm3);
 const vacuumSwell = Math.round(1 / d('vpsaVacuum'));
+/** The vacuum as a gauge shows it, bar(g), and the same without its sign */
+const below = Math.round((1.013 - d('vpsaVacuum')) * 10) / 10;
+const VACUUM = `about −${below} ${BAR}, as a gauge shows it. Zero is the outside air, and −1 would be completely empty`;
 
 /** The visible pieces are the same in all four vessels, so the 3D model can share them. */
 const vesselParts = (bed: string, bottom: string, top: string, gauge: string) => [
@@ -135,14 +138,15 @@ export const upgrading: ExplanationSet = {
     steps: [
       'Compressed gas enters the feed pipe at one end of the skid. A valve opens the way to the bottom of one vessel only.',
       'Clean gas comes back from the top of that vessel. A second valve lets it into the product pipe.',
-      'At the same time, other valves let the pressure down in one vessel, join another to the vacuum pump, and build up the pressure in the last.',
+      'At the same time, other valves let the pressure down in one vessel, join another to the vacuum pump, and build up the pressure in the last. The let-down gas and the vacuum have a pipe each.',
       `Every ${stepMinutes} minutes the controller sends short puffs of compressed air to the valves, and every vessel moves on to its next step.`,
       'A small switch on each valve reports where it really stands. If one is not where it should be, an alarm comes on.',
     ],
     parts: [
       { key: 'feed-header', name: 'Feed pipe', does: 'Shared pipe that brings compressed gas to all the feed valves.' },
       { key: 'product-header', name: 'Product pipe', does: 'Shared pipe that collects the cleaned gas near the top.' },
-      { key: 'vacuum-header', name: 'Off-gas pipe', does: 'The wide shared pipe that leads to the vacuum pump.' },
+      { key: 'vacuum-header', name: 'Vacuum pipe', does: 'The wide shared pipe that leads to the vacuum pump.' },
+      { key: 'let-down-header', name: 'Let-down pipe', does: 'Takes the gas of the vessel that lets its pressure down past the vacuum pump. If it shared the vacuum pipe, it would blow into the vessel that is under vacuum.' },
       { key: 'feed-valves', name: 'Feed valves', does: 'One per vessel. They let gas in at the bottom while the vessel is cleaning.' },
       { key: 'product-valves', name: 'Product valves', does: 'One per vessel. They let cleaned gas out at the top.' },
       { key: 'let-down-valves', name: 'Let-down valves', does: 'One per vessel. They release the pressure of a full vessel.' },
@@ -158,7 +162,7 @@ export const upgrading: ExplanationSet = {
     ],
     ifRemoved: 'Nothing would guide the gas from vessel to vessel. The first vessel would be full within minutes, and biogas would then pass straight through it unchanged.',
     learnMore: [
-      { title: 'Who does what at the same time', text: 'While A cleans gas, B builds up pressure, C is emptied by vacuum and D lets its pressure down. Then everyone moves on. B cleans, C builds up, D is emptied and A lets down. After four such steps the round starts again.' },
+      { title: 'Who does what at the same time', text: 'While A cleans gas, B builds up pressure, C is emptied by vacuum and D lets its pressure down. Then everyone moves on. B cleans, C builds up, D is emptied and A lets down. After four such steps the round starts again. If one vessel is shut off, the other three share the round, and each cleans for a third of the time.' },
       { title: 'Why air moves the valves', text: 'Compressed air is quick and strong, and it cannot make a spark. The air stays in its own small cylinders and never mixes with the gas.' },
       { title: 'A hard life for a valve', text: `One round takes ${d('vpsaCycle')} minutes, so each valve opens and closes about ${roundsPerDay} times a day. Most shut-off valves in the plant do not move for weeks. That is why these are often the first to wear out.` },
     ],
@@ -181,7 +185,7 @@ export const upgrading: ExplanationSet = {
     ],
     ifRemoved: 'The controller would be blind. The pressure could sag without anyone knowing, and the first sign would be product that fails its quality check.',
     learnMore: [
-      { title: 'Two ways to count pressure', text: `Most gauges start counting at the pressure of the outside air. This is written bar(g), for gauge. Vacuum is counted from completely empty space and written bar(a), for absolute. The ${d('vpsaPressure')} bar(g) here is therefore about ${d('vpsaPressure') + 1} bar(a).` },
+      { title: 'What zero means on a pressure gauge', text: `All gauges here start counting at the pressure of the outside air. This is written bar(g), for gauge. Zero is the outside air, ${d('vpsaPressure')} is the pressure while cleaning, and a number below zero is vacuum. Engineers also count from completely empty space, which gives numbers about 1 higher. This model does not use that second way.` },
     ],
   },
 
@@ -193,7 +197,7 @@ export const upgrading: ExplanationSet = {
       'Under pressure, carbon dioxide sticks to the beads. Methane hardly sticks, so it leaves at the top as product.',
       `After ${stepMinutes} minutes the beads are nearly full. The valves pass the gas on to vessel B before carbon dioxide can slip through.`,
       'Vessel A lets its pressure down. Some of the carbon dioxide comes loose and leaves at the bottom.',
-      `The vacuum pump then pulls the pressure down to about ${d('vpsaVacuum')} bar, far below that of the outside air. The beads let go of most of the rest.`,
+      `The vacuum pump then pulls the pressure down to ${VACUUM}. The beads let go of most of the rest.`,
       'Gas is let back in to raise the pressure. Vessel A is ready again when vessel D has finished its turn.',
     ],
     parts: vesselParts(
@@ -249,7 +253,7 @@ export const upgrading: ExplanationSet = {
       'C takes over from B. Biogas rises through the beads, carbon dioxide stays behind and methane leaves at the top.',
       'When D takes over, the bottom of C is opened. The pressure falls to about that of the outside air.',
       'At this pressure the beads would still keep a large part of their carbon dioxide. So the vacuum valve opens next.',
-      `The vacuum pump pulls the pressure down to about ${d('vpsaVacuum')} ${BAR}. With so little gas pressing on them, the beads let go.`,
+      `The vacuum pump pulls the pressure down to ${VACUUM}. With so little gas pressing on them, the beads let go.`,
       'Carbon dioxide streams out at the bottom as off-gas. Then the vacuum valve shuts, and the pressure is built up for the next turn.',
     ],
     parts: vesselParts(
@@ -264,7 +268,7 @@ export const upgrading: ExplanationSet = {
     ],
     ifRemoved: 'Three vessels would share the work of four. They could clean only about three-quarters of the gas, and the rest would end up in the flare.',
     learnMore: [
-      { title: 'Why vacuum is worth its electricity', text: `How much carbon dioxide the beads hold depends on how hard the gas presses on them. Letting the pressure down to that of the outside air frees only part of it. Going on to ${d('vpsaVacuum')} bar more than doubles what one vessel can catch per round in this model.` },
+      { title: 'Why vacuum is worth its electricity', text: `How much carbon dioxide the beads hold depends on how hard the gas presses on them. Letting the pressure down to that of the outside air frees only part of it. Going on to −${below} bar(g) more than doubles what one vessel can catch per round in this model.` },
       { title: 'Why one stuck valve spoils everything', text: 'If C cannot empty its beads, gas passes through it almost unchanged during its turn. That poor gas mixes with the good gas from A, B and D in the buffer tank. The mixture fails the quality check, so none of it can be sold.' },
     ],
   },
@@ -274,7 +278,7 @@ export const upgrading: ExplanationSet = {
     likeThis: 'Like four people who share a tiring job: one works while the other three recover.',
     steps: [
       'While vessel A cleans gas, D has just finished its turn. Its beads are full and it is still under pressure.',
-      'A valve opens, and the pressure falls to about that of the outside air. The gas between the beads leaves first, and it still contains some methane.',
+      'A valve opens, and the pressure falls to about that of the outside air. The gas between the beads leaves first, and it still contains some methane. It goes past the vacuum pump straight to the off-gas line.',
       'While B cleans gas, the vacuum pump pulls the carbon dioxide out of the beads of D.',
       'While C cleans gas, the pressure in D is slowly built up again.',
       'Then it is the turn of D. Carbon dioxide sticks to its beads, methane flows on towards the buffer tank, and the round is complete.',
@@ -304,7 +308,8 @@ export const upgrading: ExplanationSet = {
       'The valve skid connects one vessel at a time to the wide suction pipe.',
       'Inside the pump two hook-shaped wheels turn close together without touching. They open a space, and gas flows into it.',
       'The space then shrinks and pushes the gas out on the other side.',
-      `The pressure in the vessel sinks to about ${d('vpsaVacuum')} ${BAR}. The beads can no longer hold their carbon dioxide.`,
+      `The pressure in the vessel sinks to ${VACUUM}. The beads can no longer hold their carbon dioxide.`,
+      'Gas from a vessel that lets its pressure down needs no pump. It comes through a pipe of its own and joins behind the pump, at the silencer.',
       'The gas, now called off-gas, flows past a methane analyser to the off-gas stack.',
     ],
     parts: [
@@ -315,7 +320,7 @@ export const upgrading: ExplanationSet = {
       { key: 'casing', name: 'Casing', does: 'Fits closely around the wheels. Its cooling fins give off heat.' },
       { key: 'shaft-seals', name: 'Shaft seals', does: 'Keep outside air from being sucked in along the shafts.' },
       { key: 'inlet-nozzle', name: 'Suction inlet', does: 'The wide opening for the thin gas from the vessels.' },
-      { key: 'outlet-silencer', name: 'Outlet silencer', does: 'Softens the pulsing noise of the gas that leaves.' },
+      { key: 'outlet-silencer', name: 'Outlet silencer', does: 'Softens the pulsing noise of the gas that leaves, and the rush of the let-down gas that joins here.' },
     ],
     failures: [
       { name: 'Weak vacuum', sign: 'No vessel reaches its usual low pressure, and the product slowly gets poorer.', cause: 'The wheels are worn, or air is sucked in through a leak.', action: 'Search for leaks first, then have the pump overhauled.' },
@@ -323,7 +328,7 @@ export const upgrading: ExplanationSet = {
     ],
     ifRemoved: 'The beads would keep a large part of their carbon dioxide after every round. The vessels could then clean only a small part of the gas.',
     learnMore: [
-      { title: 'Why the suction pipe is so wide', text: `At ${d('vpsaVacuum')} bar gas takes up about ${vacuumSwell} times as much room as at normal air pressure. It needs a wide pipe to get through. The suction pipe here is ${getConnection('vpsa-vacuum').dn} mm wide, while the product pipe is only ${getConnection('vpsa-product').dn} mm.` },
+      { title: 'Why the suction pipe is so wide', text: `At −${below} bar(g) gas takes up about ${vacuumSwell} times as much room as at normal air pressure. It needs a wide pipe to get through. The suction pipe here is ${getConnection('vpsa-vacuum').dn} mm wide, while the product pipe is only ${getConnection('vpsa-product').dn} mm.` },
       { title: 'Leaks work the other way round', text: 'In a pipe under pressure, a leak lets gas out. In a pipe under vacuum, it pulls air in, and you hear and smell nothing. Air mixed with methane can explode, so tightness matters just as much on this side.' },
     ],
   },
@@ -353,7 +358,7 @@ export const upgrading: ExplanationSet = {
   'offgas-stack': {
     purpose: 'Releases the carbon dioxide taken out of the gas high above the ground, where the wind mixes it with air.',
     steps: [
-      'Off-gas arrives from the vacuum pump. On the way an analyser checks how much methane is in it.',
+      'Off-gas arrives from two places: pulled out by the vacuum pump, and let down from a vessel under pressure. On the way an analyser checks how much methane is in the mixture.',
       'It rises through the tall pipe and leaves at the open top.',
       'The wind thins it out before it can sink to where people walk and breathe.',
     ],
