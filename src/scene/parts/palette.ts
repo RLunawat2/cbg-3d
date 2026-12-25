@@ -3,6 +3,7 @@
  * Colour is stored in the geometry (vertex colours), so one material draws everything and machines can be merged.
  */
 import * as THREE from 'three';
+import { mayGiveWay } from '../see';
 
 /** Calm, matte, mid-tone. No pure white or black. */
 export const PALETTE = {
@@ -40,9 +41,9 @@ export function mix(a: Paint, b: Paint, t: number): Paint {
  */
 export const MAT = {
   /** Everything opaque */
-  solid: new THREE.MeshLambertMaterial({ name: 'solid', vertexColors: true }),
+  solid: mayGiveWay(new THREE.MeshLambertMaterial({ name: 'solid', vertexColors: true })),
   /** Thin walls that a cutaway opens: both sides are drawn once open */
-  shell: new THREE.MeshLambertMaterial({ name: 'shell', vertexColors: true, side: THREE.DoubleSide }),
+  shell: mayGiveWay(new THREE.MeshLambertMaterial({ name: 'shell', vertexColors: true, side: THREE.DoubleSide })),
   /** Sight glasses, windows of the control room, mesh screens */
   glass: new THREE.MeshLambertMaterial({ name: 'glass', vertexColors: true, transparent: true, opacity: 0.4, depthWrite: false }),
 };

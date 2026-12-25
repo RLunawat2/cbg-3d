@@ -1,8 +1,10 @@
+import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { EQUIPMENT } from '../src/data/equipment';
 import { INNER_TREES } from '../src/scene/site';
 import { AHEAD, Haulage } from '../src/scene/machines/haulage';
 import { BAR, bore, PITCH, pocket, slide } from '../src/scene/machines/feedPump';
+import { buildMachine } from '../src/scene/machines';
 import { newSample } from '../src/scene/core/route';
 import { isFree } from '../src/scene/core/walk';
 import type { Footprint } from '../src/scene/core/walk';
@@ -50,6 +52,16 @@ describe('feed yard traffic', () => {
     const seen = new Set<string>();
     drive(175, 200, (h) => { if (h.tractor.leg.name.startsWith('weigh')) seen.add(h.weight.toFixed(1)); });
     expect([...seen]).toEqual(['15.0', '7.0']);
+  });
+});
+describe('feed that stops', () => {
+  it('leaves nothing hanging in the hopper of the shredder', () => {
+    const m = buildMachine(EQUIPMENT.find((i) => i.id === 'shredder')!, 'high');
+    const long = m.parts.hopper!.children.find((o) => o instanceof THREE.InstancedMesh) as THREE.InstancedMesh;
+    const sim = createSim();
+    const shown = (speed: number): number => { for (let i = 0; i < 100; i++) m.update!({ dt: 0.1, time: i / 10, sim, speed, open: 1, inside: true }); return Math.max(...long.instanceMatrix.array.filter((_, i) => i % 16 === 5).map(Math.abs)); };
+    expect(shown(1)).toBeGreaterThan(0.1);
+    expect(shown(0)).toBeLessThan(1e-6);
   });
 });
 describe('feed pump', () => {

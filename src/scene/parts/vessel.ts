@@ -84,6 +84,8 @@ const STROKES: Readonly<Record<string, string>> = {
   R: '00 04 14 23 12 02|12 20', S: '01 10 21 12 03 14 23', T: '10 14|04 24', V: '04 10 24', W: '04 00 12 20 24', '-': '02 22',
   0: '10 01 03 14 23 21 10', 1: '03 14 10', 2: '03 14 23 00 20', 3: '04 24 12 21 10 01', 4: '10 14 01 21', 5: '24 04 02 12 21 10 01', 6: '23 14 03 01 10 21 12 01', 7: '04 24 10', 8: '12 03 14 23 12 01 10 21 12', 9: '01 10 21 23 14 03 12 23',
 };
+/** Raised no more than a fifth of the stroke spacing: on small letters the sides would fill the gaps */
+const RAISED = 0.2;
 /** Equipment tag in raised letters `h` high, facing +z, centred on x, standing on y = 0. Needs no texture, so it stays sharp and costs no draw call. */
 export function sign(text: string, h: number, paint: Paint): Geo {
   const s = h / 4;
@@ -95,7 +97,7 @@ export function sign(text: string, h: number, paint: Paint): Geo {
       const a = p[k]!;
       const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
       const [ex, ey] = [((b[0] - a[0]) / l) * s * 0.12, ((b[1] - a[1]) / l) * s * 0.12]; // overlap at the corners
-      return bar([a[0] - ex, a[1] - ey, 0], [b[0] + ex, b[1] + ey, 0], s * 0.55, 0.03, paint);
+      return bar([a[0] - ex, a[1] - ey, 0], [b[0] + ex, b[1] + ey, 0], s * 0.55, Math.min(0.03, s * RAISED), paint);
     });
   })));
 }

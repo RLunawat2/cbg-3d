@@ -95,20 +95,29 @@ const door = (x: number, z: number, turn = 0) => put(join(box(1.1, 2.2, 0.06, 't
 
 /**
  * Screen or name strip w x h metres facing +z, with its lower edge at `at`. It is painted again only when its lines change, at most once a second.
+ * `letters` = height of its words in metres: `legible` tells whether they are at least 16 px on screen now.
  * It is a swarm of one, because outlines cannot handle a piece with a picture on it.
  */
-function board(k: Kit, key: string, w: number, h: number, at: Vec3, paint: (g: CanvasRenderingContext2D, lines: readonly string[]) => void): { show: (lines: readonly string[], time: number) => void; dispose: () => void } {
+function board(k: Kit, key: string, w: number, h: number, at: Vec3, paint: (g: CanvasRenderingContext2D, lines: readonly string[], legible: boolean) => void, letters = 0): { show: (lines: readonly string[], time: number) => void; dispose: () => void } {
   const PX = 160;
   const material = new THREE.MeshBasicMaterial({ name: 'board', color: '#33413f' });
   const g = sheet([[0, 0], [w, 0], [w, h], [0, h]], 'white');
   const p = g.getAttribute('position');
   g.setAttribute('uv', new THREE.Float32BufferAttribute(Array.from({ length: p.count }, (_, i) => [p.getX(i) / w, p.getY(i) / h]).flat(), 2));
-  place(k.add(key, g, { role: 'inside', at: [at[0] - w / 2, at[1], at[2]], count: 1, material }) as THREE.InstancedMesh, 0, 0, 0, 0, 1);
+  const mesh = k.add(key, g, { role: 'inside', at: [at[0] - w / 2, at[1], at[2]], count: 1, material }) as THREE.InstancedMesh;
+  place(mesh, 0, 0, 0, 0, 1);
+  let legible = true;
+  const [eye, here] = [new THREE.Vector3(), new THREE.Vector3()];
+  mesh.onBeforeRender = (renderer, _scene, camera) => {
+    if (!letters || !(camera instanceof THREE.PerspectiveCamera)) return;
+    const away = eye.setFromMatrixPosition(camera.matrixWorld).distanceTo(mesh.localToWorld(here.set(w / 2, h / 2, 0)));
+    legible = (letters * renderer.domElement.clientHeight) / (2 * away * Math.tan((camera.fov * Math.PI) / 360)) >= 16;
+  };
   let [now, next] = ['', -1];
   let pen: CanvasRenderingContext2D | null = null;
   return {
     show(lines, time) {
-      const text = lines.join('|');
+      const text = lines.join('|') + legible;
       if (text === now || time < next) return;
       [now, next] = [text, time + 1];
       if (!pen) {
@@ -123,7 +132,7 @@ function board(k: Kit, key: string, w: number, h: number, at: Vec3, paint: (g: C
       }
       pen.fillStyle = '#33413f';
       pen.fillRect(0, 0, w, h);
-      paint(pen, lines);
+      paint(pen, lines, legible);
       material.map!.needsUpdate = true;
     },
     dispose() { material.map?.dispose(); material.dispose(); },
@@ -248,15 +257,15 @@ export const electricalPanel: MachineBuilder = (ctx) => {
     return tube([[x, 0.8, back + 0.1], [x, 0.3, back + 0.1], [x, y, lane], [Math.max(-3.7, Math.min(3.7, p[0])), y, lane], Math.abs(p[0]) >= w / 2 ? [p[0], p[1], lane] : [p[0], p[1], -dp / 2], p], 0.022, i % 2 ? 'rubber' : 'steelDark', { seg: 6 });
   }), tube([[cx(0), 1.1, back + 0.12], [cx(0), 0.16, back + 0.1]], 0.05, 'rubber', { seg: 8 })), { role: 'inside' });
   k.label('cables', [cx(4) + 0.2, 0.2, -1.85]);
-  const head = 0.32;
-  const strip = board(k, 'motor-starters', cw * 8, head, [0, y1 - head, z1], (g, lines) => lines.forEach((t, i) => {
-    write(g, i ? CIRCUITS[i - 1]!.name : 'Main', (i + 0.5) * cw, 0.14, 0.145, INK, cw - 0.06);
+  const [head, WORDS] = [0.46, 0.19];
+  const strip = board(k, 'motor-starters', cw * 8, head, [0, y1 - head, z1], (g, lines, legible) => lines.forEach((t, i) => {
+    if (legible) write(g, i ? CIRCUITS[i - 1]!.name : 'Main', (i + 0.5) * cw, 0.18, WORDS, INK, cw - 0.06);
     // The state is also a coloured field, so it reads from further away than the word
     g.fillStyle = t === 'Tripped' ? AMBER : t === 'Off' || t === 'Ready' ? '#4c5a57' : '#47705a';
-    g.fillRect(i * cw + 0.03, 0.165, cw - 0.06, 0.145);
-    write(g, t, (i + 0.5) * cw, 0.287, 0.14, t === 'Tripped' ? '#2b2f2d' : INK, cw - 0.1);
+    g.fillRect(i * cw + 0.03, 0.23, cw - 0.06, 0.2);
+    if (legible) write(g, t, (i + 0.5) * cw, 0.395, WORDS, t === 'Tripped' ? '#2b2f2d' : INK, cw - 0.1);
     if (i) { g.fillStyle = SOFT; g.fillRect(i * cw, 0.02, 0.008, head - 0.04); }
-  }));
+  }), WORDS);
   for (const [key, by] of Object.entries({ ventilation: [0, 0.9, -0.3], 'feeder-breakers': [0, 0, 1.4], 'main-breaker': [0, 0, 1.9], 'overload-relays': [0, 0, 0.9], busbars: [0, 1.35, 0.4], 'earth-bar': [0, -0.12, 0.6] } as const)) k.explode(key, by);
   const on = CIRCUITS.map(() => follower(3));
   return k.finish({

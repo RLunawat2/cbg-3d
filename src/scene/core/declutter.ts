@@ -10,6 +10,9 @@ export interface LabelBox {
   /** Set by declutter; last frame's value is used to stop flicker */
   shown: boolean;
 }
+/** Part of the screen that belongs to one thing, px */
+export interface Area { left: number; right: number; top: number; bottom: number }
+export const covers = (l: LabelBox, a: Area): boolean => l.x + l.w / 2 > a.left && l.x - l.w / 2 < a.right && l.y > a.top && l.y - l.h < a.bottom;
 export interface Screen { width: number; height: number }
 
 const order: number[] = [];

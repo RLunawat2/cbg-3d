@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { callouts } from './core/callouts';
 import type { Callout } from './core/callouts';
-import { declutter } from './core/declutter';
-import type { LabelBox } from './core/declutter';
+import { covers, declutter } from './core/declutter';
+import type { Area, LabelBox } from './core/declutter';
 import type { Ray, Shape } from './core/shapes';
 import { blocked } from './core/shapes';
 
@@ -17,7 +17,8 @@ const CSS = `
 .pv-label.pv-hot{background:#2f5f86;color:#f4f4ee;border-color:#2f5f86}
 .pv-label.pv-pipe{font-weight:500;border-left:5px solid var(--c,#666);border-radius:4px}
 .pv-label.pv-part{z-index:-1;font-weight:500;background:rgba(228,234,236,.94);border-color:rgba(60,86,100,.5)}
-.pv-line{position:absolute;left:0;top:-1px;z-index:-2;width:0;height:2px;background:#33474f;transform-origin:0 50%;visibility:hidden}
+.pv-lines{position:absolute;inset:0;z-index:-2}
+.pv-line{position:absolute;left:0;top:-1px;width:0;height:2px;background:#33474f;transform-origin:0 50%;visibility:hidden}
 .pv-line.pv-on{visibility:visible}
 .pv-line::after{content:'';position:absolute;right:-3.5px;top:-2.5px;width:7px;height:7px;border-radius:50%;background:#33474f}
 .pv-calm .pv-label{transition:none}`;
@@ -34,6 +35,8 @@ export interface LabelSpec {
   readonly points?: readonly THREE.Object3D[];
 }
 const inSight = (o: THREE.Object3D): boolean => { for (let n: THREE.Object3D | null = o; n; n = n.parent) if (!n.visible) return false; return true; };
+/** Smallest upright rectangle round some points */
+export const frame = (p: ReadonlyArray<readonly [number, number]>): Area => ({ left: Math.min(...p.map((q) => q[0])), right: Math.max(...p.map((q) => q[0])), top: Math.min(...p.map((q) => q[1])), bottom: Math.max(...p.map((q) => q[1])) });
 /** What the view knows and the labels need */
 export interface Sight {
   readonly solids: readonly Shape[];
@@ -45,13 +48,18 @@ export interface Sight {
   /** Is nothing of the open machine between the camera and this point of the item? Costly, so it is asked for a few labels per frame */
   clear(id: string, at: THREE.Vector3): boolean;
   /** Left and right end on screen of the machine whose parts are named */
-  readonly outline: { left: number; right: number };
+  readonly outline: Area;
+  /** Places that only their own names may cover: the open machine and the selected item. Alarms may show anywhere */
+  readonly kept: Array<{ readonly area: Area; own(id: string): boolean }>;
+  /** Displays with words or numbers on the open machine: corner points on screen. Lines pass behind them, and no name covers them */
+  readonly displays: Array<ReadonlyArray<readonly [number, number]>>;
 }
 interface Label extends LabelBox, Callout { spec: LabelSpec; el: HTMLElement; dist: number; hidden: boolean; wasShown: boolean; tx: number; ty: number; clear: boolean; point: THREE.Object3D | undefined; line: HTMLElement | null }
 
 export class Labels {
   readonly el: HTMLElement;
   private labels: Label[];
+  private readonly lines = document.createElement('div');
   private readonly style = document.createElement('style');
   private readonly v = new THREE.Vector3();
   private readonly ray: Ray = { ox: 0, oy: 0, oz: 0, dx: 0, dy: 0, dz: 0 };
@@ -74,6 +82,8 @@ export class Labels {
     this.el = document.createElement('div');
     this.el.className = 'pv-labels';
     this.el.setAttribute('aria-hidden', 'true'); // the page offers the same names in the equipment list
+    this.lines.className = 'pv-lines';
+    this.el.append(this.lines);
     container.append(this.style, this.el);
     this.labels = this.make(specs);
   }
@@ -86,7 +96,7 @@ export class Labels {
       this.el.append(el);
       // From the name of a part to the part; under all names
       const line = spec.kind === 'part' ? document.createElement('div') : null;
-      if (line) { line.className = 'pv-line'; this.el.append(line); }
+      if (line) { line.className = 'pv-line'; this.lines.append(line); }
       return { spec, line, el, x: 0, y: 0, w: 0, h: 0, priority: spec.priority, wanted: false, shown: false, dist: 0, hidden: false, wasShown: false, tx: NaN, ty: NaN, clear: false, point: undefined, ax: 0, ay: 0, ex: 0, ey: 0 };
     });
     // Measure once: the text never changes
@@ -145,6 +155,13 @@ export class Labels {
       if (part && l.wanted) parts.push(l);
     }
     callouts(parts, see.outline, { width, height });
+    // A hole in the layer of lines for every display
+    const around = `M0 0H${width}V${height}H0Z`;
+    this.lines.style.clipPath = see.displays.length ? `path(evenodd,"${around}${see.displays.map((d) => `M${d.map(([x, y]) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}Z`).join('')}")` : '';
+    if (decide) for (const l of this.labels) {
+      const { id } = l.spec;
+      if (l.wanted && id !== this.hot && id !== this.hover && !see.alarmed(id) && (see.kept.some((k) => !k.own(id) && covers(l, k.area)) || see.displays.some((d) => covers(l, frame(d))))) l.wanted = false;
+    }
     if (decide) declutter(this.labels, { width, height }, 32);
     this.shown = 0;
     for (const l of this.labels) {

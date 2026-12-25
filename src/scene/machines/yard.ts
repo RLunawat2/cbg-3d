@@ -112,7 +112,7 @@ export const feedTractor: MachineBuilder = (ctx) => {
         m.scale.set(0.35 + 0.65 * s, Math.min(1, s * 1.6), 1);
         m.position.set(-2.42 + 1.45 * (1 - s), 0.86 - 0.8 * (1 - s) ** 0.6, 0);
       });
-      const pours = t.leg.name === 'tip' && h.load > 0.01 && h.load < 0.99;
+      const pours = h.moving && t.leg.name === 'tip' && h.load > 0.01 && h.load < 0.99;
       for (let i = 0; i < spill.n; i++) {
         const u = (chance(i, 1) + t.waited * 9) % 1;
         spill.set(i, 1.35 + 0.5 * u + 0.25 * chance(i, 2), 0.95 - 0.85 * u * u, 1.9 * (chance(i, 3) - 0.5), pours ? 2.6 : 0, 0.16, chance(i, 4) - 0.5, chance(i, 5) - 0.8, chance(i, 6) - 0.5);
@@ -211,6 +211,8 @@ export const feedBunker: MachineBuilder = (ctx) => {
 
   const posts = [-X + 0.25, -2.15, 2.15, 6.4, X - 0.25];
   k.add('roof', join(...posts.map((x) => join(repeat(box(0.22, 5.5, 0.22, 'galvanised'), [[x, 0, Z - 0.3], [x, 0, -Z + 0.45]]), bar([x, 5.5, -Z + 0.3], [x, 5.5, Z - 0.3], 0.14, 0.2, 'galvanised'), bar([x, 5.5, -Z + 0.3], [x, 6.8, 0], 0.12, 0.16, 'galvanised'), bar([x, 5.5, Z - 0.3], [x, 6.8, 0], 0.12, 0.16, 'galvanised'))),
+    // Eaves beams from post to post; the name board hangs on the front one
+    ...[-1, 1].map((s) => bar([0.25 - X, 5.36, s * (Z - 0.3)], [X - 0.25, 5.36, s * (Z - 0.3)], 0.12, 0.22, 'galvanised')),
     put(sign(ctx.item.tag ?? '', 0.42, 'white'), -7, 5.06, Z - 0.13), put(box(2.8, 0.62, 0.06, 'machineDark'), -7, 4.96, Z - 0.18)));
   const roof = gableRoof(24.4, 14.4, 1.3, 'roof');
   for (const g of [roof.south, roof.north, roof.gables]) k.add('roof', put(g, 0, 5.6), { shell: true });

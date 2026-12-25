@@ -10,7 +10,7 @@ import { upgrading } from '../src/data/content/explain/upgrading';
 import { CONNECTIONS, EQUIPMENT, getItem, SITE } from '../src/data/equipment';
 import { callouts } from '../src/scene/core/callouts';
 import type { Callout } from '../src/scene/core/callouts';
-import { declutter } from '../src/scene/core/declutter';
+import { covers, declutter } from '../src/scene/core/declutter';
 import type { LabelBox } from '../src/scene/core/declutter';
 import { newSample, RoutePath, roundCorners } from '../src/scene/core/route';
 import { contains, emptyBounds, pick, rayShape, shapeBounds } from '../src/scene/core/shapes';
@@ -48,6 +48,15 @@ describe('routes', () => {
     const p = new RoutePath(roundCorners([[0, 0, 0], [4, 0, 0], [4, 0, 4]], 0.5, 8));
     const [a, b] = [newSample(), newSample()];
     for (let at = 0; at < p.length - 0.1; at += 0.1) { p.sample(at, a); p.sample(at + 0.1, b); expect(Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z)).toBeGreaterThan(0.095); }
+  });
+});
+
+describe('kept places on screen', () => {
+  it('a name counts as over a place when any of its box is', () => {
+    const l = { x: 100, y: 50, w: 40, h: 20, priority: 0, wanted: true, shown: false }; // 80..120 by 30..50
+    expect(covers(l, { left: 118, right: 200, top: 0, bottom: 31 })).toBe(true);
+    expect(covers(l, { left: 121, right: 200, top: 0, bottom: 100 })).toBe(false);
+    expect(covers(l, { left: 0, right: 200, top: 51, bottom: 100 })).toBe(false);
   });
 });
 
@@ -199,6 +208,10 @@ describe('camera', () => {
   it('frames a box and looks round an obstacle', () => {
     const box = { minX: -1, maxX: 1, minY: 0, maxY: 2, minZ: -1, maxZ: 1 };
     const wall: Shape = { kind: 'box', x: 3, y: 5, z: 0, hx: 0.5, hy: 5, hz: 6 };
+    // An opening may only be seen from its own side: a post in front moves the camera a little, never behind the machine
+    const post = findViewpoint(box, [{ kind: 'box', x: 14, y: 5, z: 0, hx: 0.3, hy: 20, hz: 2 }], lens, { azimuth: 0, only: true });
+    expect(Math.abs(Math.atan2(post.position[2] - post.target[2], post.position[0] - post.target[0]))).toBeLessThanOrEqual(Math.PI / 4 + 1e-6);
+    expect(post.hidden).toBeLessThan(0.5);
     const open = findViewpoint(box, [], lens, { azimuth: 0 });
     expect(open.position[0]).toBeGreaterThan(3);
     const round = findViewpoint(box, [wall], lens, { azimuth: 0 });

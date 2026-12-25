@@ -4,6 +4,7 @@ import { EQUIPMENT, SITE } from '../data/equipment';
 import { pipeSupports } from './pipes';
 import { MAT, bar, box, colourOf, cyl, faces, isHigh, join, mix, put, repeat, revolve, rod, withDetail } from './parts';
 import type { Detail, Geo, Paint } from './parts';
+import { mayGiveWay } from './see';
 
 export const SKY = { horizon: '#c9d1cf', zenith: '#9fb6c4' } as const;
 /** Trees inside the fence: also avoided when looking for a clear camera side */
@@ -169,7 +170,7 @@ export interface Site { readonly group: THREE.Group; readonly sun: THREE.Directi
 export function buildSite(detail: Detail): Site {
   const group = new THREE.Group();
   group.name = 'site';
-  const material = new THREE.MeshLambertMaterial({ name: 'site', vertexColors: true });
+  const material = mayGiveWay(new THREE.MeshLambertMaterial({ name: 'site', vertexColors: true }));
   const fenceMesh = new THREE.MeshLambertMaterial({ name: 'fence', vertexColors: true, transparent: true, opacity: 0.2, depthWrite: false });
   const dome = sky();
   withDetail(detail, () => {
