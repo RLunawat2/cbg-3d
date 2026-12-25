@@ -76,6 +76,7 @@ export const cleaning: ExplanationSet = {
     parts: [
       { key: 'shell', name: 'Vessel', does: 'Much wider than the pipe, so the gas slows down and lets go of its drops.' },
       { key: 'inlet-nozzle', name: 'Gas inlet', does: 'Brings in gas and water together from the gas main.' },
+      { key: 'lid', name: 'Lid', does: 'Lifts off with the gas outlet, so that the mesh pad can be cleaned.' },
       { key: 'demister', name: 'Wire mesh pad', does: 'Catches the fine mist that would otherwise ride along with the gas.' },
       { key: 'water-pool', name: 'Water pool', does: 'Collects the drops at the bottom until they drain away.' },
       { key: 'sight-glass', name: 'Sight glass', does: 'A small window that shows how high the water stands.' },
@@ -98,7 +99,7 @@ export const cleaning: ExplanationSet = {
     purpose: 'Pushes the gas through the scrubber, the gas cooler and the carbon filter. The gas holder has almost no pressure of its own, so the gas needs this push.',
     likeThis: 'Like a revolving door: it carries people through in pockets and lets hardly any draught back.',
     steps: [
-      'An electric motor turns two shafts. Each shaft carries a lobe shaped like a figure eight.',
+      'An electric motor on top turns the upper shaft through a belt. Gears at the far end make the lower shaft turn the other way. Each shaft carries a lobe shaped like a figure eight.',
       'As the lobes turn, a pocket opens at the inlet and gas from the condensate trap flows in.',
       'The pocket carries the gas around the inside of the casing. The lobes almost touch, so very little gas slips back.',
       `At the outlet the gas is pushed into the pipe. Its pressure, counted from that of the outside air, rises from about ${d('gasHolderPressure')} to about ${d('blowerPressure')} ${MBAR}.`,
@@ -106,7 +107,7 @@ export const cleaning: ExplanationSet = {
     ],
     parts: [
       { key: 'motor', name: 'Electric motor', does: 'Gives the turning force. Its housing is built so that a spark inside cannot light gas outside.' },
-      { key: 'coupling', name: 'Coupling', does: 'Joins the motor to the blower shaft.' },
+      { key: 'coupling', name: 'Belt drive', does: 'A belt behind a yellow guard carries the turning force of the motor down to the upper shaft.' },
       { key: 'lobes', name: 'Two lobes', does: 'Turn in opposite directions and carry pockets of gas from inlet to outlet.' },
       { key: 'timing-gears', name: 'Timing gears', does: 'Keep the two lobes in step, so that they never touch.' },
       { key: 'casing', name: 'Casing', does: 'Fits closely around the lobes and forms the outer wall of each pocket.' },
@@ -174,7 +175,7 @@ export const cleaning: ExplanationSet = {
     steps: [
       'Gas from the blower enters near the bottom. It rises through a deep layer of plastic rings called packing.',
       'A pump sprays washing liquid over the top. It runs down the rings as a thin film, so gas and liquid touch over a huge surface.',
-      'H2S dissolves in the liquid far more easily than methane does. The methane stays in the gas.',
+      'H2S dissolves in the liquid far more easily than methane does. The methane stays in the gas. In the open tower, red specks stand for the H2S: the more there are, the more slip through.',
       'Bacteria live on the wet rings. They turn the dissolved H2S into sulphur, using the little oxygen that is in the gas.',
       'A mesh pad near the top holds back spray, so the gas leaves without drops.',
       `The gas leaves with about ${d('scrubberOutH2S')} ${PPM} of H2S instead of about ${rawPpm.toLocaleString('en-GB')}. A small part goes to the boiler and the rest to the gas cooler.`,
