@@ -44,8 +44,8 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
   k.add('top-screen', join(put(revolve([[r - wall, 0], [r - wall, 0.04], [0, 0.04]], 'stainless'), 0, y1), ...[-0.2, 0, 0.2].map((x) => put(box(0.02, 0.05, 1.7 * Math.sqrt(0.18 - x * x), 'steelDark'), x, y1 + 0.04))), { role: 'inside' });
   k.label('support-grid', [r - 0.1, y0 - 0.03, 0], k.edges('support-grid')[0]);
   k.label('top-screen', [r - 0.1, y1 + 0.03, 0], k.edges('top-screen')[1]);
-  k.explode('top-screen', [0, 0.16, 0], 0.4);
-  k.explode('support-grid', [0, -0.12, 0], 0.4);
+  k.explode('top-screen', [0, 0.2, 0], 0.4);
+  k.explode('bed', [0, 0.1, 0], 0.4);
   const full = mix('beads', medium('off-gas'), 0.72);
   k.add('bed', put(cyl(r - wall - 0.004, y1 - y0, mix('beads', 'steelDark', 0.12)), 0, y0), { role: 'inside', shell: true });
   const loaded = k.add('bed', cyl(r - wall - 0.001, 1, mix(full, 'steelDark', 0.12)), { role: 'inside', shell: true, at: [0, y0, 0] });
@@ -61,7 +61,7 @@ export const vpsaVessel: MachineBuilder = (ctx) => {
   };
   nozzleIn('bottom-nozzle', 'bottom', bottom, 1);
   nozzleIn('top-nozzle', 'top', top, -1);
-  k.label('bottom-nozzle', [0, bottom + 0.1, -0.1]); k.label('bottom-nozzle', ctx.item.ports.bottom!.pos);
+  k.label('bottom-nozzle', [0, bottom + 0.1, -0.12]); k.label('bottom-nozzle', ctx.item.ports.bottom!.pos);
   k.label('top-nozzle', [0, top - 0.1, -0.1]); k.label('top-nozzle', ctx.item.ports.top!.pos);
 
   // ---- gauge on the crown with a dial on both sides
