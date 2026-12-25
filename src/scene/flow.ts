@@ -1,5 +1,5 @@
 /**
- * Moving markers that show which way and how fast each line flows. Three draw calls for the whole plant: arrow heads and collars on pipes, lumps on belts.
+ * Moving markers that show which way and how fast each line flows. Four draw calls for the whole plant: arrow heads and arrow marks on pipes, long and cut feed on belts.
  * Speed follows sim.flows[flowKey].fraction. No flow: the markers stand still and turn grey.
  */
 import * as THREE from 'three';
@@ -33,7 +33,7 @@ export function backflow(sim: Sim, c: Connection): number {
 
 interface Track {
   readonly c: Connection; readonly path: RoutePath; readonly first: number; readonly count: number; readonly gap: number;
-  readonly radius: number; readonly pipe: number; readonly lump: boolean; readonly hidden: boolean;
+  readonly radius: number; readonly pipe: number; readonly lump: boolean; readonly long: boolean; readonly hidden: boolean;
   /** Distances along the path where a valve or meter sits; markers shrink away there */
   readonly gaps: readonly number[];
   shift: number; look: string; mix: number; on: boolean; ghost: boolean; away: boolean;
@@ -61,32 +61,38 @@ export class FlowMarkers {
   private readonly arrows: THREE.InstancedMesh;
   /** Up close the markers are arrow marks lying on the pipe, like the painted ones on real pipework */
   private readonly collars: THREE.InstancedMesh;
+  /** Cut feed on the belts, and the long feed on the belt before the shredder */
   private readonly lumps: THREE.InstancedMesh;
+  private readonly tufts: THREE.InstancedMesh;
   private readonly material = mayGiveWay(new THREE.MeshLambertMaterial({ name: 'markers' }));
   private readonly s = newSample();
   private readonly colour = new THREE.Color();
 
   constructor(paths: ReadonlyMap<string, RoutePath>, detail: Detail) {
-    let [arrows, lumps] = [0, 0];
+    let [arrows, lumps, tufts] = [0, 0, 0];
     for (const c of CONNECTIONS) {
       if (c.kind === 'haul') continue; // the tractor shows this one
       const path = paths.get(c.id)!;
       const lump = isBelt(c);
       const want = (lump ? 0.36 : c.kind === 'cable' ? 5 : path.length < 5 ? 0.9 : path.length < 14 ? 1.8 : 3) * (detail === 'low' ? 1.7 : 1);
+      const long = c.id === 'bunker-to-shredder';
       const count = Math.max(1, Math.round(path.length / want));
-      this.tracks.push({ c, path, first: lump ? lumps : arrows, count, gap: path.length / count, radius: lump ? c.dn / (c.id === 'bunker-to-shredder' ? 2300 : c.flowKey === 'rejects' ? 6000 : 2900) : pipeRadius(c.dn) * 1.6 + 0.03, pipe: pipeRadius(c.dn), lump, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, look: '', mix: -1, on: true, ghost: false, away: false });
-      if (lump) lumps += count; else arrows += count;
+      this.tracks.push({ c, path, first: long ? tufts : lump ? lumps : arrows, count, gap: path.length / count, radius: lump ? c.dn / (long ? 2300 : c.flowKey === 'rejects' ? 6000 : 2900) : pipeRadius(c.dn) * 1.6 + 0.03, pipe: pipeRadius(c.dn), lump, long, hidden: isBuried(c), gaps: gapsOf(c, path), shift: 0, look: '', mix: -1, on: true, ghost: false, away: false });
+      if (long) tufts += count; else if (lump) lumps += count; else arrows += count;
     }
-    this.count = arrows + lumps;
+    this.count = arrows + lumps + tufts;
     // Arrow head along +y, tip up
     const cone = withDetail(detail, () => revolve([[0, -0.5], [1, -0.5], [1, -0.38], [0.1, 0.5], [0, 0.5]], 'white', { seg: detail === 'high' ? 14 : 7 }));
     const collar = withDetail(detail, () => chevrons(detail === 'high' ? 6 : 3));
-    // Tuft of cut feed: a soft heap with stalks sticking out
-    const lumpGeo = withDetail(detail, () => join(ball(0.72, 'white', 8).scale(1, 0.5, 1), ...Array.from({ length: detail === 'high' ? 9 : 4 }, (_, i) => { const [a, y] = [i * 2.4, 0.05 + 0.3 * chance(i, 1)]; const [dx, dz] = [Math.cos(a), Math.sin(a)]; return rod([-dx * 0.95, y, -dz * 0.95], [dx * 0.95, y + 0.25 * (chance(i, 2) - 0.3), dz * 0.95], 0.06, 'white', 3); })));
+    // Cut feed: a soft heap of short bits. Long feed: stalks that stick out on all sides
+    const bed = (): Geo => ball(0.72, 'white', 8).scale(1, 0.5, 1);
+    const cut = withDetail(detail, () => join(bed(), ...Array.from({ length: detail === 'high' ? 22 : 8 }, (_, i) => { const [a, r] = [i * 2.4, 0.95 * Math.sqrt(chance(i, 3))]; const [x, z, q] = [r * Math.cos(a), r * Math.sin(a), i * 1.7]; const y = 0.02 + 0.36 * Math.sqrt(1 - r * r); return rod([x - 0.13 * Math.cos(q), y, z - 0.13 * Math.sin(q)], [x + 0.13 * Math.cos(q), y + 0.05, z + 0.13 * Math.sin(q)], 0.05, 'white', 3); })));
+    const uncut = withDetail(detail, () => join(bed(), ...Array.from({ length: detail === 'high' ? 9 : 4 }, (_, i) => { const [a, y] = [i * 2.4, 0.05 + 0.3 * chance(i, 1)]; const [dx, dz] = [1.25 * Math.cos(a), 1.25 * Math.sin(a)]; return rod([-dx, y, -dz], [dx, y + 0.25 * (chance(i, 2) - 0.3), dz], 0.05, 'white', 3); })));
     this.arrows = new THREE.InstancedMesh(cone, this.material, Math.max(1, arrows));
     this.collars = new THREE.InstancedMesh(collar, this.material, Math.max(1, arrows));
-    this.lumps = new THREE.InstancedMesh(lumpGeo, this.material, Math.max(1, lumps));
-    for (const m of [this.arrows, this.collars, this.lumps]) {
+    this.lumps = new THREE.InstancedMesh(cut, this.material, Math.max(1, lumps));
+    this.tufts = new THREE.InstancedMesh(uncut, this.material, Math.max(1, tufts));
+    for (const m of [this.arrows, this.collars, this.lumps, this.tufts]) {
       m.frustumCulled = false; // spread over the whole site
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       m.setColorAt(0, this.colour);
@@ -120,7 +126,7 @@ export class FlowMarkers {
         t.mix = recipe;
         const base = MEDIA[medium].colour as Paint;
         this.colour.copy(colourOf(stopped ? mix('steelDark', 'steel', 0.5) : t.lump ? base : mix(base, 'white', 0.72)));
-        for (const m of t.lump ? [this.lumps] : [this.arrows, this.collars]) {
+        for (const m of t.long ? [this.tufts] : t.lump ? [this.lumps] : [this.arrows, this.collars]) {
           // Feed shows its recipe, and keeps its colour while the belt stands
           for (let i = 0; i < t.count; i++) m.setColorAt(t.first + i, t.lump && t.c.flowKey === 'feed' ? colourOf(FEED_PAINTS[feedOf(chance(i, 41), part)]) : this.colour);
           m.instanceColor!.needsUpdate = true;
@@ -143,7 +149,7 @@ export class FlowMarkers {
         // A mark keeps its size, or it would sink into the pipe
         if (near) w = w > 0.5 * r ? t.pipe * 1.05 + 0.004 : 0;
         const l = w * (t.lump || near ? 1 : 2.7);
-        const e = (t.lump ? this.lumps : near ? this.collars : this.arrows).instanceMatrix.array as Float32Array;
+        const e = (t.long ? this.tufts : t.lump ? this.lumps : near ? this.collars : this.arrows).instanceMatrix.array as Float32Array;
         if (!t.lump) (near ? this.arrows : this.collars).instanceMatrix.array.fill(0, k, k + 15);
         const [yx, yy, yz] = t.lump ? [0, 1, 0] : [s.dx * way, s.dy * way, s.dz * way];
         let [ax, ay, az] = Math.abs(yy) > 0.9 ? [1, 0, 0] : [-yz, 0, yx];
@@ -158,6 +164,7 @@ export class FlowMarkers {
     this.arrows.instanceMatrix.needsUpdate = true;
     this.collars.instanceMatrix.needsUpdate = true;
     this.lumps.instanceMatrix.needsUpdate = true;
+    this.tufts.instanceMatrix.needsUpdate = true;
   }
-  dispose(): void { for (const m of [this.arrows, this.collars, this.lumps]) { m.geometry.dispose(); m.dispose(); } this.material.dispose(); this.group.removeFromParent(); }
+  dispose(): void { for (const m of [this.arrows, this.collars, this.lumps, this.tufts]) { m.geometry.dispose(); m.dispose(); } this.material.dispose(); this.group.removeFromParent(); }
 }

@@ -86,7 +86,11 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
   let height = 1;
   let px = 0.001;
 
-  const renderer = new THREE.WebGLRenderer({ antialias: true, stencil: true, powerPreference: 'high-performance' });
+  // Our own context, because the one three.js makes has a see-through canvas: what gives way (see.ts) would let the page shine through
+  const own = document.createElement('canvas');
+  const context = own.getContext('webgl2', { alpha: false, antialias: true, stencil: true, powerPreference: 'high-performance' });
+  if (!context) throw new Error('No WebGL 2');
+  const renderer = new THREE.WebGLRenderer({ canvas: own, context });
   renderer.localClippingEnabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;

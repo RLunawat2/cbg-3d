@@ -4,7 +4,7 @@ import type { Vec3 } from '../../data/equipment';
 import { d } from '../../data/design';
 import { MEDIA } from '../../data/media';
 import {
-  MAT, auger, bar, beam, box, casing, chance, coneRoof, cyl, disc, drop, follower, funnel, gableRoof, gearbox, handrail, heap, hollow, hoop, isHigh, join, ladder, lyingVessel, manhole, mix, motor,
+  MAT, auger, ball, bar, beam, box, casing, chance, coneRoof, cyl, disc, drop, follower, funnel, gableRoof, gearbox, handrail, heap, hollow, hoop, isHigh, join, ladder, lyingVessel, manhole, mix, motor,
   place, platform, plinth, polar, portAngle, prism, put, repeat, revolve, rod, runner, shade, sheet, sign, tube, volute, voluteExit, wallRing, wrap,
 } from '../parts';
 import type { Geo, Paint } from '../parts';
@@ -99,11 +99,15 @@ export const separator: MachineBuilder = (ctx) => {
   k.label('housing', [0.5, y - 0.4, 0.08]);
 
   // ---- sieve: bars side by side with narrow slots between them, held by rings
-  const [s0, sl, bars] = [-0.95, 1.2, high ? 44 : 20];
-  const sieve = k.add('sieve', put(join(
-    ...Array.from({ length: bars }, (_, i) => { const a = (TURN * i) / bars; return put(box(sl, 0.012, ((TURN * 0.3) / bars) * 0.62, 'stainless'), 0, 0.3 * Math.cos(a), 0.3 * Math.sin(a), a); }),
-    ...[-0.5, -0.25, 0, 0.25, 0.5].map((t) => put(hoop(0.318, 0.012, 'steel'), t * sl - 0.012, 0, 0, 0, 0, -Math.PI / 2))), s0 + sl / 2, y), { role: 'inside', shell: true, explode: [0, 0, 1.0] });
-  k.label('sieve', [s0 + 0.35, y - 0.31, 0.04], sieve);
+  const [s0, sl, bars] = [-0.95, 1.2, high ? 30 : 20];
+  const drum = (from: number, l: number): Geo => put(join(
+    ...Array.from({ length: bars }, (_, i) => { const a = (TURN * i) / bars; return put(box(l, 0.014, ((TURN * 0.3) / bars) * 0.5, mix('stainless', 'white', 0.3)), 0, 0.3 * Math.cos(a), 0.3 * Math.sin(a), a); }),
+    ...[-0.5, 0, 0.5].map((t) => put(hoop(0.318, 0.012, 'steel'), t * l - 0.012, 0, 0, 0, 0, -Math.PI / 2))), from + l / 2, y);
+  // The first part stays whole, so that the slots show; the rest is opened to show the screw
+  const whole = 0.5;
+  const sieve = k.add('sieve', drum(s0, whole), { role: 'inside', explode: [0, 0, 1.0] });
+  k.add('sieve', drum(s0 + whole, sl - whole), { role: 'inside', shell: true, explode: [0, 0, 1.0] });
+  k.label('sieve', [s0 + 0.25, y + 0.05, 0.31], sieve);
   // Digestate on the right, pressed to fibre on its way to the left
   const wet = (x: number): number => Math.min(1, Math.max(0, (x + 0.9) / 1.1));
   k.add('screw', shade(lying(revolve([[0, 0], [0.285, 0], [0.285, 1.85], [0, 1.85]].reverse() as Array<[number, number]>, 'white', { seg: high ? 28 : 14 }), -0.98), 'fibre', DIGESTATE, wet), { role: 'inside', shell: true });
@@ -193,7 +197,18 @@ export const solidsStore: MachineBuilder = (ctx) => {
   k.label('roof', [0, 4.95, -0.3]);
   k.add('floor-drain', join(put(box(13, 0.02, 0.36, 'steelDark'), 0, 0.095, 4.55), repeat(box(0.05, 0.03, 0.36, 'steel'), Array.from({ length: isHigh() ? 52 : 16 }, (_, i): Vec3 => [-6.4 + (i * 12.8) / (isHigh() ? 51 : 15), 0.1, 4.55]))));
   k.label('floor-drain', [2.5, 0.14, 4.6]);
-  const pile = k.add('fibre-heap', heap(10, 7.4, 1, 'fibre', 6), { role: 'always', at: [1.65, 0.1, -0.8] });
+  // Damp dark fibre: a lumpy mound with clods and strands lying on it
+  const mound = shade(heap(10, 7.4, 1, 'fibre', 6), mix('dung', 'pressMud', 0.4), mix('dung', 'fibre', 0.45), (x, _y, z) => 0.5 + 0.5 * Math.sin(x * 2.3 + z) * Math.cos(z * 2.9 - x));
+  const spot = mound.getAttribute('position');
+  const loose = Array.from({ length: isHigh() ? 260 : 60 }, (_, i): Geo => {
+    // Somewhere between two neighbouring points of the mound
+    const [a, u] = [Math.floor(chance(i, 11) * (spot.count - 1)), chance(i, 12)];
+    const b = Math.abs(spot.getX(a + 1) - spot.getX(a)) < 1 ? a + 1 : a;
+    const at = (f: 'getX' | 'getY' | 'getZ'): number => spot[f](a) * (1 - u) + spot[f](b) * u;
+    const [paint, turn] = [mix('dung', (['pressMud', 'fibre', 'straw'] as const)[i % 3]!, 0.45), i * 2.4];
+    return i % 2 ? put(ball(0.1 + 0.12 * chance(i, 13), paint, 6).scale(1.3, 0.5, 1), at('getX'), at('getY'), at('getZ'), 0, turn) : put(rod([-0.28, 0, 0], [0.28, 0.03, 0.06], 0.02, paint, 3), at('getX'), at('getY') + 0.03, at('getZ'), 0, turn);
+  });
+  const pile = k.add('fibre-heap', join(mound, ...loose), { role: 'always', at: [1.65, 0.1, -0.8] });
   k.label('fibre-heap', [-1.5, 0.8, 1.6], pile);
   k.add('inlet-chute', join(put(casing(0.7, 0.6, 0.7, 'galvanised', 0.03), 6.6, 3.15, 2), bar([6.4, 3.2, 2], [5.5, 2.75, 1.7], 0.5, 0.35, 'galvanised')));
   k.add('loader', put(loader(), -5.35, 0.1, 2.5, 0, -Math.PI / 2, 0));
@@ -220,12 +235,12 @@ export const liquidTank: MachineBuilder = (ctx) => {
   const { ports } = ctx.item;
   const R = ctx.item.size[0] / 2;
   const [h, t, floor] = [d('liquidTankDepth') + 0.35, 0.28, 0.18];
-  // One cut face runs through the export outlet, the other shows the wall and the depth
-  const [from, to] = [portAngle(ports.out!), 2.0];
-  const mid = (from + to) / 2;
+  // Opened to the north: both cut faces lie on the line through the inlet, the recycle outlet and the export outlet, and nothing stands in front
+  const mid = -Math.PI / 2;
   k.add('floor', join(cyl(R + 0.35, 0.12, 'plinth'), put(cyl(R + 0.02, 0.06, 'concrete'), 0, 0.12)));
   k.add('floor', put(cyl(R - t, 0.05, 'concreteDark'), 0, 0.15), { role: 'inside' });
   k.label('floor', polar(mid, R * 0.62, 0.22));
+  k.add('wall', put(revolve([[R - t - 0.01, h - floor], [R - t - 0.01, 0]], mix('concrete', 'white', 0.6)), 0, floor), { role: 'inside', shell: true }); // pale coat inside, clearly not the liquid
   k.add('wall', join(put(wallRing(R, h - floor, t, 'concrete'), 0, floor), ...[1.4, 2.8, 4.2, h - 0.35].map((y) => put(revolve([[R, 0], [R + 0.05, 0.02], [R + 0.05, 0.12], [R, 0.14]], 'tankBand'), 0, y)), wrap(put(sign(ctx.item.tag ?? '', 1.0, 'machineDark'), 0, 3.0), R + 0.02, 1.45)), { shell: true });
   k.section('wall', sheet([[R - t, floor], [R, floor], [R, h], [R - t, h]], mix('concrete', 'white', 0.3)));
   k.label('wall', [R - t / 2, 4.6, 0], k.edges('wall')[1]); k.label('wall', polar(mid, R, 3.6));
@@ -238,7 +253,7 @@ export const liquidTank: MachineBuilder = (ctx) => {
   k.add('cover', join(put(cyl(0.16, h + rise - floor - 0.1, 'galvanised'), 0, floor), put(cyl(0.5, 0.1, 'concrete'), 0, floor), put(cyl(0.7, 0.07, 'steelDark', 0.25), 0, h + rise - 0.16)), { role: 'inside' });
   k.explode('cover', [0, 4, 0]);
   k.label('cover', polar(mid + Math.PI, R * 0.45, h + rise * 0.6));
-  const va = mid + Math.PI * 0.8;
+  const va = 1.3;
   k.add('vent', put(join(cyl(0.12, 0.95, 'galvanised'), put(cyl(0.2, 0.05, 'steel'), 0, 0.16), put(tube([[0, 0.9, 0], [0, 1.05, 0], [0.12, 1.16, 0], [0.26, 1.12, 0], [0.3, 0.98, 0]], 0.11, 'galvanised'), 0, 0)), ...polar(va, 4.4, h + 0.14)));
   k.explode('vent', [0, 5.4, 0]);
 
@@ -246,7 +261,7 @@ export const liquidTank: MachineBuilder = (ctx) => {
   k.label('liquid', [R * 0.6, 1.9, 0], k.edges('liquid')[1]);
   // Marks on the cut wall: tankers start loading at the upper one and stop at the lower one
   k.section('liquid', join(...[0.7, 0.6].map((s) => put(box(0.9, 0.06, 0.03, s === 0.7 ? 'lampAmber' : 'lampGreen'), R - t - 0.45, floor + s * d('liquidTankDepth')))));
-  const la = -0.45;
+  const la = 0.7;
   k.add('ladder', join(put(ladder(h), 0, 0, R + 0.2), ...[1.5, 3.2, 4.9].map((y) => put(box(0.5, 0.05, 0.24, 'safety'), 0, y, R + 0.1)),
     ...[revolve([[R + 0.04, 0], [R + 0.95, 0], [R + 0.95, 0.05], [R + 0.04, 0.05]], 'steel', { from: Math.PI / 2 + 0.03, sweep: 0.22, seg: 6 })].map((g) => put(g, 0, h - 0.75)), handrail([0.03, 0.14, 0.25].map((q) => polar(Math.PI / 2 + q, R + 0.92, h - 0.7)))).rotateY(Math.PI / 2 - la));
   k.add('ladder', manhole(0.4, polar(la - 0.32, R - 0.02, 1.2), polar(la - 0.32, 1, 0)), { shell: true });
@@ -260,12 +275,12 @@ export const liquidTank: MachineBuilder = (ctx) => {
   }
   k.label('inlet-pipe', [-R + 0.95, 2.62, 0]); k.label('recycle-outlet', [-R + 0.95, 0.66, 0]); k.label('export-outlet', [R - 0.95, 0.66, 0]); k.label('export-outlet', ports.out!.pos);
   const pale = mix(THIN, 'white', 0.45);
-  const arriving = k.swarm('inlet-pipe', drop(mix(DIGESTATE, 'white', 0.25)), 18, 0.12, (u, i, at) => { at[0] = -R + 0.95 + 3.2 * u * chance(i, 1); at[1] = 1.7 - 0.9 * u; at[2] = 2.4 * u * (chance(i, 2) - 0.5); });
-  const leaving = k.swarm('export-outlet', drop(pale), 16, 0.12, (u, i, at) => { const v = (1 - u) ** 1.5; at[0] = R - 0.95 - 3.4 * v; at[1] = 0.6 + 1.6 * v * chance(i, 3); at[2] = 0.05 + 0.3 * v; });
-  const back = k.swarm('recycle-outlet', drop(pale), 14, 0.1, (u, i, at) => { const v = (1 - u) ** 1.5; at[0] = -R + 0.95 + 2.6 * v; at[1] = 0.6 + 0.7 * v * chance(i, 4); at[2] = 2 * v * (chance(i, 5) - 0.5); });
+  const arriving = k.swarm('inlet-pipe', drop(mix(DIGESTATE, 'white', 0.25)), 18, 0.12, (u, i, at) => { at[0] = -R + 0.95 + 3.2 * u * chance(i, 1); at[1] = 1.7 - 0.9 * u; at[2] = -0.12 - 0.5 * u * chance(i, 2); });
+  const leaving = k.swarm('export-outlet', drop(pale), 16, 0.12, (u, i, at) => { const v = (1 - u) ** 1.5; at[0] = R - 0.95 - 3.4 * v; at[1] = 0.6 + 1.6 * v * chance(i, 3); at[2] = -0.12 - 0.3 * v; });
+  const back = k.swarm('recycle-outlet', drop(pale), 14, 0.1, (u, i, at) => { const v = (1 - u) ** 1.5; at[0] = -R + 0.95 + 2.6 * v; at[1] = 0.6 + 0.7 * v * chance(i, 4); at[2] = -0.12 - 0.5 * v * chance(i, 5); });
   const [level, a, b, c] = [follower(1.5), follower(1.5), follower(1.5), follower(1.5)];
   return k.finish({
-    cutFacing: mid, cutAngle: to - from, labelAnchor: [0, 7.2, 0], shapes: [{ kind: 'cyl', x: 0, y: 0, z: 0, r: R, h: 6 }],
+    cutFacing: mid, cutAngle: 3.1, labelAnchor: [0, 7.2, 0], shapes: [{ kind: 'cyl', x: 0, y: 0, z: 0, r: R, h: 6 }],
     update: (f) => {
       const { flows, readings } = f.sim;
       const now = level(floor + (Math.min(105, readings.liquidTankLevel) / 100) * d('liquidTankDepth'), f.dt);

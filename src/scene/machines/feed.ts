@@ -62,6 +62,8 @@ export const shredder: MachineBuilder = (ctx) => {
   // Discs and stalks also show from above, through the open hopper
   const [long, short] = [new Pieces(k, 'hopper', some(110), { role: 'moving' }), new Pieces(k, 'outlet', some(170))];
   k.explode('hopper', [0, 2.7, 0]); k.explode('cutter-shafts', [0, 1.45, 0], 0.15); k.explode('cutter-discs', [0, 1.45, 0], 0.15); k.explode('side-combs', [0, 0.72, 0], 0.3); k.explode('motor', [-0.9, 0, 0]); k.explode('gearbox', [-0.45, 0, 0], 0.2); k.explode('outlet', [0.9, 0, 0], 0.2);
+  k.label('motor', [-1.8, AX + 0.3, GAP]);
+  const falling = follower(2);
   let gone = 0;
   return k.finish({
     cutFacing: -0.5, cutAngle: 2.5, labelAnchor: [0, 3.6, 0],
@@ -71,6 +73,7 @@ export const shredder: MachineBuilder = (ctx) => {
       const step = f.dt * f.speed;
       for (const { s, turning } of shafts) for (const o of turning) o.rotation.x -= s * step * SPIN.slow * 1.3;
       gone += step * 0.16;
+      const air = falling(f.speed > 0.01 ? 1 : 0, f.dt); // nothing hangs in the air when the feed stops
       long.mesh.visible = short.mesh.visible = k.parts.hopper!.position.y < 0.01;
       long.recipe(f.sim.controls); short.recipe(f.sim.controls);
       for (let i = 0; i < long.n; i++) {
@@ -84,7 +87,7 @@ export const shredder: MachineBuilder = (ctx) => {
         const y = 2.52 - 0.32 * fall - bite * 0.72 + 0.28 * chance(i, 6) * (1 - bite);
         const up = -clamp(bite * 1.4 + 0.15 * (chance(i, 7) - 0.5), -1, 1);
         const flat = Math.sqrt(1 - up * up);
-        long.set(i, x, y, z, 1.25 * Math.min(1, u * 12), 0.42 * (1 - 0.75 * clamp(bite * 1.6 - 0.6)), flat * Math.cos(turn), up, flat * Math.sin(turn));
+        long.set(i, x, y, z, 1.25 * air * Math.min(1, u * 12), 0.42 * (1 - 0.75 * clamp(bite * 1.6 - 0.6)), flat * Math.cos(turn), up, flat * Math.sin(turn));
       }
       long.done();
       if (!f.inside) return;
@@ -92,7 +95,7 @@ export const shredder: MachineBuilder = (ctx) => {
         const u = (chance(i, 11) + gone * 0.9) % 1;
         const x0 = -0.1 + 1.8 * (chance(i, 12) - 0.5);
         const down = clamp(u / 0.3);
-        short.set(i, x0 + (2 - x0) * clamp((u - 0.3) / 0.7), 1.42 - 0.5 * down * down + 0.07 * chance(i, 13), (chance(i, 14) - 0.5) * (0.5 + 0.35 * Math.sin(down * 3)), 1.2, 0.055, Math.cos(i), 0.3 * (1 - down), Math.sin(i));
+        short.set(i, x0 + (2 - x0) * clamp((u - 0.3) / 0.7), 1.42 - 0.5 * down * down + 0.07 * chance(i, 13), (chance(i, 14) - 0.5) * (0.5 + 0.35 * Math.sin(down * 3)), down < 1 ? 1.2 * air : 1.2, 0.055, Math.cos(i), 0.3 * (1 - down), Math.sin(i));
       }
       short.done();
     },
@@ -145,6 +148,7 @@ export const feedConveyor: MachineBuilder = (ctx) => {
   const ride = tilted('belt');
   const heaps = new Pieces(k, 'belt', onTop, { role: 'moving', to: ride }, heap(2, 2, 1.15, 'white', 3));
   const loose = new Pieces(k, 'belt', some(150), { role: 'moving', to: ride });
+  const falling = follower(2);
   let run = 0;
   return k.finish({
     cutFacing: Math.PI / 2, cutAngle: 3.05, labelAnchor: [0, 4.6, 0],
@@ -153,6 +157,7 @@ export const feedConveyor: MachineBuilder = (ctx) => {
       const step = f.dt * f.speed * 0.8;
       lamp(f.speed > 0.01);
       run += step;
+      const air = falling(f.speed > 0.01 ? 1 : 0, f.dt);
       tail.rotation.z -= step / R; drive.rotation.z -= step / R;
       const m = cleats.instanceMatrix.array;
       const bent = Math.PI * R;
@@ -179,7 +184,7 @@ export const feedConveyor: MachineBuilder = (ctx) => {
         const x = (chance(i, 1) * (l + 0.35) + run) % (l + 0.35);
         const over = clamp((x - l) / 0.35);
         const middle = 1 - 1.7 * Math.abs((((x - shift + 0.05) / gap) % 1 + 1) % 1 - 0.5);
-        loose.set(i, x, R + 0.02 + 0.2 * middle * chance(i, 2) - 0.45 * over * over, 0.5 * (chance(i, 3) - 0.5), 1.3 * clamp(x * 5), 0.06, Math.cos(i * 2), 0.4 * Math.sin(i * 3), Math.sin(i * 2));
+        loose.set(i, x, R + 0.02 + 0.2 * middle * chance(i, 2) - 0.45 * over * over, 0.5 * (chance(i, 3) - 0.5), 1.3 * clamp(x * 5) * (over ? air : 1), 0.06, Math.cos(i * 2), 0.4 * Math.sin(i * 3), Math.sin(i * 2));
       }
       heaps.done(); loose.done();
     },
@@ -228,6 +233,7 @@ export const stoneMetalTrap: MachineBuilder = (ctx) => {
   const stones = k.add('housing', ball(1, 'white', 6), { role: 'inside', count: 9 }) as THREE.InstancedMesh;
   for (let i = 0; i < 9; i++) stones.setColorAt(i, new THREE.Color(['#9a9488', '#8b8378', '#a39a86'][i % 3]));
   const nails = k.add('housing', drop('steelDark'), { role: 'inside', count: 3 }) as THREE.InstancedMesh;
+  const falling = follower(2);
   let gone = 0;
   return k.finish({
     cutFacing: Math.PI / 2, cutAngle: 3.05,
@@ -239,6 +245,7 @@ export const stoneMetalTrap: MachineBuilder = (ctx) => {
       if (!f.inside) return;
       drum.rotation.z -= step * 1.5;
       gone += step * 0.3;
+      const air = falling(f.speed > 0.01 ? 1 : 0, f.dt); // on the lip and in the screw feed stays lying, in between it falls on
       stream.mesh.visible = stones.visible = nails.visible = k.parts.magnet!.position.y < 0.01; // nothing falls through a trap in pieces
       stream.recipe(f.sim.controls);
       for (let i = 0; i < stream.n; i++) {
@@ -250,7 +257,7 @@ export const stoneMetalTrap: MachineBuilder = (ctx) => {
         else if (u < 0.42) { const t = (u - 0.2) / 0.22; [x, y] = [-0.56 + 0.12 * Math.sin(t * 1.5) + 0.07 * j, 5.62 - 0.62 * t * t]; }
         else if (u < 0.72) { const q = 2.95 - 2 * ((u - 0.42) / 0.3); const r = 0.36 + 0.1 * v; [x, y] = [D[0] + r * Math.cos(q), D[1] + r * Math.sin(q)]; }
         else { const t = (u - 0.72) / 0.28; const q = clamp(t / 0.35); [x, y, z] = [D[0] + 0.24 + 0.52 * q + 0.5 * clamp((t - 0.35) / 0.65), D[1] + 0.36 + 0.12 * Math.sin(q * 3.1) - 0.24 * q + 0.08 * v, side * (1 - q) + 0.34 * j * q]; }
-        stream.set(i, x, y, z, 1.35, 0.06, Math.cos(i + u * 9), Math.sin(i + u * 9), 0.4 * Math.sin(i));
+        stream.set(i, x, y, z, u > 0.2 && u < 0.82 ? 1.35 * air : 1.35, 0.06, Math.cos(i + u * 9), Math.sin(i + u * 9), 0.4 * Math.sin(i));
       }
       stream.done();
       for (let i = 0; i < 9; i++) {
@@ -258,14 +265,14 @@ export const stoneMetalTrap: MachineBuilder = (ctx) => {
         const z = 1.4 * (chance(i, 6) - 0.5);
         const [t, fall, q] = [clamp(u / 0.18), clamp((u - 0.18) / 0.37), clamp((u - 0.55) / 0.3)];
         const [x, y] = u < 0.18 ? [-1.2 + 0.64 * t, 5.86 - 0.2 * t] : u < 0.55 ? [-0.56, 5.66 - 1.6 * fall * fall] : [-0.56 * (1 - q), 4.06 - 2.3 * q];
-        const big = (0.05 + 0.03 * chance(i, 7)) * (u > 0.95 ? (1 - u) * 20 : 1);
+        const big = (0.05 + 0.03 * chance(i, 7)) * (u > 0.95 ? (1 - u) * 20 : 1) * (u > 0.18 ? air : 1);
         place(stones, i, x, y, z * (1 - 0.85 * q), big, big * 0.8, 0.3, 0.9, 0.3);
       }
       stones.instanceMatrix.needsUpdate = true;
       for (let i = 0; i < 3; i++) {
         const u = (i / 3 + gone * 0.21) % 1;
         const [t, s] = [clamp(u / 0.3), clamp((u - 0.3) / 0.15)];
-        place(nails, i, u < 0.3 ? -1.2 + 0.66 * t : -0.54 + 0.3 * s, u < 0.3 ? 5.86 - 0.2 * t : 5.66 + 0.16 * s, (i - 1) * 0.45, 0.013 * clamp((1 - u) * 12), 0.07, 0.4, 0.5, 0.7);
+        place(nails, i, u < 0.3 ? -1.2 + 0.66 * t : -0.54 + 0.3 * s, u < 0.3 ? 5.86 - 0.2 * t : 5.66 + 0.16 * s, (i - 1) * 0.45, 0.013 * clamp((1 - u) * 12) * (u > 0.3 && u < 0.45 ? air : 1), 0.07, 0.4, 0.5, 0.7);
       }
       nails.instanceMatrix.needsUpdate = true;
     },
@@ -444,8 +451,11 @@ export const cottonPretreatment: MachineBuilder = (ctx) => {
   const hammers = join(...[0, 1, 2, 3].flatMap((i) => { const q = (i * Math.PI) / 2; const z = (j: number): number => -0.32 + (j + (i % 2) * 0.5) * 0.14; return [rod([0.2 * Math.cos(q), 0.2 * Math.sin(q), -0.38], [0.2 * Math.cos(q), 0.2 * Math.sin(q), 0.38], 0.022, 'brass', 6), ...[0, 1, 2, 3, 4].map((j) => bar([0.17 * Math.cos(q), 0.17 * Math.sin(q), z(j)], [0.44 * Math.cos(q), 0.44 * Math.sin(q), z(j)], 0.045, 0.09, 'steel'))]; }));
   const rotor = k.add('hammer-mill', join(rod([0, 0, -0.75], [0, 0, 0.47], 0.055, 'stainless'), ...[-0.39, 0, 0.36].map((z) => put(cyl(0.25, 0.03, 'machine'), 0, 0, z, Math.PI / 2)), hammers), { role: 'inside', at: [HX, MY, 0] });
   k.label('hammer-mill', [HX + 0.4, MY + 0.35, 0]); k.label('hammer-mill', [HX, 2.3, 0.3]);
-  k.add('mill-motor', join(put(motor(0.24, 0.62, 0.3).body, HX, MY, -0.75, 0, -Math.PI / 2, 0), put(box(0.6, MY - 0.4, 0.7, 'galvanised'), HX, 0.12, -1.1)));
-  k.label('mill-motor', [HX, MY + 0.25, -1.1]);
+  const MX = HX - 0.95; // beside the mill, in sight
+  k.add('mill-motor', join(put(motor(0.24, 0.62, 0.3).body, MX, 0.85, -0.6, 0, Math.PI / 2, 0), put(box(0.5, 0.44, 0.66, 'galvanised'), MX, 0.12, -0.28),
+    // Guard over the belt that drives the mill
+    bar([MX, 0.85, -0.68], [HX, MY, -0.68], 0.12, 0.4, 'safety')));
+  k.label('mill-motor', [MX, 1.1, -0.2]);
   k.add('soaking-tank', put(cabinet(0.4, 1.1, 0.3, 'cladding'), -2.35, 0.12, -1.6));
   const lamp = runLamp(k, 'soaking-tank', -2.35, 1.34, -1.5);
   // Sloping screw: a round trough, sliced by the cut, with the spiral inside
@@ -474,9 +484,10 @@ export const cottonPretreatment: MachineBuilder = (ctx) => {
   k.label('stirrer', [0, 3.3, 0.16]);
   // Chemical in small doses
   const acid = mix('safety', 'white', 0.35);
-  k.add('chemical-tank', join(put(cyl(0.52, 1.35, acid), 2.0, 0.24, -1.7), put(cyl(0.2, 0.1, 'steelDark'), 2.0, 1.59, -1.7), put(walls(1.35, 0.3, 1.35, 'concrete', 0.08), 2.0, 0.12, -1.7), put(box(0.3, 0.2, 0.012, 'warnRed'), 2.0, 0.95, -1.175), put(casing(0.24, 0.3, 0.2, 'machine', 0.02), 1.15, 0.12, -1.7), tube([[1.5, 0.45, -1.7], [1.15, 0.45, -1.7], [1.15, 2.95, -1.7], [0.45, 2.95, -0.75], [0.45, 2.72, -0.72]], 0.028, 'safety', { seg: 6 })));
-  k.label('chemical-tank', [2.0, 1.6, -1.3]);
-  k.explode('hopper', [0, 1.7, 0]); k.explode('magnet', [0, 1.0, 0], 0.15); k.explode('mill-motor', [0, 0, -1]); k.explode('stirrer', [0, 1.5, 0]); k.explode('lift-screw', [1.0, 0.5, 0], 0.2); k.explode('chemical-tank', [0, 0, -0.9], 0.2);
+  const CX = 3.1; // seen below the lift screw, between its two frames
+  k.add('chemical-tank', join(put(cyl(0.52, 1.35, acid), CX, 0.24, -1.7), put(cyl(0.2, 0.1, 'steelDark'), CX, 1.59, -1.7), put(walls(1.35, 0.3, 1.35, 'concrete', 0.08), CX, 0.12, -1.7), put(box(0.3, 0.2, 0.012, 'warnRed'), CX, 0.95, -1.175), put(casing(0.24, 0.3, 0.2, 'machine', 0.02), 1.15, 0.12, -1.7), tube([[CX - 0.5, 0.45, -1.7], [1.15, 0.45, -1.7], [1.15, 2.95, -1.7], [0.45, 2.95, -0.75], [0.45, 2.72, -0.72]], 0.028, 'safety', { seg: 6 })));
+  k.label('chemical-tank', [CX, 0.7, -1.17]); k.label('chemical-tank', [CX, 1.69, -1.7]);
+  k.explode('hopper', [0, 1.7, 0]); k.explode('magnet', [0, 1.0, 0], 0.15); k.explode('mill-motor', [-1.1, 0, 0]); k.explode('stirrer', [0, 1.5, 0]); k.explode('lift-screw', [1.0, 0.5, 0], 0.2); k.explode('chemical-tank', [0, 0, -0.9], 0.2);
 
   const N = some(210);
   const stalk = k.add('hopper', drop('white'), { role: 'inside', count: N }) as THREE.InstancedMesh;
@@ -487,7 +498,7 @@ export const cottonPretreatment: MachineBuilder = (ctx) => {
   const along = ({ g, l }: { g: THREE.Group; l: number }, t: number, off: number): [number, number] => { const [c, s] = [Math.cos(g.rotation.z), Math.sin(g.rotation.z)]; return [g.position.x + c * l * t - s * off, g.position.y + s * l * t + c * off]; };
   return k.finish({
     cutFacing: Math.PI / 2, cutAngle: 3.05, labelAnchor: [0, 4.2, 0],
-    shapes: [{ kind: 'box', x: HX, y: 1.7, z: 0, hx: 0.95, hy: 1.7, hz: 0.85 }, { kind: 'cyl', x: 0, y: 0, z: 0, r: TR, h: 3 }, { kind: 'box', x: 2.0, y: 0.85, z: -1.7, hx: 0.65, hy: 0.85, hz: 0.65 }, { kind: 'seg', a: [0.6, 0.6, 0], b: [4.65, 2.62, 0], r: 0.3 }, { kind: 'seg', a: [-3.7, 0.6, 0], b: [-0.75, 2.95, 0], r: 0.2 }],
+    shapes: [{ kind: 'box', x: HX, y: 1.7, z: 0, hx: 0.95, hy: 1.7, hz: 0.85 }, { kind: 'cyl', x: 0, y: 0, z: 0, r: TR, h: 3 }, { kind: 'box', x: CX, y: 0.85, z: -1.7, hx: 0.65, hy: 0.85, hz: 0.65 }, { kind: 'seg', a: [0.6, 0.6, 0], b: [4.65, 2.62, 0], r: 0.3 }, { kind: 'seg', a: [-3.7, 0.6, 0], b: [-0.75, 2.95, 0], r: 0.2 }],
     update: (f) => {
       const works = f.speed > 0.01;
       const { cottonPretreat } = f.sim.controls;

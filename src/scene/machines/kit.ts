@@ -128,7 +128,8 @@ export class Kit {
    * The liquid is only drawn while the tank is open.
    */
   liquid(key: string, R: number, paint: Paint, floor = 0.15, material: THREE.Material = MAT.shell): (level: number, f?: FrameContext) => void {
-    const top = this.add(key, pond(R, paint), { role: 'inside', shell: true, material });
+    const top = this.add(key, pond(R, mix(paint, 'white', 0.22)), // paler than the cut faces, so that the level shows
+      { role: 'inside', shell: true, material });
     const face = shade(sheet([[0, 0], [R, 0], [R, 1], [0, 1]], paint), mix(paint, 'steelDark', 0.45), mix(paint, 'white', 0.08), (_x, y) => y);
     const sides = this.section(key, face, { material, at: [0, floor, 0] });
     return (level, f) => {

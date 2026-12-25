@@ -128,7 +128,7 @@ export const digestate: ExplanationSet = {
       { key: 'vent', name: 'Vent', does: 'Lets the tank breathe as the level goes up and down.' },
       { key: 'liquid', name: 'Liquid', does: `Brown and thin, with only about ${pct(BALANCE.liquidTS)}% dry matter.` },
       { key: 'inlet-pipe', name: 'Inlet pipe', does: 'Brings liquid from the separator.' },
-      { key: 'recycle-outlet', name: 'Recycle outlet', does: 'Feeds the recycle pump.' },
+      { key: 'recycle-outlet', name: 'Recycle outlet', does: 'Feeds the recycle pump. It is the same brown liquid that came in. The colour of a pipe shows what the liquid is used for: brown is digestate (slurry that has been digested), green is liquid that goes back to thin new feed.' },
       { key: 'export-outlet', name: 'Export outlet', does: 'Leads to the tanker loading point on the other side.' },
       { key: 'ladder', name: 'Ladder and railing', does: 'Lets trained staff reach the top safely.' },
     ],
