@@ -1,6 +1,6 @@
 /** Everything about one machine, valve, meter or pipe. Same order for every item: basics first, detail behind "Learn more". */
 import { FAULT_TEXT } from '../../data/content/faults';
-import { getConnection, getItem, SECTIONS } from '../../data/equipment';
+import { getConnection, getItem, hasClearBody, SECTIONS } from '../../data/equipment';
 import type { Connection, EquipmentItem } from '../../data/equipment';
 import { MEDIA } from '../../data/media';
 import { FAULT_IDS, FAULTS } from '../../sim';
@@ -60,6 +60,7 @@ export function itemPanel(app: App): Panel {
     const plant = app.plant();
     const box = h('div', { class: 'view-buttons' });
     box.append(button(app.store.state.view === 'plant' ? 'Fly to it' : plant ? 'See it in 3D' : 'Show on the diagram', () => app.flyTo(id), { class: 'btn' }, icon('fly')));
+    if (isItem(id) && hasClearBody(getItem(id))) box.append(h('p', { class: 'help', text: 'The body is drawn see-through in this model, so you can look inside without opening it.' }));
     const can = plant?.abilities(id);
     if (!can?.cutaway && !can?.exploded) return box; // valves and meters without an inside to show
     const sliderId = newId('apart');

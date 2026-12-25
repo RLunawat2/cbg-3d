@@ -192,7 +192,7 @@ item('digestion', 'lt-primary', 'Primary level and foam sensor', 'instrument', [
 item('digestion', 'pt-primary', 'Primary gas pressure meter', 'instrument', [-30.2, 11.75, -3.05], [0.3, 0.4, 0.3], { tag: 'PT-201', parentId: 'primary-digester' });
 item('digestion', 'secondary-digester', 'Secondary digester', 'digester', [16, 0, -14], [2 * R2, 14.5, 2 * R2], {
   tag: 'DG-202', shape: 'cyl', major: true,
-  ports: { inlet: wallEW(R2, 0, 8.5, W), gas: wallNS(R2, 4, WALL, S), out: wallNS(R2, 0, 1, N) },
+  ports: { inlet: wallEW(R2, 0, 8.5, W), gas: wallEW(R2, -R2 * Math.sin(0.6), WALL, E), out: wallNS(R2, 0, 1, N) },
 });
 item('digestion', 'agitator-s1', 'Secondary agitator 1', 'agitator', [9, 0.3, -18], [2, 12, 2], { tag: 'AG-204', shape: 'cyl', parentId: 'secondary-digester' });
 item('digestion', 'agitator-s2', 'Secondary agitator 2', 'agitator', [23, 0.3, -10], [2, 12, 2], { tag: 'AG-205', shape: 'cyl', parentId: 'secondary-digester' });
@@ -205,7 +205,7 @@ item('digestion', 'boiler', 'Hot water boiler', 'boiler', [-6, 0, 12], [6, 3.5, 
   tag: 'BL-201', major: true,
   ports: { fuel: p(3, 2.5, 0, E), supply1: p(-2.4, 1.2, -2, N), return1: p(-1.4, 1.2, -2, N), supply2: p(1.4, 1.2, -2, N), return2: p(2.4, 1.2, -2, N) },
 });
-item('digestion', 'hot-water-pump', 'Hot water pump', 'pump', [-4, 0, 11], [0.9, 0.7, 0.6], { tag: 'P-201', parentId: 'boiler' });
+item('digestion', 'hot-water-pump', 'Hot water pump', 'pump', [-4, 0, 11], [0.9, 0.7, 0.6], { tag: 'P-201', parentId: 'boiler', rotation: -40 });
 item('digestion', 'gas-holder', 'Gas holder', 'gas-holder', [48, 0, -18], [2 * RH, 0.75 * 2 * RH, 2 * RH], {
   tag: 'GH-201', shape: 'cyl', major: true,
   ports: { in1: wallEW(RH, -2, 0.6, W), in2: wallEW(RH, 2, 0.6, W), out: wallNS(RH, 0, 0.6, S), return: wallNS(RH, 5, 0.6, S), flare: wallEW(RH, 0, 0.6, E) },
@@ -216,7 +216,7 @@ item('digestion', 'pt-holder', 'Gas holder pressure meter', 'instrument', [55.4,
 
 // ---- Gas cleaning (row along z = 3, east of the digesters)
 item('cleaning', 'condensate-trap', 'Condensate trap', 'trap', [37, 0, 3], [1.2, 1.8, 1.2], { tag: 'KO-301', shape: 'cyl', major: true, ports: { in: wallNS(0.6, 0, 0.6, N), out: wallEW(0.6, 0, 1.4, E), drain: wallNS(0.6, 0, 0.25, S) } });
-item('cleaning', 'biogas-blower', 'Biogas blower', 'blower', [42, 0, 3], [2, 1.5, 1.4], { tag: 'B-301', major: true, ports: { in: p(-1, 0.8, 0, W), out: p(1, 1.1, 0, E) } });
+item('cleaning', 'biogas-blower', 'Biogas blower', 'blower', [42, 0, 3], [2, 2.1, 1.4], { tag: 'B-301', major: true, ports: { in: p(-1, 0.8, 0, W), out: p(1, 1.1, 0, E) } });
 item('cleaning', 'h2s-scrubber', 'H2S scrubber', 'scrubber', [48, 0, 3], [2, 7, 2], { tag: 'SC-301', shape: 'cyl', major: true, ports: { in: wallEW(1, 0, 1.1, W), out: wallEW(1, 0, 6.5, E), fuel: wallNS(1, 0, 5.5, S) } });
 item('cleaning', 'scrubber-pump', 'Scrubber circulation pump', 'pump', [48.6, 0, 4.4], [0.9, 0.6, 0.5], { tag: 'P-301', parentId: 'h2s-scrubber' });
 item('cleaning', 'gas-cooler', 'Gas cooler', 'heat-exchanger', [53.5, 0, 3], [2.4, 1.8, 1.2], { tag: 'E-301', major: true, ports: { in: p(-1.2, 1.1, 0, W), out: p(1.2, 1.1, 0, E), cwIn: p(0.6, 0.6, -0.6, N), cwOut: p(-0.6, 0.6, -0.6, N), drain: p(0, 0.25, 0.6, S) } });
@@ -429,7 +429,7 @@ line('feed-line', 'Slurry feed line to primary digester', 'feed-pump.out', 'prim
 // Digestion
 line('digester-transfer', 'Overflow to secondary digester', 'primary-digester.overflow', 'secondary-digester.inlet', 'slurry', 250, 'transfer', { on: [['v-transfer', 3]] });
 line('gas-primary', 'Raw gas from primary digester', 'primary-digester.gas', 'gas-holder.in1', 'raw-biogas', 200, 'rawGasPrimary', { path: 'z8.5 y5 x34 z-20 y0.6', on: [['v-gas-primary', 17]] });
-line('gas-secondary', 'Raw gas from secondary digester', 'secondary-digester.gas', 'gas-holder.in2', 'raw-biogas', 150, 'rawGasSecondary', { path: 'z3.8 y5 x32.8 z-16 y0.6', on: [['v-gas-secondary', 15]] });
+line('gas-secondary', 'Raw gas from secondary digester', 'secondary-digester.gas', 'gas-holder.in2', 'raw-biogas', 150, 'rawGasSecondary', { path: 'x28.4 y0.6 x32.8 z-16', on: [['v-gas-secondary', 18]] });
 line('dosing-air', 'Dosing air to primary digester', 'air-dosing-blower.out', 'primary-digester.air', 'air', 25, 'dosingAir', { path: 'x-42 y11' });
 line('boiler-gas', 'Fuel gas to boiler', 'h2s-scrubber.fuel', 'boiler.fuel', 'clean-biogas', 50, 'boilerGas', { path: 'z6.2 x0 z12 y2.5', on: [['v-boiler-gas', 59.8], ['fa-boiler', 61.2]] });
 line('hot-supply-primary', 'Hot water to primary digester', 'boiler.supply1', 'primary-heating-coils.in', 'hot-water-supply', 80, 'hotWaterPrimary', { on: [['tcv-primary', 5]] });
@@ -523,3 +523,6 @@ export function connectionsOf(id: string): Connection[] {
   const family = new Set([id, ...items.filter((i) => i.parentId === id).map((i) => i.id)]);
   return connections.filter((q) => family.has(q.from.item) || family.has(q.to.item) || q.inline.some((n) => family.has(n.item)));
 }
+
+/** Drawn with a clear body, so the inside shows without a cutaway; the pipe leaves a gap there. */
+export const hasClearBody = (i: { readonly id: string; readonly type: string }): boolean => i.type === 'valve-shutdown' || i.type === 'valve-control' || i.id === 'v-upgrading-inlet' || i.id === 'ft-raw-gas';

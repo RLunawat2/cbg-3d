@@ -50,8 +50,8 @@ export const digester: MachineBuilder = (ctx) => {
   const atRim = upHigh.length > onRoof.length;
   const rise = roofRise(item, onRoof, wall);
   const roofAt = (r: number): number => wall + rise * (1 - (r / R) ** 2);
-  // Cut faces pass right through pipes, so it is easy to see where they enter: the gas outlet above the slurry, feed and overflow below. The secondary opens wider, on the north side: through its inlet, with the outlet near the floor standing free
-  const [cutFrom, cutTo] = primary ? [portAngle(ports.overflow!), portAngle(ports.feed!)] : [portAngle(ports.inlet!), Math.PI * 2 - 0.6];
+  // Cut faces pass right through pipes, so it is easy to see where they enter: the gas outlet above the slurry, feed and overflow below. The secondary opens wider, on the north side: through its inlet and its gas outlet, with the outlet near the floor standing free
+  const [cutFrom, cutTo] = primary ? [portAngle(ports.overflow!), portAngle(ports.feed!)] : [portAngle(ports.inlet!), portAngle(ports.gas!) + 2 * Math.PI];
   const cutMid = (cutFrom + cutTo) / 2;
   const service = primary ? 2.234 : 2;
   const [left, right] = [1, 0] as const; // cut faces as seen by the camera
@@ -158,7 +158,7 @@ export const digester: MachineBuilder = (ctx) => {
     const dips = key === 'overflow' || key === 'inlet';
     const end = (mouths[key] = dips ? polar(a, RC - 0.85, p.pos[1] - 1.5) : polar(a, key === 'feed' ? RC - 2.6 : RC - 0.5, p.pos[1]));
     k.lead(name, key, dips ? [polar(a, RC - 0.85, p.pos[1]), end] : [polar(a, RC - 0.1, p.pos[1]), end]);
-    k.add(name, join(aim(cyl(r + 0.2, 0.07, 'steelDark'), p.dir, [p.pos[0] - p.dir[0] * 0.05, p.pos[1], p.pos[2] - p.dir[2] * 0.05]), aim(revolve([[r, 0], [r * 1.7, r * 1.8]], 'steel'), dips ? [0, -1, 0] : polar(a + Math.PI, 1, 0), end)), { material: MAT.shell });
+    k.add(name, join(aim(cyl(r + 0.2, 0.07, 'steelDark'), p.dir, [p.pos[0] - p.dir[0] * 0.05, p.pos[1], p.pos[2] - p.dir[2] * 0.05]), aim(revolve(name === 'gas-outlet' && !primary ? [[r, 0], [r * 4, r * 3]] : [[r, 0], [r * 1.7, r * 1.8]], name === 'gas-outlet' && !primary ? tone('raw-biogas', 0.1) : 'steel'), dips ? [0, -1, 0] : polar(a + Math.PI, 1, 0), end)), { material: MAT.shell });
   }
   if (ports.feed) k.label('feed-pipe', ports.feed.pos);
   if (ports.overflow) {
@@ -166,10 +166,10 @@ export const digester: MachineBuilder = (ctx) => {
     // Box on the outside with a lid, where a blocked overflow can be reached and rinsed
     k.add('overflow-pipe', join(put(wallBox(1.1, 1.7, 1.2), R + 0.57, 7.6), put(box(1.24, 0.07, 1.34, 'steelDark'), R + 0.57, 9.3), bar([R, 6.9, 0], [R + 0.9, 7.6, 0], 0.1, 0.1, 'galvanised')), { shell: true });
   }
-  k.label('gas-outlet', mouths.gas!);
+  k.label('gas-outlet', primary ? mouths.gas! : polar(portAngle(ports.gas!), RC - 0.75, wall - 0.35));
   if (ports.inlet) k.label('inlet-pipe', [mouths.inlet![0], ports.inlet.pos[1] + 0.1, 0]);
   if (ports.out) k.label('outlet-pipe', mouths.out!);
-  if (!primary) { k.label('manhole', [R + 0.05, 1.7, 0], k.edges('manhole')[left]); k.label('gas-outlet', polar(portAngle(ports.gas!), RC - 1.1, wall - 0.35)); }
+  if (!primary) { k.label('manhole', [R + 0.05, 1.7, 0], k.edges('manhole')[left]); }
   const plug = k.add('gas-outlet', join(...[[0, 0, 0, 0.4], [0.35, -0.15, 0.1, 0.3], [-0.32, -0.12, -0.05, 0.33], [0.05, -0.3, -0.3, 0.3], [-0.1, 0.22, 0.2, 0.26]].map(([x, y, z, r]) => put(ball(r!, 'foam', 12), x, y, z))), { role: 'inside', at: mouths.gas! });
 
   // ---- slurry with foam, floating fibre and crust
@@ -204,6 +204,7 @@ export const digester: MachineBuilder = (ctx) => {
   const [toLevel, toFoam, toCrust, toSour, toCO2, toPressure, toGas, toStir, toFeed, toOver, toClog] = Array.from({ length: 11 }, () => follower(1.2));
   // Second tank: slurry from the first one sinks away from the inlet, and digestate is drawn off near the floor
   const passing = primary ? [] : ([
+    ['rawGasSecondary', stream(k, 'gas-outlet', [polar(portAngle(ports.gas!) - 0.3, RC - 6, wall + 0.6), polar(portAngle(ports.gas!), RC - 2.5, wall - 0.3), mouths.gas!], { count: 26, size: 0.13, from: tone('raw-biogas', 0.5), to: tone('raw-biogas', 0.1), spread: 0.8, bend: 1.5, speed: 0.6 })],
     ['transfer', stream(k, 'inlet-pipe', [mouths.inlet!, polar(Math.PI, RC - 1.2, 5.4), polar(Math.PI + 0.25, RC - 6, 3.6)], { count: 26, size: 0.17, from: mix('slurryTop', 'white', 0.3), to: 'slurryTop', spread: 0.7, bend: 1.5, speed: 0.6 })],
     ['digestate', stream(k, 'outlet-pipe', [polar(-1.35, RC - 7, 1.9), polar(-Math.PI / 2, RC - 3, 1.05), mouths.out!], { count: 26, size: 0.15, from: 'slurryTop', to: tone('digestate', 0.3), spread: 0.8, bend: 1, speed: 0.6 })],
   ] as const);
@@ -377,7 +378,7 @@ export const heatingCoil: MachineBuilder = (ctx) => {
   const seg = isHigh() ? 56 : 30;
   const rings = join(...heights.map((y) => put(hoop(r, thick, hot, { from: way > 0 ? from : to, sweep, seg }), 0, y - thick)));
   k.add('pipe-rings', shade(rings, hot, cool, (x, y, z) => clamp(along(x, y, z) > 1.01 ? 0 : along(x, y, z))), { role: 'inside', material: warm.material });
-  k.label('pipe-rings', polar(from + way * 0.27, r, heights[4]! + thick));
+  k.label('pipe-rings', polar(from + way * 0.09, r, heights[3]!));
   k.explode('pipe-rings', [0, 3.4, 0]);
   const count = isHigh() ? 20 : 12;
   k.add('wall-brackets', join(...Array.from({ length: count }, (_, i) => {

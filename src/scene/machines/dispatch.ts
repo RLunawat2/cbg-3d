@@ -142,7 +142,7 @@ export const gasAnalyser: MachineBuilder = (ctx) => {
   const lamps = (['lampGreen', 'lampRed'] as const).map((p, i) => k.add('display', put(lamp(0.034, p), 0.38, 1.73 - 0.13 * i, 0.32), { role: 'moving' }));
   k.add('display', join(...[0, 1].map((i) => put(lamp(0.032, 'lampOff'), 0.38, 1.73 - 0.13 * i, 0.32))));
   k.explode('display', [0, 0.25, 0.7]); k.explode('infrared-cell', [0, 0, 0.6]); k.explode('chemical-cells', [0, 0, 0.6]); k.explode('sample-tube', [0, 0, 0.3]); k.explode('sample-filter', [-0.1, 0, 0.6]); k.explode('test-gas-bottle', [0.6, 0, 0.3]);
-  k.label('display', [0.2, 1.85, 0.34]); k.label('infrared-cell', [0.28, 1.3, front + 0.06]); k.label('chemical-cells', [0.21, 0.8, front + 0.05]); k.label('sample-filter', [-0.36, 1.13, front + 0.045]); k.label('sample-tube', [-0.2, 0.72, front + 0.015]); k.label('test-gas-bottle', [0.57, 0.5, 0.19]); k.label('cabinet', [-0.46, 1.8, 0.2]); k.label('cabinet', [-0.44, 0.6, 0.34]);
+  k.label('display', [0.2, 1.85, 0.34]); k.label('infrared-cell', [0.28, 1.3, front + 0.06]); k.label('chemical-cells', [0.21, 0.8, front + 0.05]); k.label('sample-filter', [-0.36, 1.13, front + 0.045]); k.label('sample-tube', [-0.2, 0.72, front + 0.015]); k.label('test-gas-bottle', [0.57, 0.5, 0.19]); k.label('cabinet', [-0.45, 1.6, 0.322]);
   const move = streams(k, 'gas-pipes', [{ points: [[-0.5, 1, 0], [0.5, 1, 0]], dn: 50, paint: CBG }, { points: [[-0.5, 1, 0], [0, 1, 0], [0, 2, 0]], dn: 50, paint: CBG }], 0.3);
   const N = 12;
   const dots = k.add('sample-tube', drop('white'), { role: 'inside', count: N }) as THREE.InstancedMesh;
