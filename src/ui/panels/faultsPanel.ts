@@ -1,5 +1,6 @@
 /** Nine things that can go wrong: cause, live knock-on effects, the alarm, and a choice of responses with the reason why. */
 import { FAULT_TEXT, REFUSED_TEXT } from '../../data/content/faults';
+import { fill } from '../../data/i18n';
 import { FAULT_IDS, FAULTS } from '../../sim';
 import type { FaultId, FaultRecord, ResponseResult } from '../../sim';
 import type { App, Panel } from '../context';
@@ -82,11 +83,11 @@ export function faultsPanel(app: App): Panel & { open(id: FaultId | null): void 
       cases.set(id, { startedAt: record(id)!.startedAt, was, seen: text.effects.map(() => null), answers: [], revealed: false });
       app.setSpeed(spec.speed);
       app.store.set({ simPaused: false, rightTab: 'trends' });
-      app.say(`${text.name} has started. Time now runs at ${speedText(spec.speed).toLowerCase()}.`);
+      app.say(`${fill('{x} has started.', { x: text.name })} ${fill('Time now runs at {t}.', { t: speedText(spec.speed).toLowerCase() })}`);
       refresh();
       title.focus({ preventScroll: true });
     }, { class: 'btn primary' }, icon('play'));
-    const speedNote = h('p', { class: 'help', text: `Sets the time speed to ${speedText(spec.speed).toLowerCase()}, which suits this fault.` });
+    const speedNote = h('p', { class: 'help', text: fill('Sets the time speed to {t}, which suits this fault.', { t: speedText(spec.speed).toLowerCase() }) });
 
     const effects = text.effects.map((words) => {
       const mark = icon('ok');
@@ -148,8 +149,8 @@ export function faultsPanel(app: App): Panel & { open(id: FaultId | null): void 
       setText(start.lastElementChild!, live ? 'Start it again' : 'Start this fault');
       state.className = `fault-state${live ? ` is-${r.stage}` : ''}`;
       setText(state, !live ? pace(spec.speed)
-        : r.stage === 'running' ? `Running for ${durationText(sim.state.time - r.startedAt)}`
-        : r.stage === 'recovering' ? `Cause removed after ${durationText((r.fixedAt ?? sim.state.time) - r.startedAt)}. The plant is recovering.` : 'Over. The plant is back to normal.');
+        : r.stage === 'running' ? fill('Running for {t}', { t: durationText(sim.state.time - r.startedAt) })
+        : r.stage === 'recovering' ? fill('Cause removed after {t}. The plant is recovering.', { t: durationText((r.fixedAt ?? sim.state.time) - r.startedAt) }) : 'Over. The plant is back to normal.');
       effects.forEach((e, i) => {
         const at = c?.seen[i] ?? null;
         e.li.className = at === null ? '' : 'is-seen';

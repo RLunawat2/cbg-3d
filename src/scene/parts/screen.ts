@@ -1,5 +1,6 @@
 /** Small display with live words and numbers, facing +z and centred on the origin. One draw call; redrawn only when its text changes, and calmly at any time speed. */
 import * as THREE from 'three';
+import { tr } from '../../data/i18n';
 import { colourOf, PALETTE } from './palette';
 import type { PaintName } from './palette';
 import { adopt } from './geo';
@@ -47,7 +48,7 @@ export function screen(w: number, h: number): Screen {
         if (last) { g.fillStyle = PALETTE[tone]; g.fillRect(0, i * row, c.width, row); }
         g.fillStyle = last ? '#f2f2ea' : '#27302c';
         g.font = `600 ${Math.round(row * 0.66)}px 'Segoe UI', system-ui, sans-serif`;
-        g.fillText(l, 18, (i + 0.54) * row, c.width - 36);
+        g.fillText(tr(l), 18, (i + 0.54) * row, c.width - 36);
       });
       map.needsUpdate = true;
     },

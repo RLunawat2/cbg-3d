@@ -44,7 +44,7 @@ export function plantStage(app: App): PlantStage {
     ready(view) {
       view.canvas.tabIndex = 0;
       view.canvas.setAttribute('role', 'img');
-      view.canvas.setAttribute('aria-label', '3D view of the plant. Every item can also be opened from the equipment list.');
+      setAttr(view.canvas, 'aria-label', '3D view of the plant. Every item can also be opened from the equipment list.');
       show(bar, true);
       show(hint, true);
       show(note, false);

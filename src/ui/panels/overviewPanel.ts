@@ -70,7 +70,7 @@ export function overviewPanel(app: App): Panel {
       setText(exact, `Adds up to within ${Math.abs(residual) < 1e-6 ? '0.0001' : (Math.abs(residual) * 100).toFixed(4)}%.`);
     } };
   };
-  const mass = balance('Total weight', 'In', 'Out');
+  const mass = balance('Total weight', 'Came in', 'Went out');
   const methane = balance('Methane', 'Made', 'Used');
   const fates = ([['Sold as compressed biogas', 'cbg'], ['Burned in the boiler', 'boiler'], ['Lost with the off-gas', 'offGas'], ['Burned in the flare', 'flare'], ['Escaped to the air', 'escaped']] as const)
     .map(([label, key]) => ({ key, value: h('span', { class: 'value' }), label }));

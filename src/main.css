@@ -302,3 +302,7 @@ summary { display: flex; align-items: center; gap: 6px; padding: 8px 0; border-t
   .app-header h1 { font-size: 19px; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
+
+/* Hindi: letters with signs above and below need more room, and a font that has them */
+:lang(hi) { --title: 'Nirmala UI', 'Noto Sans Devanagari', 'Kohinoor Devanagari', sans-serif; }
+:lang(hi) #app, :lang(hi) .fd { font-family: 'Segoe UI', 'Nirmala UI', 'Noto Sans Devanagari', 'Kohinoor Devanagari', system-ui, sans-serif; line-height: 1.5; }

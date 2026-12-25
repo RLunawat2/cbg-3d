@@ -1,4 +1,7 @@
-/** Small helpers for building the page. No framework: panels build their elements once and then only change text. */
+/** Small helpers for building the page. No framework: panels build their elements once and then only change text. All text is translated here. */
+import { tr } from '../data/i18n';
+
+const SPOKEN = new Set(['aria-label', 'aria-valuetext', 'title', 'placeholder']);
 type Child = Node | string | null | undefined | false;
 type Props = Record<string, unknown> & { class?: string; text?: string; on?: Record<string, (ev: Event) => void> };
 
@@ -8,11 +11,11 @@ export function h<K extends keyof HTMLElementTagNameMap>(tag: K, props: Props | 
   for (const [k, v] of Object.entries(props ?? {})) {
     if (v === undefined || v === null || v === false) continue;
     if (k === 'class') node.className = String(v);
-    else if (k === 'text') node.textContent = String(v);
+    else if (k === 'text') node.textContent = tr(String(v));
     else if (k === 'on') for (const [type, run] of Object.entries(v as object)) node.addEventListener(type, run as EventListener);
-    else node.setAttribute(k, v === true ? '' : String(v));
+    else node.setAttribute(k, v === true ? '' : SPOKEN.has(k) ? tr(String(v)) : String(v));
   }
-  for (const kid of kids) if (kid) node.append(kid);
+  for (const kid of kids) if (kid) node.append(typeof kid === 'string' ? tr(kid) : kid);
   return node;
 }
 export function button(label: string, run: () => void, props: Props = {}, ...before: Child[]): HTMLButtonElement {
@@ -21,10 +24,12 @@ export function button(label: string, run: () => void, props: Props = {}, ...bef
   return b;
 }
 /** Change text only when it differs, so a live panel does no needless work. */
-export function setText(node: Element, text: string): void {
+export function setText(node: Element, english: string): void {
+  const text = tr(english);
   if (node.textContent !== text) node.textContent = text;
 }
-export function setAttr(node: Element, name: string, value: string | null): void {
+export function setAttr(node: Element, name: string, english: string | null): void {
+  const value = english !== null && SPOKEN.has(name) ? tr(english) : english;
   if (value === null) {
     if (node.hasAttribute(name)) node.removeAttribute(name);
   } else if (node.getAttribute(name) !== value) node.setAttribute(name, value);

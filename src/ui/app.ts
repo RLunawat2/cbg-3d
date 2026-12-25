@@ -2,9 +2,10 @@
 import type { PlantView } from '../scene/api';
 import { createSim } from '../sim';
 import type { FaultId } from '../sim';
+import { inHindi } from '../data/i18n';
 import { bottomBar } from './bottomBar';
 import type { App, Opened, SelectOptions } from './context';
-import { button, h, setAttr, show } from './dom';
+import { button, h, setAttr, setText, show } from './dom';
 import { mountFlowDiagram } from './flowDiagram';
 import { openHelp } from './help';
 import { icon } from './icons';
@@ -103,7 +104,7 @@ export function startApp(root: HTMLElement): App {
     },
     say(message) {
       clearTimeout(toastTimer);
-      toast.textContent = message;
+      setText(toast, message);
       show(toast, true);
       toastTimer = window.setTimeout(() => show(toast, false), TOAST_MS);
     },
@@ -125,8 +126,11 @@ export function startApp(root: HTMLElement): App {
   const diagramHost = h('div', { class: 'diagram-stage' });
   const views = ([['plant', '3D plant'], ['diagram', 'Flow diagram']] as const).map(([view, text]) => ({ view, b: button(text, () => store.set({ view }), { class: 'btn' }) }));
   const tour = guidedTour(app);
+  // shortcut: the page loads again, so the plant restarts; keep the plant with sim.snapshot() if learners switch often
+  const other = inHindi() ? 'en' : 'hi';
+  const language = button(other === 'hi' ? 'हिन्दी' : 'English', () => { store.set({ settings: { ...store.state.settings, lang: other } }); location.reload(); }, { class: 'btn', lang: other, title: 'Changes the language. The plant starts again on day 1' });
   const header = h('header', { class: 'app-header' }, h('h1', { text: 'CBG Plant Explorer' }), h('div', { class: 'segment', role: 'group', 'aria-label': 'View' }, ...views.map((v) => v.b)),
-    h('p', { id: 'edu-label', text: 'Educational model. Not for design or safety use.' }), h('div', { class: 'header-tools' }, tour.button, button('Help', () => openHelp(root), { class: 'btn' }, icon('help'))));
+    h('p', { id: 'edu-label', text: 'Educational model. Not for design or safety use.' }), h('div', { class: 'header-tools' }, tour.button, language, button('Help', () => openHelp(root), { class: 'btn' }, icon('help'))));
   const main = h('main', { class: 'stage' }, stage.el, diagramHost, tour.offer, toast);
   for (const touch of ['pointerdown', 'wheel']) main.addEventListener(touch, () => tour.hold(), { passive: true });
   root.replaceChildren(header, h('div', { class: 'work' }, left.el, tour.card, main, right.el), bottom.el, alarmVoice);
@@ -177,7 +181,7 @@ export function startApp(root: HTMLElement): App {
     tour.update();
     right.setTab('alarms', { count: alarms.active.length });
     if (store.state.view === 'diagram') diagram.update();
-    if (alarms.fresh.length) alarmVoice.textContent = alarms.fresh.map((a) => a.message).join('. ');
+    if (alarms.fresh.length) setText(alarmVoice, alarms.fresh.map((a) => `${a.message}.`).join(' '));
   }
   const tick = createTick({
     step: (dt) => sim.step(dt * sim.controls.timeSpeed), paused: () => store.state.simPaused, refresh,

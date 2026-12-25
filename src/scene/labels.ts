@@ -1,5 +1,6 @@
 /** Name labels as plain page elements over the canvas: always sharp, always at least 16 px. */
 import * as THREE from 'three';
+import { tr } from '../data/i18n';
 import { callouts } from './core/callouts';
 import type { Callout } from './core/callouts';
 import { covers, declutter } from './core/declutter';
@@ -91,7 +92,7 @@ export class Labels {
     const made = specs.map((spec): Label => {
       const el = document.createElement('div');
       el.className = `pv-label${{ connection: ' pv-pipe', part: ' pv-part', item: '' }[spec.kind]}`;
-      el.textContent = spec.text;
+      el.textContent = tr(spec.text);
       if (spec.colour) el.style.setProperty('--c', spec.colour);
       this.el.append(el);
       // From the name of a part to the part; under all names

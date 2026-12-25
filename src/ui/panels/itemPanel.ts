@@ -2,6 +2,7 @@
 import { FAULT_TEXT } from '../../data/content/faults';
 import { getConnection, getItem, hasClearBody, SECTIONS } from '../../data/equipment';
 import type { Connection, EquipmentItem } from '../../data/equipment';
+import { fill } from '../../data/i18n';
 import { MEDIA } from '../../data/media';
 import { FAULT_IDS, FAULTS } from '../../sim';
 import type { App, Panel } from '../context';
@@ -46,7 +47,7 @@ export function itemPanel(app: App): Panel {
     updaters.push(() => setText(flow, flowText(app.sim.flows[q.flowKey])));
     const row = h('li', { class: `pipe-row${into ? ' is-in' : ' is-out'}`, style: `--c:${m.colour}`, 'data-connection': q.id },
       h('span', { class: `pipe-mark${m.kind === 'energy' ? ' is-cable' : ''}`, 'aria-hidden': 'true' }),
-      h('div', { class: 'pipe-text' }, link(app, q.id, m.name), h('div', { class: 'pipe-end' }, into ? 'from ' : 'to ', link(app, r.other.id), r.via ? `, through ${r.via.name.toLowerCase()}` : '')),
+      h('div', { class: 'pipe-text' }, link(app, q.id, m.name), h('div', { class: 'pipe-end' }, into ? 'from ' : 'to ', link(app, r.other.id), r.via ? fill(', through {x}', { x: r.via.name.toLowerCase() }) : '')),
       flow);
     const light = (on: boolean) => () => app.plant()?.highlightConnection(on ? q.id : null);
     row.addEventListener('pointerenter', light(true));
@@ -96,7 +97,7 @@ export function itemPanel(app: App): Panel {
     const parent = parentOf(id);
     const kids = childrenOf(id);
     const flows = inOut(id);
-    const readings = readingList(`Live values of ${it.name}`);
+    const readings = readingList(fill('Live values of {x}', { x: it.name }));
     updaters.push(() => readings.set(app.sim.itemReadings(id)));
 
     const purpose = block('What it is for', 'purpose', h('p', { class: 'lead', text: e?.purpose ?? ROLES[id] }), e?.likeThis ? h('p', { class: 'like' }, h('strong', { text: 'Think of it as: ' }), e.likeThis) : null);

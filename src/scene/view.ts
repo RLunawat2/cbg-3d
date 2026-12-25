@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { CONNECTIONS, EQUIPMENT } from '../data/equipment';
 import type { EquipmentItem, EquipmentType } from '../data/equipment';
+import { fill } from '../data/i18n';
 import { MEDIA } from '../data/media';
 import type { MediumId } from '../data/media';
 import type { CameraState, NamedView, Picked, PlantView, PlantViewOptions, Quality, ViewStats } from './api';
@@ -460,7 +461,7 @@ export function createPlantView(container: HTMLElement, options: PlantViewOption
       linePoints.set(c.id, Array.from({ length: n - 1 }, (_, i) => { path.sample((path.length * (i + 1)) / n, s); return new THREE.Vector3(s.x, Math.max(0.2, s.y) + 0.25, s.z); }));
       const to = EQUIPMENT.find((i) => i.id === c.to.item)!.name;
       const last = to.toLowerCase().split(' ').pop()!;
-      specs.push({ id: c.id, kind: 'connection', text: c.name.includes(' to ') || c.name.toLowerCase().includes(last) ? c.name : `${c.name} → ${to}`, anchor: linePoints.get(c.id)![0]!.clone(), priority: 8, range: isBuried(c) ? 0 : 24, colour: MEDIA[c.medium].colour });
+      specs.push({ id: c.id, kind: 'connection', text: c.name.includes(' to ') || c.name.toLowerCase().includes(last) ? c.name : fill('{x} → {y}', { x: c.name, y: to }), anchor: linePoints.get(c.id)![0]!.clone(), priority: 8, range: isBuried(c) ? 0 : 24, colour: MEDIA[c.medium].colour });
     }
   }
   /** Pipe labels sit where the line passes nearest to the middle of the view. */

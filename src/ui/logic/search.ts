@@ -1,15 +1,17 @@
 /** Search for the equipment list: by name, tag, section or everyday words. Pure functions. */
 import { EQUIPMENT, SECTIONS } from '../../data/equipment';
 import type { EquipmentItem } from '../../data/equipment';
+import { tr } from '../../data/i18n';
 import { ROLES } from '../../data/content/roles';
 import { ITEM_WORDS, TYPE_WORDS } from './searchWords';
 
-const fold = (s: string): string => s.toLowerCase().normalize('NFKD').replace(/[₂]/g, '2').replace(/[^a-z0-9]+/g, ' ').trim();
-interface Entry { readonly item: EquipmentItem; readonly name: string; readonly tag: string; readonly words: string; readonly section: string; readonly role: string }
+const fold = (s: string): string => s.toLowerCase().normalize('NFKD').replace(/[₂]/g, '2').replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+interface Entry { readonly item: EquipmentItem; readonly name: string; readonly hindi: string; readonly tag: string; readonly words: string; readonly section: string; readonly role: string }
 const sectionNames = new Map(SECTIONS.map((s) => [s.id, s.name]));
 const ENTRIES: readonly Entry[] = EQUIPMENT.map((item) => ({
   item,
   name: ` ${fold(item.name)}`,
+  hindi: ` ${fold(`${tr(item.name)} ${tr(ROLES[item.id] ?? '')}`)}`,
   tag: ` ${fold(item.tag ?? '')} ${fold(item.tag ?? '').replace(/ /g, '')}`,
   words: ` ${fold(`${TYPE_WORDS[item.type] ?? ''} ${ITEM_WORDS[item.id] ?? ''}`)}`,
   section: ` ${fold(sectionNames.get(item.section)!)}`,
@@ -21,6 +23,7 @@ function score(e: Entry, word: string): number {
   if (e.name.startsWith(w)) return 60;
   if (e.name.includes(w)) return 40;
   if (e.tag.includes(w)) return 35;
+  if (e.hindi.includes(w)) return 30;
   if (e.words.includes(w)) return 20;
   if (e.section.includes(w)) return 8;
   if (e.role.includes(w)) return 5;

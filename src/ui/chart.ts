@@ -1,6 +1,7 @@
 /** One small line chart: a single value over time, with its normal range shaded. Drawn in real pixels so text stays 16 px. */
-import { h, setText } from './dom';
+import { h, setAttr, setText } from './dom';
 import { clockText, formatNumber } from './logic/format';
+import { tr } from '../data/i18n';
 import { niceAxis, timeTicks } from './logic/trends';
 import type { TrendView } from './logic/trends';
 
@@ -37,7 +38,7 @@ export function trendChart(spec: ChartSpec): { el: HTMLElement; update(view: Tre
   const [gridLayer, line] = [make('g', 'ch-grid', svg), make('path', 'ch-line', svg)];
   const [cursor, dot] = [make('line', 'ch-cursor', svg), make('circle', 'ch-dot', svg)];
   set(dot, { r: 4 });
-  const el = h('figure', { class: 'chart' }, h('figcaption', null, h('span', null, h('strong', { text: spec.title }), spec.unit ? ` ${spec.unit}` : ''), value), h('div', { class: 'ch-box' }), h('p', { class: 'help', text: spec.normalText }));
+  const el = h('figure', { class: 'chart' }, h('figcaption', null, h('span', null, h('strong', { text: spec.title }), spec.unit ? ` ${tr(spec.unit)}` : ''), value), h('div', { class: 'ch-box' }), h('p', { class: 'help', text: spec.normalText }));
   const box = el.querySelector('.ch-box')!;
   box.append(svg);
 
@@ -78,7 +79,7 @@ export function trendChart(spec: ChartSpec): { el: HTMLElement; update(view: Tre
         if (x + half > width) set(label, { x: width - 1, 'text-anchor': 'end' });
         else set(label, { x: Math.max(LEFT - 14 + half, x), 'text-anchor': 'middle' });
         set(label, { y: HEIGHT - 5 });
-        label.textContent = k.label;
+        setText(label, k.label);
         set(make('line', '', gridLayer), { x1: x, x2: x, y1: TOP + PLOT, y2: TOP + PLOT + 5 });
       }
       const [top, bottom] = [Y(Math.min(axis.max, spec.normal[1])), Y(Math.max(axis.min, spec.normal[0]))];
@@ -96,7 +97,7 @@ export function trendChart(spec: ChartSpec): { el: HTMLElement; update(view: Tre
     set(dot, { cx: x, cy: y });
     set(cursor, { x1: x, x2: x, y1: TOP, y2: TOP + PLOT, visibility: hoverX === null ? 'hidden' : 'visible' });
     setText(value, hoverX === null ? digits(v[at]!) : `${clockText(t[at]!)}: ${digits(v[at]!)}`);
-    svg.setAttribute('aria-label', `${spec.title}. Now ${digits(v[n]!)} ${spec.unit}. In this period between ${digits(Math.min(...v))} and ${digits(Math.max(...v))}. ${spec.normalText}`);
+    setAttr(svg, 'aria-label', `${spec.title}. Now ${digits(v[n]!)}${spec.unit && ` ${spec.unit}`}. In this period between ${digits(Math.min(...v))} and ${digits(Math.max(...v))}. ${spec.normalText}`);
   }
   new ResizeObserver(([entry]) => {
     const w = Math.round(entry!.contentRect.width);

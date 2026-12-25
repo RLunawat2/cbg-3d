@@ -1,4 +1,4 @@
-// Screenshots of the whole app: node tools/shots-app.mjs [output folder] [name filter]
+// Screenshots of the whole app: node tools/shots-app.mjs [output folder] [name filter]. APP_LANG=hi for Hindi
 import { chromium } from '@playwright/test';
 const base = process.env.APP_URL ?? 'http://localhost:5180';
 const [out = 'docs/shots', only] = process.argv.slice(2);
@@ -20,6 +20,7 @@ for (const [w, h] of [[1440, 900], [1280, 720]]) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
   page.on('pageerror', (e) => console.log('PAGE ERROR', e.message));
   page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) console.log(m.type(), m.text().slice(0, 300)); });
+  if (process.env.APP_LANG) await page.addInitScript((lang) => localStorage.setItem('cbg-plant-explorer', JSON.stringify({ lang, tourSeen: true })), process.env.APP_LANG);
   for (const [name, hash, act] of shots.filter(([n]) => !only || only.split(',').includes(n))) {
     await page.goto('about:blank');
     await page.goto(`${base}/${hash}`);

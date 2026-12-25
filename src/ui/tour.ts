@@ -2,6 +2,7 @@
 import { FAULT_TEXT } from '../data/content/faults';
 import { PIECE_NAMES, STOPS } from '../data/content/tour';
 import type { TourStop } from '../data/content/tour';
+import { fill, tr } from '../data/i18n';
 import { accountAt } from '../data/tonne';
 import type { Piece } from '../data/tonne';
 import { FAULT_IDS } from '../sim';
@@ -118,7 +119,7 @@ export function guidedTour(app: App): Tour {
     setText(title, s.title);
     setText(text, s.text);
     show(stay, !!s.stay);
-    stay.replaceChildren(h('strong', { text: 'Stays: ' }), `${s.stay}.`);
+    stay.replaceChildren(h('strong', { text: 'Stays: ' }), `${s.stay ?? ''}.`);
     rows.replaceChildren(...here.flatMap((p) => row(p, s)), ...(here.length < pieces.length ? [h('dt', { class: 'help', text: 'Everything else from it' }), h('dd', { class: 'help', text: `${amount(rest)} kg` })] : []));
     const added = [[joined.recycled, 'borrowed liquid'], [joined.water, 'fresh water'], [joined.air, 'air']] as const;
     const extra = added.filter(([x]) => x > 0).map(([x, what]) => `${amount(x)} kg of ${what}`);
@@ -126,7 +127,7 @@ export function guidedTour(app: App): Tour {
     setText(total, `${extra.length ? `Together ${whole(pieces.reduce((sum, p) => sum + p.kg, 0))} kg: our 1,000 kg, plus ${listed(extra)}.` : 'Together 1,000 kg, as it arrived.'} Rounded, for a normal day.${first ? ' One Nm³ is a cubic metre of gas at 0 °C and normal air pressure.' : ''}`);
     setAttr(back, 'aria-disabled', at === 0 ? 'true' : null);
     setText(next.lastElementChild!, at === STOPS.length - 1 ? 'Finish' : 'Next');
-    setText(voice, `Stop ${at + 1} of ${STOPS.length}. ${s.title}. ${s.text}`);
+    setText(voice, [`Stop ${at + 1} of ${STOPS.length}.`, `${s.title}.`, s.text].map(tr).join(' '));
     body.scrollTop = 0;
     if (at === STOPS.length - 1) setPlaying(false);
     update();
@@ -188,7 +189,7 @@ export function guidedTour(app: App): Tour {
     const faults = running();
     const recovering = FAULT_IDS.some((id) => sim.state.faults[id]?.stage === 'recovering');
     const words = [
-      faults.length ? `A fault is running in the model: ${faults.map((id) => FAULT_TEXT[id].name.toLowerCase()).join(', ')}. The plant may look different from what you read here.` : recovering ? 'The plant is still recovering from a fault, so it may look different from what you read here.' : '',
+      faults.length ? fill('A fault is running in the model: {x}. The plant may look different from what you read here.', { x: faults.map((id) => FAULT_TEXT[id].name.toLowerCase()).join(', ') }) : recovering ? 'The plant is still recovering from a fault, so it may look different from what you read here.' : '',
       sim.state.esd ? 'The emergency shutdown is on, so the gas machines stand still.' : '',
       store.state.simPaused ? 'The simulation is paused, so nothing flows. The tour works all the same.' : '',
     ].filter(Boolean).join(' ');

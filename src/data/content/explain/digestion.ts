@@ -473,7 +473,7 @@ export const digestion: ExplanationSet = {
     purpose: `Burns about ${pct(BALANCE.boilerGas / BALANCE.rawTotal)}% of the biogas to heat water for the digesters. The plant warms itself with its own gas.`,
     likeThis: 'A giant kettle with the flame inside it.',
     steps: [
-      'Biogas arrives after most of its poisonous hydrogen sulphide (H2S) has been washed out. It passes a flame arrestor, which stops flames from running back, and a shutdown valve.',
+      'Biogas arrives after most of its poisonous hydrogen sulphide (H2S) has been washed out. It passes a shutdown valve and then a flame arrestor, which stops flames from running back.',
       'The burner mixes it with air from a fan and lights it.',
       'The flame and hot smoke pass through steel tubes that are surrounded by water.',
       `The water takes up the heat and leaves at about ${n(d('hotWaterSupply'))} °C.`,

@@ -1,6 +1,7 @@
 /** All the settings of the plant. The sliders always follow sim.controls, because a fault response can move them. */
 import { CONTROL_TEXT } from '../../data/content/controls';
 import { d } from '../../data/design';
+import { fill } from '../../data/i18n';
 import { CONTROL_SPECS, NORMAL_CONTROLS } from '../../sim';
 import type { ControlKey, Controls, NumberControl } from '../../sim';
 import type { App, Panel } from '../context';
@@ -29,7 +30,7 @@ export function controlsPanel(app: App): Panel {
     const say = (x: number) => (mixAt >= 0 ? `${x}%` : Number.isInteger(x) ? `${formatNumber(x, 'kg/day')}${unit === '%' ? '%' : ` ${prettyUnit(unit)}`}` : formatValue(x, unit));
     const input = h('input', { type: 'range', id, min: spec.min, max: spec.max, step: mixAt >= 0 ? 1 : spec.step, 'aria-describedby': `${id}-help`, 'data-control': key });
     const value = h('output', { class: 'value', for: id });
-    const back = h('button', { class: 'link back', type: 'button', text: `Normal: ${say(normal)}`, 'aria-label': `Set ${text.label} back to normal, ${say(normal)}` });
+    const back = h('button', { class: 'link back', type: 'button', text: `Normal: ${say(normal)}`, 'aria-label': fill('Set {x} back to normal, {y}', { x: text.label, y: say(normal) }) });
     const at = (x: number) => (x - spec.min) / (spec.max - spec.min);
     const wrap = h('div', { class: 'range', style: `--normal:${at(normal)}` }, input, h('span', { class: 'normal-mark', 'aria-hidden': 'true' }));
     const row = h('div', { class: 'control', 'data-row': key },

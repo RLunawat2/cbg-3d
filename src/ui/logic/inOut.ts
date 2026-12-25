@@ -1,6 +1,7 @@
 /** What goes into and out of any item, worked out from the connections. Never written by hand. */
 import { CONNECTIONS, EQUIPMENT, getConnection, getItem } from '../../data/equipment';
 import type { Connection, EquipmentItem } from '../../data/equipment';
+import { fill } from '../../data/i18n';
 import { MEDIA } from '../../data/media';
 
 export interface FlowRow {
@@ -57,7 +58,7 @@ export function inOut(id: string): InOut {
   const parent = parentOf(id);
   if (!parent) return { into: [], outOf: [], on: null, borrowedFrom: null, note: it.standalone ?? 'Nothing is piped to this item.' };
   const what = it.type === 'instrument' ? 'It only measures, so nothing flows through it.' : it.type === 'agitator' ? 'It only stirs, so nothing is piped to it.' : 'It has no pipe of its own.';
-  return { ...ownRows(parent.id), on: null, borrowedFrom: parent, note: `${what} These are the flows of the ${lowerName(parent.name)}, which it belongs to.` };
+  return { ...ownRows(parent.id), on: null, borrowedFrom: parent, note: `${what} ${fill('These are the flows of the {x}, which it belongs to.', { x: lowerName(parent.name) })}` };
 }
 /** Name inside a sentence: "Primary digester" becomes "primary digester", but "VPSA skid" and "H2S scrubber" stay. */
 const lowerName = (name: string): string => (/^[A-Z][a-z]/.test(name) ? name[0]!.toLowerCase() + name.slice(1) : name);

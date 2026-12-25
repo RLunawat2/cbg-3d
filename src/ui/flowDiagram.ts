@@ -2,6 +2,7 @@
 import { CONNECTIONS, connectionsOf, getConnection, getItem, SECTIONS } from '../data/equipment';
 import type { Connection, EquipmentItem } from '../data/equipment';
 import { ROLES } from '../data/content/roles';
+import { fill, tr } from '../data/i18n';
 import { MEDIA } from '../data/media';
 import type { Flows } from '../sim';
 import { BANDS, DIAGRAM, EDGES, NODE_H, NODE_W, NODES, SYMBOLS } from './flowLayout';
@@ -60,14 +61,16 @@ export function symbolPositions(connectionId: string): { id: string; x: number; 
   });
 }
 
+/** Letters that take room of their own; Hindi vowel signs sit on their letter */
+const size = (s: string): number => s.replace(/\p{Mn}/gu, '').length;
 /** Split a name over at most two lines, as evenly as possible. */
 export function wrapName(name: string, maxChars: number): string[] {
-  if (name.length <= maxChars) return [name];
+  if (size(name) <= maxChars) return [name];
   const words = name.split(' ');
   let best = [name];
   for (let i = 1; i < words.length; i++) {
     const pair = [words.slice(0, i).join(' '), words.slice(i).join(' ')];
-    if (Math.max(...pair.map((s) => s.length)) < Math.max(...best.map((s) => s.length))) best = pair;
+    if (Math.max(...pair.map(size)) < Math.max(...best.map(size))) best = pair;
   }
   return best;
 }
@@ -120,7 +123,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
   top.append(panel);
   const view = document.createElement('div');
   view.className = 'fd-view';
-  const svg = el('svg', { role: 'group', 'aria-label': 'Flow diagram of the plant' }, view);
+  const svg = el('svg', { role: 'group', 'aria-label': tr('Flow diagram of the plant') }, view);
   const world = el('g', { 'font-size': DIAGRAM.fontSize }, svg);
   root.append(top, view);
 
@@ -128,7 +131,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
   for (const section of SECTIONS) {
     const [x0, y0, x1, y1] = BANDS[section.id];
     el('rect', { class: 'fd-band', x: x0, y: y0, width: x1 - x0, height: y1 - y0, rx: 10 }, world);
-    el('text', { class: 'fd-band-title', x: x0 + 12, y: y0 + 23 }, world).textContent = section.name;
+    el('text', { class: 'fd-band-title', x: x0 + 12, y: y0 + 23 }, world).textContent = tr(section.name);
   }
 
   // Lines
@@ -160,14 +163,14 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
   const itemEls = new Map<string, SVGGElement>();
   const makeItem = (id: string, x: number, y: number): SVGGElement => {
     const it = getItem(id);
-    const g = el('g', { class: 'fd-item', 'data-item': id, tabindex: 0, role: 'button', 'aria-label': it.name, transform: `translate(${x} ${y})` }, world);
+    const g = el('g', { class: 'fd-item', 'data-item': id, tabindex: 0, role: 'button', 'aria-label': tr(it.name), transform: `translate(${x} ${y})` }, world);
     itemEls.set(id, g);
     return g;
   };
   for (const [id, [x, y, w = NODE_W, h = NODE_H]] of Object.entries(NODES)) {
     const g = makeItem(id, x, y);
     el('rect', { x: -w / 2, y: -h / 2, width: w, height: h, rx: 7 }, g);
-    const rows = wrapName(getItem(id).name.replace(/^VPSA vessel/, 'Vessel'), Math.floor((w - 8) / 9));
+    const rows = wrapName(tr(getItem(id).name.replace(/^VPSA vessel/, 'Vessel')), Math.floor((w - 8) / 9));
     rows.forEach((row, i) => (el('text', { x: 0, y: 6 + (i - (rows.length - 1) / 2) * 19 }, g).textContent = row));
   }
   for (const id of lineEls.keys())
@@ -178,14 +181,14 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
     }
   const [sx, sy] = [BANDS.safety[0], BANDS.safety[3]];
   const note = el('text', { class: 'fd-band-title', x: sx + 12, y: sy - 44, 'font-weight': 400 }, world);
-  ['Gas detectors, emergency stops, hydrants, cables, drains and', 'instrument air are left out here to keep the drawing clear.'].forEach((t, i) => (el('tspan', { x: sx + 12, dy: i ? 21 : 0 }, note).textContent = t));
+  ['Gas detectors, emergency stops, hydrants, cables, drains and', 'instrument air are left out here to keep the drawing clear.'].forEach((t, i) => (el('tspan', { x: sx + 12, dy: i ? 21 : 0 }, note).textContent = tr(t)));
 
   // Legend
   const legend = document.createElement('ul');
   legend.className = 'fd-legend';
   const addLegend = (mark: Element, text: string) => {
     const li = document.createElement('li');
-    li.append(mark, text);
+    li.append(mark, tr(text));
     legend.append(li);
   };
   for (const medium of Object.values(MEDIA)) {
@@ -210,7 +213,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
   const paragraph = (cls: string, text: string) => {
     const n = document.createElement('p');
     n.className = cls;
-    n.textContent = text;
+    n.textContent = tr(text);
     return n;
   };
   let shownLine: Connection | null = null;
@@ -219,7 +222,7 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
   const more = document.createElement('button');
   more.type = 'button';
   more.className = 'fd-more';
-  more.textContent = 'Full explanation';
+  more.textContent = tr('Full explanation');
   more.addEventListener('click', () => options.onOpen(), listen);
   function show(id: string | null): void {
     const line = isConnection(id) ? getConnection(id) : null;
@@ -239,31 +242,31 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
     const head = document.createElement('div');
     head.append(title);
     if (!id) {
-      title.textContent = 'Follow the flow from left to right';
+      title.textContent = tr('Follow the flow from left to right');
       head.append(paragraph('', 'Point at any box, symbol or line to see what it does. Click to keep it selected. Drag to move, scroll to zoom.'));
       panel.replaceChildren(head);
       return;
     }
     if (line) {
-      title.textContent = line.name;
+      title.textContent = tr(line.name);
       head.append(live, paragraph('', `${MEDIA[line.medium].name}. ${MEDIA[line.medium].note}.`));
-      panel.replaceChildren(head, paragraph('fd-links', `From ${getItem(line.from.item).name} to ${getItem(line.to.item).name}.`));
+      panel.replaceChildren(head, paragraph('fd-links', fill('From {x} to {y}.', { x: getItem(line.from.item).name, y: getItem(line.to.item).name })));
     } else {
       const it = getItem(id);
-      title.textContent = it.name;
-      head.append(`${it.tag ? `, ${it.tag}` : ''}, ${sectionName(it)}`, paragraph('', ROLES[id] ?? ''));
+      title.textContent = tr(it.name);
+      head.append(`${it.tag ? `, ${it.tag}` : ''}, ${tr(sectionName(it))}`, paragraph('', ROLES[id] ?? ''));
       const names = (pick: (q: Connection) => string, keep: (q: Connection) => boolean) => [...new Set(lines.filter(keep).map((q) => getItem(drawnItem(pick(q))).name))].join(', ');
       const into = names((q) => q.from.item, (q) => drawnItem(q.to.item) === id);
       const outOf = names((q) => q.to.item, (q) => drawnItem(q.from.item) === id);
-      const on = it.inline ? `Sits on: ${getConnection(it.inline.connectionId).name}.` : it.parentId ? `Part of: ${getItem(it.parentId).name}.` : '';
-      panel.replaceChildren(head, paragraph('fd-links', [into && `Comes from: ${into}.`, outOf && `Goes to: ${outOf}.`, on].filter(Boolean).join('  ')));
+      const on = it.inline ? fill('Sits on: {x}.', { x: getConnection(it.inline.connectionId).name }) : it.parentId ? fill('Part of: {x}.', { x: getItem(it.parentId).name }) : '';
+      panel.replaceChildren(head, paragraph('fd-links', [into && fill('Comes from: {x}.', { x: into }), outOf && fill('Goes to: {x}.', { x: outOf }), on].filter(Boolean).join('  ')));
     }
     if (id === selected) panel.append(more);
     panel.scrollTop = 0;
     showFlow();
   }
   const showFlow = () => {
-    if (shownLine) live.textContent = flowText(options.flows[shownLine.flowKey]);
+    if (shownLine) live.textContent = tr(flowText(options.flows[shownLine.flowKey]));
   };
   function select(id: string | null, line?: string): void {
     selected = id;
@@ -311,8 +314,8 @@ export function mountFlowDiagram(container: HTMLElement, options: FlowDiagramOpt
   ] as const) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.textContent = text;
-    b.setAttribute('aria-label', label);
+    b.textContent = tr(text);
+    b.setAttribute('aria-label', tr(label));
     b.addEventListener('click', run, listen);
     zoomBar.append(b);
   }

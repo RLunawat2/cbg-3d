@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { d } from '../../data/design';
 import { SITE, getItem } from '../../data/equipment';
 import type { Vec3 } from '../../data/equipment';
+import { tr } from '../../data/i18n';
 import { MEDIA } from '../../data/media';
 import type { Sim } from '../../sim';
 import {
@@ -143,7 +144,7 @@ function write(g: CanvasRenderingContext2D, text: string, x: number, y: number, 
   g.font = `600 ${size}px 'Segoe UI', system-ui, sans-serif`;
   g.textAlign = align;
   g.fillStyle = colour;
-  g.fillText(text, x, y, width);
+  g.fillText(tr(text), x, y, width);
 }
 const [INK, SOFT, AMBER, GREEN] = ['#dcdacb', '#a9b8b2', '#dcab5a', '#8dbd97'];
 

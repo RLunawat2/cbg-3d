@@ -124,13 +124,13 @@ describe('page state', () => {
   it('survives blocked or damaged storage', () => {
     const blocked = () => { throw new Error('blocked'); };
     vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked });
-    expect(loadSettings(false)).toEqual({ quality: 'high', labels: true, motionPaused: false, tourSeen: false });
-    expect(() => saveSettings({ quality: 'low', labels: true, motionPaused: true, tourSeen: true })).not.toThrow();
+    expect(loadSettings(false)).toEqual({ quality: 'high', labels: true, motionPaused: false, tourSeen: false, lang: 'en' });
+    expect(() => saveSettings({ quality: 'low', labels: true, motionPaused: true, tourSeen: true, lang: 'en' })).not.toThrow();
     let kept = '{"quality":"ultra","labels":false';
     vi.stubGlobal('localStorage', { getItem: () => kept });
-    expect(loadSettings(true)).toEqual({ quality: 'high', labels: true, motionPaused: true, tourSeen: false });
+    expect(loadSettings(true)).toEqual({ quality: 'high', labels: true, motionPaused: true, tourSeen: false, lang: 'en' });
     kept = '{"quality":"low","labels":false,"motionPaused":false,"tourSeen":true}';
-    expect(loadSettings(true)).toEqual({ quality: 'low', labels: false, motionPaused: false, tourSeen: true });
+    expect(loadSettings(true)).toEqual({ quality: 'low', labels: false, motionPaused: false, tourSeen: true, lang: 'en' });
     vi.unstubAllGlobals();
   });
   it('reads and writes the address', () => {
