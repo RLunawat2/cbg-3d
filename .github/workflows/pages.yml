@@ -3,7 +3,7 @@ name: Website
 on:
   push: { branches: [main] }
   workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write }
+permissions: { contents: read, actions: read, pages: write, id-token: write }
 concurrency: { group: pages }
 jobs:
   publish:
@@ -18,5 +18,14 @@ jobs:
       - run: npx vite build
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
+      # shortcut: publishes after GitHub's own raw-source build; remove once Settings > Pages > Source is "GitHub Actions"
+      - name: Let the raw-source build finish first
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          for i in $(seq 40); do
+            left=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$GITHUB_SHA" --jq '[.workflow_runs[] | select(.path | startswith("dynamic/pages")) | select(.status != "completed")] | length')
+            [ "$left" = 0 ] && break
+            sleep 5
+          done
       - id: pages
         uses: actions/deploy-pages@v5
