@@ -6,11 +6,11 @@ Audit: `npm test` (units), `npm run e2e` (browser: every item opens with text, e
 | Stage | Status | Commit / notes |
 |---|---|---|
 | 0 Setup | done | tooling, spec, rules |
-| 1 Assumptions, data, flow diagram | done | 127 items, 73 connections, balance closes; shots in `docs/shots/stage1-*.png` |
-| 2 Simulation, app shell and readouts | done | `src/sim/`, `src/ui/`; shots in `docs/shots/stage2-*.png` |
-| 3 Whole plant, pipes, navigation | done | `src/scene/` (read its README.md); shots in `docs/shots/stage3-*.png`; 12-52 draw calls |
-| 4 Primary digester (quality standard) | done | passed an independent critic after two rounds; `machines/digester.ts`, `fitted.ts`; shots `stage4-*.png`; the bar is in `src/scene/README.md` |
-| 5a Feed | done | `yard.ts`, `haulage.ts`, `feed.ts`, `feedPump.ts`, `lineValves.ts` (all hand and non-return valves, liquid flow meters); shots `stage5a-*.png` |
+| 1 Assumptions, data, flow diagram | done | 127 items, 73 connections, balance closes |
+| 2 Simulation, app shell and readouts | done | `src/sim/`, `src/ui/` |
+| 3 Whole plant, pipes, navigation | done | `src/scene/` (read its README.md); 12-52 draw calls |
+| 4 Primary digester (quality standard) | done | passed an independent critic after two rounds; `machines/digester.ts`, `fitted.ts`; the bar is in `src/scene/README.md` |
+| 5a Feed | done | `yard.ts`, `haulage.ts`, `feed.ts`, `feedPump.ts`, `lineValves.ts` (all hand and non-return valves, liquid flow meters) |
 | 5b Digestion rest + cleaning | done | |
 | 5c Upgrading + dispatch | done | |
 | 5d Digestate + safety | done | |
@@ -20,7 +20,6 @@ Audit: `npm test` (units), `npm run e2e` (browser: every item opens with text, e
 - English is the only place where text is written. Hindi is looked up by the English text when something is shown, with numbers as slots: "About 37 °C" is the key "About {1}". So numbers can never differ between the languages.
 - **After changing or adding an English text**: `npx vitest run hindi` names every missing and every outdated entry; put the Hindi into `src/data/content/hi/*.json` (`ui.json` holds the words of the interface). Words and style: `docs/hindi-glossary.md`.
 - Panels get it for free through `h`, `setText`, `setAttr`. Text that skips these (canvas, `replaceChildren`, joined sentences) needs `tr` or `fill`. `HINDI_LIST=1 npx playwright test hindi` lists English left on screen.
-- `tools/hindi-join.py` turns numbered translation lists into the JSON files.
 
 ## How the data is shaped (read before using it)
 - **`src/data/design.ts`**: `DESIGN.key = { value, unit, id }`, shorthand `d('key')`. A test compares every value with its row in `assumptions.md`, so change both.

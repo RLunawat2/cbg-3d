@@ -12,7 +12,7 @@ Read `docs/PROGRESS.md` first (current state, next step), then `docs/SPEC.md` (a
 - `src/sim/` engine; pure TypeScript, no DOM, no Three.js
 - `src/scene/parts/` shared pipe, valve, tank, motor builders; `src/scene/machines/` one builder per machine
 - `src/ui/` DOM panels, controls, tour
-- `tests/` unit · `e2e/` browser · `docs/shots/` screenshots
+- `tests/` unit · `e2e/` browser · `docs/shots/` screenshots (not in git)
 - `docs/assumptions.md` values and sources · `docs/decisions.md` choices made
 
 ## Core rules
